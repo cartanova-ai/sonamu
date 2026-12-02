@@ -91,6 +91,8 @@ interface MultiSyncProps<Item> {
   onValueChange: (value: ExtractValue<Item>[]) => void;
   maxCount?: number;
   hideSelectAll?: boolean;
+  // false를 돌려준 값은 칩 X·전체 지우기·목록 해제로 빠지지 않습니다.
+  isRemovable?: (value: ExtractValue<Item>) => boolean;
   searchable?: boolean;
 }
 
@@ -106,6 +108,8 @@ interface MultiAsyncProps<Item> {
   searchDebounce?: number;
   maxCount?: number;
   hideSelectAll?: boolean;
+  // false를 돌려준 값은 칩 X·전체 지우기·목록 해제로 빠지지 않습니다.
+  isRemovable?: (value: ExtractValue<Item>) => boolean;
   // 검색창 노출 여부. 기본은 true (async의 기존 UX 유지). false면 CommandInput을 숨깁니다.
   searchable?: boolean;
   // Popover/무한스크롤 훅: async 사용처에서만 의미가 있어 async props로 한정합니다.
@@ -553,10 +557,12 @@ function CommandBasedSelect<Item>({
 
       if (props.multiple) {
         const currentValues = props.value;
-        const newValues = currentValues.includes(value)
-          ? currentValues.filter((v) => v !== value)
-          : [...currentValues, value];
-        props.onValueChange(newValues);
+        if (currentValues.includes(value)) {
+          if (props.isRemovable?.(value) === false) return;
+          props.onValueChange(currentValues.filter((v) => v !== value));
+        } else {
+          props.onValueChange([...currentValues, value]);
+        }
       } else {
         props.onValueChange?.(value);
         setIsPopoverOpen(false);
@@ -571,12 +577,13 @@ function CommandBasedSelect<Item>({
 
     const allOptions = filteredOptions.filter((option) => !option.disabled);
     const currentValues = props.value;
+    const lockedValues = currentValues.filter((v) => props.isRemovable?.(v) === false);
 
     if (currentValues.length === allOptions.length) {
-      props.onValueChange([]);
+      props.onValueChange(lockedValues);
     } else {
       const allValues = allOptions.map((option) => option.value);
-      props.onValueChange(allValues);
+      props.onValueChange([...lockedValues.filter((v) => !allValues.includes(v)), ...allValues]);
     }
   }, [props, filteredOptions]);
 
@@ -585,7 +592,7 @@ function CommandBasedSelect<Item>({
     if (props.disabled) return;
 
     if (props.multiple) {
-      props.onValueChange([]);
+      props.onValueChange(props.value.filter((v) => props.isRemovable?.(v) === false));
     } else {
       props.onValueChange?.(undefined);
     }
@@ -629,19 +636,21 @@ function CommandBasedSelect<Item>({
               className="m-1 transition-all duration-300 ease-in-out"
             >
               {getItemLabel(value)}
-              <XCircleIcon
-                className="ml-2 h-3 w-3 cursor-pointer !pointer-events-auto"
-                onPointerDownCapture={(e) => {
-                  e.stopPropagation();
-                }}
-                onMouseDownCapture={(e) => {
-                  e.stopPropagation();
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleOption(value);
-                }}
-              />
+              {props.isRemovable?.(value) !== false && (
+                <XCircleIcon
+                  className="ml-2 h-3 w-3 cursor-pointer !pointer-events-auto"
+                  onPointerDownCapture={(e) => {
+                    e.stopPropagation();
+                  }}
+                  onMouseDownCapture={(e) => {
+                    e.stopPropagation();
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleOption(value);
+                  }}
+                />
+              )}
             </Badge>
           );
         })}

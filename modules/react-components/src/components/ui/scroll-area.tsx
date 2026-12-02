@@ -5,16 +5,28 @@ import * as React from "react";
 
 import { cn } from "../../lib/utils";
 
+type ScrollAreaViewportProps = React.ComponentPropsWithoutRef<
+  typeof ScrollAreaPrimitive.Viewport
+> & {
+  [dataAttribute: `data-${string}`]: string | number | boolean | undefined;
+};
+
 const ScrollArea = React.forwardRef<
   React.ComponentRef<typeof ScrollAreaPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root>
->(({ className, children, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> & {
+    // 스크롤되는 Viewport 요소에 넘길 속성(data 속성 등)
+    viewportProps?: ScrollAreaViewportProps;
+  }
+>(({ className, children, viewportProps, ...props }, ref) => (
   <ScrollAreaPrimitive.Root
     ref={ref}
     className={cn("relative overflow-hidden", className)}
     {...props}
   >
-    <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit]">
+    <ScrollAreaPrimitive.Viewport
+      {...viewportProps}
+      className={cn("h-full w-full rounded-[inherit]", viewportProps?.className)}
+    >
       {children}
     </ScrollAreaPrimitive.Viewport>
     <ScrollBar />

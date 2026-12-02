@@ -1,5 +1,6 @@
 import {
   type InfiniteData,
+  keepPreviousData as keepPreviousDataPlaceholder,
   type UseInfiniteQueryResult,
   type UseQueryResult,
   useQueryClient,
@@ -8,6 +9,7 @@ import { isFunction, isNumber, isObject, isString } from "radashi";
 import {
   type ComponentType,
   createElement,
+  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -60,7 +62,7 @@ export type AsyncIdConfig<
   useListInfinite(
     subset: TSubsetKey,
     params?: ListQueryParams<_TListParams>,
-    options?: { enabled?: boolean },
+    options?: { enabled?: boolean; placeholderData?: typeof keepPreviousDataPlaceholder },
   ): UseInfiniteQueryResult<
     InfiniteData<ListData<ConfigRow<TSubsetKey, TSubsetMapping>>> & {
       rows: ConfigRow<TSubsetKey, TSubsetMapping>[];
@@ -86,7 +88,7 @@ type DisplayFieldAsString<TSubsetKey extends string, TSubsetMapping> = {
   displayField?: SubsetFieldKeys<TSubsetKey, TSubsetMapping>;
 };
 type DisplayFieldAsCallback<TSubsetKey extends string, TSubsetMapping> = {
-  displayField: (row: SubsetRow<TSubsetKey, TSubsetMapping>) => string;
+  displayField: (row: SubsetRow<TSubsetKey, TSubsetMapping>) => ReactNode;
 };
 
 // onRowChange의 row 파라미터 타입
@@ -122,6 +124,10 @@ type IdAsyncSelectBaseProps<
   preload?: boolean;
   /** true이면 드롭다운 내 클라이언트 사이드 검색 필터를 표시 */
   searchable?: boolean;
+  /** true이면 검색어가 바뀌어 새로 조회하는 동안 직전 목록을 그대로 보여 줌 */
+  keepPreviousData?: boolean;
+  /** multiple에서 false를 돌려준 값은 칩 X·전체 지우기·목록 해제로 빠지지 않음 */
+  isRemovable?: (value: TValue) => boolean;
   // Single/Multi 모드
   multiple?: boolean;
   value?: TValue | TValue[] | null;
@@ -222,6 +228,8 @@ function createConfiguredIdAsyncSelect<
     multiple = false,
     preload = false,
     searchable,
+    keepPreviousData = false,
+    isRemovable,
     value,
     onValueChange,
     onRowChange,
@@ -238,7 +246,7 @@ function createConfiguredIdAsyncSelect<
 
     // row에서 label을 추출하는 함수
     const getLabel = useCallback(
-      (row: Row): string => {
+      (row: Row): ReactNode => {
         if (isDisplayFieldCallback) {
           // SAFETY: config 조회는 현재 subset으로 실행되어 해당 subset 행만 반환합니다.
           return displayField(row as SubsetRow<TSubset, TSubsetMapping>);
@@ -289,9 +297,14 @@ function createConfiguredIdAsyncSelect<
       (keyword !== undefined && keyword.length > 0) ||
       (multiple && Array.isArray(value) && value.length > 0);
 
-    const infiniteQuery = useListInfinite(subset, queryParams, {
-      enabled: infiniteEnabled,
-    });
+    // 꺼져 있으면 placeholderData 키를 아예 넘기지 않아 QueryClient 기본값을 덮지 않습니다.
+    const infiniteQuery = useListInfinite(
+      subset,
+      queryParams,
+      keepPreviousData
+        ? { enabled: infiniteEnabled, placeholderData: keepPreviousDataPlaceholder }
+        : { enabled: infiniteEnabled },
+    );
 
     const rows = infiniteQuery.data?.rows ?? [];
     const listLoading = infiniteQuery.isLoading;
@@ -409,7 +422,7 @@ function createConfiguredIdAsyncSelect<
     // itemMap + rowMap
     const { items, rowMap } = useMemo(() => {
       const nextRowMap = new Map<TValue, Row>();
-      const itemMap = new Map<TValue, { value: TValue; label: string }>();
+      const itemMap = new Map<TValue, { value: TValue; label: ReactNode }>();
 
       // Single 모드: 선택된 항목 추가
       if (!multiple && selectedRow && singleValue !== null) {
@@ -510,6 +523,7 @@ function createConfiguredIdAsyncSelect<
         className={className}
         multiple={true}
         async={true}
+        isRemovable={isRemovable}
         searchable={isSearchableVisible}
         loading={isLoading}
         error={error}

@@ -46,3 +46,20 @@ export const MultiSync: Story = {
     );
   },
 };
+
+// "사과"는 isRemovable이 false라 칩 X가 없고, 전체 지우기·목록 해제·전체 선택 해제로도 빠지지 않습니다.
+export const MultiSyncLocked: Story = {
+  render: function Render(args) {
+    const [values, setValues] = useState<string[]>(["사과", "바나나"]);
+    return (
+      <Select
+        {...args}
+        multiple
+        value={values}
+        onValueChange={(v) => setValues(v)}
+        isRemovable={(v) => v !== "사과"}
+        clearable
+      />
+    );
+  },
+};
