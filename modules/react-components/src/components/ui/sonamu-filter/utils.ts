@@ -5,6 +5,19 @@ import { type FilterPropType } from "../../../lib/types";
 import { zodTypeToFilterPropTypeMap } from "./constants";
 import { type FieldMeta, type FilterFieldMetadata } from "./types";
 
+declare module "zod" {
+  /**
+   * Sonamu 생성 코드가 zod 기본 레지스트리 메타에 싣는 표식 중 필터가 읽는 키입니다.
+   * sonamu 패키지의 같은 선언과 맞춰 둡니다.
+   */
+  interface GlobalMeta {
+    /** 생성된 enum의 ID. `enum.{EnumId}.{값}` 라벨 키를 만들 때 씁니다. */
+    SonamuEnumId?: string;
+    /** numeric 칸 표시 */
+    SonamuPropType?: "numeric";
+  }
+}
+
 type UnwrappedZodType = {
   innerType: z.core.$ZodType;
   nullable: boolean;
@@ -80,15 +93,14 @@ export function extractEnumData(
   }
   const options = Array.from(zodEnum.options);
 
-  // labels 추출 (SD 함수 사용: enum.{EnumName}.{value})
-  const enumDescription = z.globalRegistry.get(zodEnum)?.description;
+  // labels 추출 (SD 함수 사용: enum.{EnumId}.{value})
+  // Sonamu 생성 코드가 `.meta({ SonamuEnumId })`로 실어 둔 enum ID를 읽습니다.
+  const enumId = z.globalRegistry.get(zodEnum)?.SonamuEnumId;
   const labels: Record<string, string> = {};
 
-  if (enumDescription) {
-    for (const option of options) {
-      const dictKey = `enum.${enumDescription}.${option}`;
-      labels[option] = SD(dictKey);
-    }
+  for (const option of options) {
+    // enum ID가 없으면(직접 만든 enum 등) 라벨 키를 만들 수 없으므로 값을 그대로 라벨로 씁니다.
+    labels[option] = enumId ? SD(`enum.${enumId}.${option}`) : option;
   }
 
   return { options, labels };

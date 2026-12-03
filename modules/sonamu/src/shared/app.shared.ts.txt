@@ -341,8 +341,7 @@ export const SQLDateTimeString = z
     message: "잘못된 SQLDate 타입",
   })
   .min(10)
-  .max(19)
-  .describe("SQLDateTimeString");
+  .max(19);
 export type SQLDateTimeString = z.infer<typeof SQLDateTimeString>;
 
 /*

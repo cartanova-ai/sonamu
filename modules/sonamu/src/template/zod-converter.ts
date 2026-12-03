@@ -53,6 +53,7 @@ import {
   isVectorArrayProp,
   isVectorSingleProp,
   isVirtualProp,
+  getSonamuType,
   SonamuFileArraySchema,
   SonamuFileSchema,
 } from "../types/types";
@@ -93,7 +94,9 @@ export const BUILT_IN_TYPES = {
 } as const;
 
 function getBuiltInSchemaName(zodType: z.ZodType): string | undefined {
-  const matched = Object.entries(BUILT_IN_TYPES).find(([typeId]) => zodType.description === typeId);
+  const matched = Object.entries(BUILT_IN_TYPES).find(
+    ([typeId]) => getSonamuType(zodType) === typeId,
+  );
   return matched?.[1].schemaName;
 }
 
@@ -210,7 +213,8 @@ export async function getZodTypeById(zodTypeId: string): Promise<z.ZodTypeAny> {
     if (!builtInType) {
       throw new Error(`내장 타입 ${zodTypeId}의 스키마가 정의되지 않았습니다`);
     }
-    return builtInType.schema.describe(zodTypeId);
+    // 내장 스키마는 정의할 때 이미 타입 표식을 걸어 두었습니다.
+    return builtInType.schema;
   }
 
   // 프로젝트에서 정의한 타입 동적 로드
@@ -225,7 +229,9 @@ export async function getZodTypeById(zodTypeId: string): Promise<z.ZodTypeAny> {
   if (!imported[zodTypeId]) {
     throw new Error(`존재하지 않는 zodTypeId ${zodTypeId}`);
   }
-  return imported[zodTypeId].describe(zodTypeId);
+  // `.meta()`는 복제본에 메타를 걸므로 사용자 스키마는 그대로입니다. 복제본은 사용자가 단 description 등을 키별로 물려받습니다.
+  const marked: z.ZodTypeAny = imported[zodTypeId].meta({ SonamuType: zodTypeId });
+  return marked;
 }
 
 /**
@@ -791,7 +797,7 @@ export function zodTypeToRenderingNode(
   /**
    * 케이스 처리 순서
    *
-   * 1. 특수 케이스 (description 기반)
+   * 1. 특수 케이스 (Sonamu 타입 표식 기반)
    *    - SonamuFile/SonamuFile[] : z.object/z.array이지만 파일 업로드용 내장 타입
    *
    * 2. 일반 케이스 (instanceof 기반)
@@ -804,12 +810,12 @@ export function zodTypeToRenderingNode(
    */
 
   // 특수 케이스: SonamuFile[] 타입 감지
-  if (zodType.description === "SonamuFile[]") {
+  if (getSonamuType(zodType) === "SonamuFile[]") {
     return { ...def, renderType: "json-sonamufile-array" };
   }
 
   // 특수 케이스: SonamuFile 단일 타입 감지
-  if (zodType.description === "SonamuFile") {
+  if (getSonamuType(zodType) === "SonamuFile") {
     return { ...def, renderType: "json-sonamufile" };
   }
 
@@ -889,9 +895,7 @@ function resolveRenderType(key: string, zodType: z.ZodTypeAny): RenderingNode["r
   } else if (zodType instanceof z.core.$ZodString) {
     // NOTE: z.ZodString으로 비교하면 z.url(), z.email() 등의 타입에서 문제가 생기므로 z.core.$ZodString으로 비교함
     // FIXME: email이나 url 타입 등에 대한 처리가 필요함
-    if (zodType.description === "SQLDateTimeString") {
-      return "string-datetime";
-    } else if (key.endsWith("date")) {
+    if (key.endsWith("date")) {
       return "string-date";
     } else if (key === "id") {
       return "string-id";

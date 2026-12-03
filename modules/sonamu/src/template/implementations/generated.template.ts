@@ -128,7 +128,6 @@ export class Template__generated extends Template {
     const builtInSchemas = sourceCode.importKeys.filter((key) => builtInSchemaNames.includes(key));
     const sonamuImports = [
       "zArrayable",
-      "SQLDateTimeString",
       "SubsetQuery",
       "SonamuQueryMode",
       "ApplySonamuFilter",
@@ -163,9 +162,10 @@ export class Template__generated extends Template {
         .filter(([, enumLabel]) => Object.keys(enumLabel).length > 0)
         .flatMap(([enumId, enumLabel]) => [
           // enum 키는 자유 문자열이므로 JSON 문자열 리터럴로 출력합니다.
+          // SonamuEnumId는 필터 UI가 enum.{EnumId}.{값} 라벨 키를 만들 때 읽습니다.
           `export const ${enumId} = z.enum([${Object.keys(enumLabel).map((el) =>
             JSON.stringify(el),
-          )}]).describe(${JSON.stringify(enumId)});`,
+          )}]).meta({ SonamuEnumId: ${JSON.stringify(enumId)} });`,
           `export type ${enumId} = z.infer<typeof ${enumId}>;`,
           `export const ${enumId}Label = ${JSON.stringify(enumLabel)};`,
         ]),

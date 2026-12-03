@@ -88,6 +88,8 @@ type FilterCondition<T> =
 | `enum`     | `eq`, `ne`, `in`, `notIn`, `isNull`, `isNotNull`                                       |
 | `json`     | `isNull`, `isNotNull`                                                                  |
 
+The filter UI in `@sonamu-kit/react-components` (`extractFieldMetaFromSchema`) reads the zod meta that generated code carries. A field with `SonamuPropType: "numeric"` is treated as `numeric`, and enum option labels come from the dictionary key `enum.{EnumId}.{value}`, where `EnumId` is the enum's `SonamuEnumId` meta. An enum without `SonamuEnumId` shows its raw values.
+
 ## Usage Examples
 
 ### Number Filtering

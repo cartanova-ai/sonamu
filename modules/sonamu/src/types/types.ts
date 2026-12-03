@@ -346,6 +346,33 @@ export interface SonamuFile extends SonamuFileBase, SonamuFileExtend {}
  */
 export interface UploadParams {}
 
+declare module "zod" {
+  /**
+   * Sonamu가 zod 기본 레지스트리 메타에 평평한 키로 싣는 표식입니다.
+   * zod 메타는 키별로 합쳐지므로 사용자가 `title`·`description`을 더해도 표식이 남습니다.
+   */
+  interface GlobalMeta {
+    /** 칸 종류 표식. 내장 타입(`SonamuFile`, `SonamuFile[]`)이나 사용자 JSON 타입 이름입니다. */
+    SonamuType?: string;
+    /** 생성된 enum의 ID. 필터 UI가 `enum.{EnumId}.{값}` 라벨 키를 만들 때 읽습니다. */
+    SonamuEnumId?: string;
+    /** numeric 칸 표시. 필터 UI가 읽습니다. */
+    SonamuPropType?: "numeric";
+  }
+}
+
+/**
+ * 스키마의 zod 기본 레지스트리 메타에서 Sonamu 타입 표식(`SonamuType`)을 읽습니다.
+ *
+ * 표식은 `.meta({ SonamuType: "..." })`로 겁니다. `title`·`description` 같은 zod 표준 메타와
+ * 같은 레지스트리에 평평한 키로 두므로, 사용자가 `.describe()`·`.meta()`로 메타를 더해도 키별로 합쳐져
+ * 표식이 지워지지 않습니다. `.optional()`·`.nullable()`·`z.array()`로 감싼 스키마는 메타를 물려받지
+ * 않으므로 감싼 스키마는 벗겨서 넘겨야 합니다.
+ */
+export function getSonamuType(schema: z.core.$ZodType): string | undefined {
+  return z.globalRegistry.get(schema)?.SonamuType;
+}
+
 export const SonamuFileSchema: z.ZodType<SonamuFile> = z
   .looseObject({
     name: z.string(),
@@ -353,9 +380,9 @@ export const SonamuFileSchema: z.ZodType<SonamuFile> = z
     mime_type: z.string(),
     size: z.number(),
   })
-  .describe("SonamuFile");
+  .meta({ SonamuType: "SonamuFile" });
 
-export const SonamuFileArraySchema = z.array(SonamuFileSchema).describe("SonamuFile[]");
+export const SonamuFileArraySchema = z.array(SonamuFileSchema).meta({ SonamuType: "SonamuFile[]" });
 
 /**
  * Sonamu 코어에서 제공하는 내장 JSON 타입 ID 목록

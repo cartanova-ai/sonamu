@@ -87,6 +87,8 @@ type FilterCondition<T> =
 | `enum`     | `eq`, `ne`, `in`, `notIn`, `isNull`, `isNotNull`                                       |
 | `json`     | `isNull`, `isNotNull`                                                                  |
 
+`@sonamu-kit/react-components`의 필터 UI(`extractFieldMetaFromSchema`)는 생성 코드가 실은 zod 메타로 칸을 판단합니다. `SonamuPropType: "numeric"`이 있는 칸은 `numeric`으로 다루고, enum 선택지 라벨은 enum의 `SonamuEnumId` 메타로 `enum.{EnumId}.{값}` 사전 키를 찾아 보여 줍니다. `SonamuEnumId`가 없는 enum은 값을 그대로 보여 줍니다.
+
 ## 사용 예시
 
 ### 숫자 필터링

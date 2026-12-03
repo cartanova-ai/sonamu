@@ -9,6 +9,7 @@ bootstrap(vi);
 import { expect } from "vitest";
 
 import {
+  getZodTypeById,
   propNodeToZodTypeDef,
   propToZodType,
   propToZodTypeDef,
@@ -21,6 +22,7 @@ import {
   type EntityPropNode,
 } from "../../../../../modules/sonamu/dist/types/types";
 import {
+  getSonamuType,
   SonamuFileArraySchema,
   SonamuFileSchema,
 } from "../../../../../modules/sonamu/dist/types/types";
@@ -1762,12 +1764,6 @@ describe("zod-converter", () => {
         ["Date type", z.date(), "createdAt", "datetime"], // z.date() → "datetime"
 
         // String 타입 - 키 이름에 따라 다른 renderType
-        [
-          "String with SQLDateTimeString description",
-          z.string().describe("SQLDateTimeString"),
-          "timestamp",
-          "string-datetime",
-        ], // description이 "SQLDateTimeString" → datetime
         ["String ending with date", z.string(), "birthdate", "string-date"], // "date"로 끝남 → 날짜
         ["String plain", z.string(), "name", "string-plain"], // 일반 문자열
 
@@ -1777,13 +1773,8 @@ describe("zod-converter", () => {
         ["Number plain", z.number(), "age", "number-plain"], // 일반 숫자
 
         // SonamuFile 타입
-        ["SonamuFile object", SonamuFileSchema.describe("SonamuFile"), "avatar", "json-sonamufile"], // SonamuFile 구조 → "json-sonamufile"
-        [
-          "SonamuFile array",
-          SonamuFileArraySchema.describe("SonamuFile[]"),
-          "images",
-          "json-sonamufile-array",
-        ], // SonamuFile[] 구조 → "json-sonamufile-array"
+        ["SonamuFile object", SonamuFileSchema, "avatar", "json-sonamufile"], // SonamuFile 표식 → "json-sonamufile"
+        ["SonamuFile array", SonamuFileArraySchema, "images", "json-sonamufile-array"], // SonamuFile[] 표식 → "json-sonamufile-array"
 
         // 기타 타입들
         ["Boolean type", z.boolean(), "active", "boolean"], // boolean → "boolean"
@@ -1802,6 +1793,66 @@ describe("zod-converter", () => {
         const result = zodTypeToRenderingNode(zodType, key);
         expect(result.renderType).toBe(expectedRenderType);
       });
+    });
+  });
+
+  describe("Sonamu 타입 표식", () => {
+    // 목적: 타입 표식이 기본 레지스트리 메타의 SonamuType 키에 걸려, 사용자가 단 설명·메타와 부딪치지 않는지 검증
+
+    test("SonamuFile에 설명을 달아도 파일 칸으로 렌더링되고 JSON 스키마에 설명이 나온다", () => {
+      const described = SonamuFileSchema.describe("프로필 사진");
+
+      expect(zodTypeToRenderingNode(described, "avatar").renderType).toBe("json-sonamufile");
+      expect(zodTypeToZodCode(described)).toBe("SonamuFileSchema");
+      expect(z.toJSONSchema(described).description).toBe("프로필 사진");
+    });
+
+    test("SonamuFile[]에 설명을 달아도 파일 배열 칸으로 렌더링되고 JSON 스키마에 설명이 나온다", () => {
+      const described = SonamuFileArraySchema.meta({ description: "첨부 이미지" });
+
+      expect(zodTypeToRenderingNode(described, "images").renderType).toBe("json-sonamufile-array");
+      expect(zodTypeToZodCode(described)).toBe("SonamuFileArraySchema");
+      expect(z.toJSONSchema(described).description).toBe("첨부 이미지");
+    });
+
+    test("optional·nullable로 감싼 SonamuFile은 안쪽을 벗겨 파일 칸으로 렌더링된다", () => {
+      const optional = zodTypeToRenderingNode(SonamuFileSchema.optional(), "avatar");
+      expect(optional.renderType).toBe("json-sonamufile");
+      expect(optional.optional).toBe(true);
+
+      const nullable = zodTypeToRenderingNode(SonamuFileArraySchema.nullable(), "images");
+      expect(nullable.renderType).toBe("json-sonamufile-array");
+      expect(nullable.nullable).toBe(true);
+    });
+
+    test("description이 SonamuFile이어도 표식이 없으면 파일 칸이 아니다", () => {
+      const lookalike = z.object({ name: z.string() }).describe("SonamuFile");
+
+      expect(getSonamuType(lookalike)).toBeUndefined();
+      expect(zodTypeToRenderingNode(lookalike, "avatar").renderType).toBe("object");
+    });
+
+    test("getZodTypeById는 사용자 JSON 타입에 타입 이름 표식을 걸고 description은 비워 둔다", async () => {
+      const zodType = await getZodTypeById("StringArray");
+
+      expect(getSonamuType(zodType)).toBe("StringArray");
+      expect(zodType.description).toBeUndefined();
+    });
+
+    test("SonamuFile에 title·description 메타를 더해도 표식이 키별로 합쳐져 남는다", () => {
+      const withMeta = SonamuFileSchema.meta({ title: "프로필", description: "프로필 사진" });
+
+      expect(getSonamuType(withMeta)).toBe("SonamuFile");
+      expect(z.toJSONSchema(withMeta)).toMatchObject({
+        title: "프로필",
+        description: "프로필 사진",
+        SonamuType: "SonamuFile",
+      });
+    });
+
+    test("getZodTypeById는 내장 타입에 표식이 걸린 스키마를 돌려준다", async () => {
+      expect(getSonamuType(await getZodTypeById("SonamuFile"))).toBe("SonamuFile");
+      expect(getSonamuType(await getZodTypeById("SonamuFile[]"))).toBe("SonamuFile[]");
     });
   });
 });
