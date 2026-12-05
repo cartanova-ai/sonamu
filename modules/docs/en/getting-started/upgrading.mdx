@@ -5,6 +5,19 @@ description: "Changes required when upgrading Sonamu"
 
 ## 0.15.0
 
+Upgrade `sonamu` to `^0.15.0` and, on the web side, `@sonamu-kit/react-components` to `^0.6.0` together. Also upgrade `@sonamu-kit/cli` in the API package to 0.5.0, whose peer range is `sonamu` `^0.15.0`.
+
+If your agent uses the [Sonamu skills](https://github.com/cartanova-ai/sonamu-skills), update them to 2.2.0 or later as well. Older skills tell the agent to write `desc` on entity props. Run the command that matches how you installed them, then restart the agent.
+
+```bash
+# Installed with npx skills (use --global for a global install)
+npx skills@latest update --project
+# Claude Code plugin
+claude plugin update sonamu@cartanova-ai
+# Codex plugin
+codex plugin marketplace upgrade cartanova-ai && codex plugin add sonamu@cartanova-ai
+```
+
 ### Entity prop `desc` is now `title`, with a new `description`
 
 The display-name key `desc` on entity props (`props[]`) is renamed to `title`, matching the entity's own display name (`title`). A new `description` key holds what the prop means. `desc` is no longer read. A prop that still has `desc` prints `Unrecognized key: "desc"` in the `Invalid entity.json schema` warning on load, and its label key (`entity.{Entity}.{prop}`) is left out of `sd.generated.ts`, so code that uses the key fails type checking.

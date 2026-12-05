@@ -5,6 +5,19 @@ description: "Sonamu 버전을 올릴 때 필요한 변경 사항"
 
 ## 0.15.0
 
+`sonamu`를 `^0.15.0`으로, 웹의 `@sonamu-kit/react-components`를 `^0.6.0`으로 함께 올리세요. API 패키지의 `@sonamu-kit/cli`도 `sonamu` `^0.15.0`을 peer로 받는 0.5.0으로 올리세요.
+
+에이전트에 [Sonamu 스킬](https://github.com/cartanova-ai/sonamu-skills)을 설치해 쓴다면 스킬도 2.2.0 이상으로 업데이트하세요. 이전 스킬은 엔티티 칸에 `desc`를 쓰라고 안내합니다. 설치한 방법에 맞는 명령을 실행하고, 에이전트를 다시 시작하세요.
+
+```bash
+# npx skills로 설치한 경우 (전역 설치는 --global)
+npx skills@latest update --project
+# Claude Code 플러그인
+claude plugin update sonamu@cartanova-ai
+# Codex 플러그인
+codex plugin marketplace upgrade cartanova-ai && codex plugin add sonamu@cartanova-ai
+```
+
 ### 엔티티 칸의 `desc`는 `title`로, 설명은 `description`에
 
 엔티티 칸(`props[]`)의 표시 이름 키 `desc`를 `title`로 바꿨습니다. 엔티티의 표시 이름(`title`)과 이름을 맞추고, 칸이 무슨 뜻인지 적는 `description`을 새로 둡니다. 옛 `desc`를 읽어 주지 않습니다. 칸에 `desc`가 남아 있으면 entity.json을 읽을 때 `Invalid entity.json schema` 경고에 `Unrecognized key: "desc"`가 나오고, 그 칸의 라벨 키(`entity.{Entity}.{prop}`)가 `sd.generated.ts`에서 빠집니다. 그 키를 쓰는 코드는 타입 검사에서 오류가 납니다.
