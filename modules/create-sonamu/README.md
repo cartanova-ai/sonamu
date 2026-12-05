@@ -353,20 +353,20 @@ Sonamu Skills는 프레임워크 사용법을 에이전트에 제공하는 별�
 ### npx skills
 
 ```bash
-mise exec -- npx skills@latest add cartanova-ai/skills
+mise exec -- npx skills@latest add cartanova-ai/sonamu-skills
 ```
 
 ### Claude Code 플러그인
 
 ```bash
-claude plugin marketplace add cartanova-ai/skills
+claude plugin marketplace add cartanova-ai/sonamu-skills
 claude plugin install sonamu@cartanova-ai
 ```
 
 ### Codex 플러그인
 
 ```bash
-codex plugin marketplace add cartanova-ai/skills
+codex plugin marketplace add cartanova-ai/sonamu-skills
 codex plugin add sonamu@cartanova-ai
 ```
 

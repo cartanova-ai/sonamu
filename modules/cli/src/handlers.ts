@@ -205,7 +205,7 @@ const compatibilityHandlers: CliHandlers = {
     status: "unsupported",
     message:
       "sonamu skills sync is no longer supported and changes no files. Install Sonamu skills with the command below, then remove the postinstall script from packages/api/package.json.",
-    command: "npx skills@latest add cartanova-ai/skills",
+    command: "npx skills@latest add cartanova-ai/sonamu-skills",
   }),
 };
 

@@ -596,7 +596,7 @@ describe("skills sync 호환 명령", () => {
 
       expect(result.exitCode).toBe(0);
       expect(await readdir(workspace)).toEqual([]);
-      expect(printed).toContain("npx skills@latest add cartanova-ai/skills");
+      expect(printed).toContain("npx skills@latest add cartanova-ai/sonamu-skills");
       expect(printed).toMatch(/no longer supported|더 이상 지원/i);
     } finally {
       process.chdir(previousCwd);
