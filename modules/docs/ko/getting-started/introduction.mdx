@@ -610,7 +610,7 @@ async getPublicData(): Promise<PublicData[]> {
 
 ### i18n: 타입 안전한 다국어 지원
 
-Entity의 title, prop.desc, enumLabels가 자동으로 딕셔너리에 추출됩니다. 타입 안전한 `SD()` 함수로 번역을 관리하고, 존재하지 않는 키는 컴파일 타임에 에러로 잡아줍니다.
+Entity의 title, prop.title, enumLabels가 자동으로 딕셔너리에 추출됩니다. 타입 안전한 `SD()` 함수로 번역을 관리하고, 존재하지 않는 키는 컴파일 타임에 에러로 잡아줍니다.
 
 ```typescript
 import { SD } from "../i18n/sd.generated";
@@ -619,7 +619,7 @@ SD("common.save"); // "저장" (ko) / "Save" (en)
 SD("error.typo"); // ❌ 컴파일 에러: 키 없음
 
 SD("entity.User"); // "사용자" - Entity title 자동 추출
-SD("entity.User.email"); // "이메일" - prop.desc 자동 추출
+SD("entity.User.email"); // "이메일" - prop.title 자동 추출
 SD.enumLabels("UserRole")["admin"]; // "관리자"
 ```
 

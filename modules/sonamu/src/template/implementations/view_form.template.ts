@@ -222,7 +222,7 @@ export class Template__view_form extends Template {
       .filter((col) => col.name !== "id")
       .map((col) => {
         const propCandidate = entity.props.find((prop) => prop.name === col.name);
-        col.label = propCandidate?.desc ?? col.label;
+        col.label = propCandidate?.title ?? col.label;
         return col;
       });
 

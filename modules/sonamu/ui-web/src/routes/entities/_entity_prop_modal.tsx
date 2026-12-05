@@ -47,7 +47,7 @@ export function EntityPropModal({
     () => ({
       name: "",
       type: "",
-      desc: "",
+      title: "",
       ...oldOne,
     }),
     [oldOne],
@@ -58,7 +58,8 @@ export function EntityPropModal({
     z.object({
       name: z.string(),
       type: z.string(),
-      desc: z.string().optional(),
+      title: z.string().optional(),
+      description: z.string().optional(),
       nullable: z.boolean().optional(),
       toFilter: z.boolean().optional(),
       readonly: z.boolean().optional(),
@@ -158,9 +159,13 @@ export function EntityPropModal({
       return;
     }
 
+    // 비운 설명은 entity.json에 빈 문자열로 남기지 않습니다.
+    const prop =
+      result.data.description === "" ? { ...result.data, description: undefined } : result.data;
+
     // 성공시 콜백 호출하고 모달 닫기
     if (onCompleted) {
-      onCompleted(result.data);
+      onCompleted(prop);
     }
     onOpenChange(false);
   }
@@ -202,14 +207,21 @@ export function EntityPropModal({
                 <Input {...register("name")} className="focus-0" />
               </div>
               <div className="flex-1">
-                <label className="block mb-1 font-bold">Description</label>
+                <label className="block mb-1 font-bold">Title</label>
                 <InputWithSuggestion
-                  {...register("desc")}
+                  {...register("title")}
                   className="focus-1"
                   origin={form.name}
                   entityId={entityId}
                 />
               </div>
+            </div>
+            <div className="mb-[14px]">
+              <label className="block mb-1 font-bold">Description</label>
+              <Input
+                {...register("description")}
+                placeholder="칸이 무슨 뜻인지 적습니다. API 명세(JSON 스키마)에 실립니다."
+              />
             </div>
             <div className="flex gap-[14px] mb-[14px]">
               <div className="flex-1">

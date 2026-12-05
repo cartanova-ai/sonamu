@@ -468,12 +468,12 @@ describe("i18n", () => {
 
       test("entity prop 키 파싱", () => {
         const result = sonamuDictionary.parseEntityKey("entity.User.name");
-        expect(result).toEqual({ type: "propDesc", entityId: "User", propName: "name" });
+        expect(result).toEqual({ type: "propTitle", entityId: "User", propName: "name" });
       });
 
       test("snake_case prop 키 파싱", () => {
         const result = sonamuDictionary.parseEntityKey("entity.User.created_at");
-        expect(result).toEqual({ type: "propDesc", entityId: "User", propName: "created_at" });
+        expect(result).toEqual({ type: "propTitle", entityId: "User", propName: "created_at" });
       });
 
       test("enum label 키 파싱", () => {

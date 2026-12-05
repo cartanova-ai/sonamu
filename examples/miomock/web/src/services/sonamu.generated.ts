@@ -35,23 +35,23 @@ const StringType = z.string();
 type StringType = z.infer<typeof StringType>;
 
 // Enums: Account
-export const AccountOrderBy = z.enum(["id-desc"]).describe("AccountOrderBy");
+export const AccountOrderBy = z.enum(["id-desc"]).meta({ SonamuEnumId: "AccountOrderBy" });
 export type AccountOrderBy = z.infer<typeof AccountOrderBy>;
 export const AccountOrderByLabel = { "id-desc": "ID최신순" };
-export const AccountSearchField = z.enum(["id"]).describe("AccountSearchField");
+export const AccountSearchField = z.enum(["id"]).meta({ SonamuEnumId: "AccountSearchField" });
 export type AccountSearchField = z.infer<typeof AccountSearchField>;
 export const AccountSearchFieldLabel = { id: "ID" };
 
 // Enums: AuditEvent
-export const AuditEventOrderBy = z.enum(["id-desc"]).describe("AuditEventOrderBy");
+export const AuditEventOrderBy = z.enum(["id-desc"]).meta({ SonamuEnumId: "AuditEventOrderBy" });
 export type AuditEventOrderBy = z.infer<typeof AuditEventOrderBy>;
 export const AuditEventOrderByLabel = { "id-desc": "ID최신순" };
-export const AuditEventSearchField = z.enum(["id"]).describe("AuditEventSearchField");
+export const AuditEventSearchField = z.enum(["id"]).meta({ SonamuEnumId: "AuditEventSearchField" });
 export type AuditEventSearchField = z.infer<typeof AuditEventSearchField>;
 export const AuditEventSearchFieldLabel = { id: "ID" };
 export const AuditEventCategory = z
   .enum(["user", "session", "account", "verification", "organization", "security"])
-  .describe("AuditEventCategory");
+  .meta({ SonamuEnumId: "AuditEventCategory" });
 export type AuditEventCategory = z.infer<typeof AuditEventCategory>;
 export const AuditEventCategoryLabel = {
   user: "사용자",
@@ -63,87 +63,105 @@ export const AuditEventCategoryLabel = {
 };
 
 // Enums: AuditLog
-export const AuditLogOrderBy = z.enum(["id-desc"]).describe("AuditLogOrderBy");
+export const AuditLogOrderBy = z.enum(["id-desc"]).meta({ SonamuEnumId: "AuditLogOrderBy" });
 export type AuditLogOrderBy = z.infer<typeof AuditLogOrderBy>;
 export const AuditLogOrderByLabel = { "id-desc": "ID최신순" };
-export const AuditLogSearchField = z.enum(["id"]).describe("AuditLogSearchField");
+export const AuditLogSearchField = z.enum(["id"]).meta({ SonamuEnumId: "AuditLogSearchField" });
 export type AuditLogSearchField = z.infer<typeof AuditLogSearchField>;
 export const AuditLogSearchFieldLabel = { id: "ID" };
-export const AuditLogAction = z.enum(["create", "update", "delete"]).describe("AuditLogAction");
+export const AuditLogAction = z
+  .enum(["create", "update", "delete"])
+  .meta({ SonamuEnumId: "AuditLogAction" });
 export type AuditLogAction = z.infer<typeof AuditLogAction>;
 export const AuditLogActionLabel = { create: "생성", update: "수정", delete: "삭제" };
 
 // Enums: Company
-export const CompanyOrderBy = z.enum(["id-desc"]).describe("CompanyOrderBy");
+export const CompanyOrderBy = z.enum(["id-desc"]).meta({ SonamuEnumId: "CompanyOrderBy" });
 export type CompanyOrderBy = z.infer<typeof CompanyOrderBy>;
 export const CompanyOrderByLabel = { "id-desc": "ID최신순" };
-export const CompanySearchField = z.enum(["id", "name"]).describe("CompanySearchField");
+export const CompanySearchField = z
+  .enum(["id", "name"])
+  .meta({ SonamuEnumId: "CompanySearchField" });
 export type CompanySearchField = z.infer<typeof CompanySearchField>;
 export const CompanySearchFieldLabel = { id: "ID", name: "회사명" };
 
 // Enums: Department
-export const DepartmentOrderBy = z.enum(["id-desc", "name-asc"]).describe("DepartmentOrderBy");
+export const DepartmentOrderBy = z
+  .enum(["id-desc", "name-asc"])
+  .meta({ SonamuEnumId: "DepartmentOrderBy" });
 export type DepartmentOrderBy = z.infer<typeof DepartmentOrderBy>;
 export const DepartmentOrderByLabel = { "id-desc": "ID최신순", "name-asc": "부서명오름차순" };
-export const DepartmentSearchField = z.enum(["id", "name"]).describe("DepartmentSearchField");
+export const DepartmentSearchField = z
+  .enum(["id", "name"])
+  .meta({ SonamuEnumId: "DepartmentSearchField" });
 export type DepartmentSearchField = z.infer<typeof DepartmentSearchField>;
 export const DepartmentSearchFieldLabel = { id: "ID", name: "부서명" };
 
 // Enums: Document
-export const DocumentOrderBy = z.enum(["id-desc"]).describe("DocumentOrderBy");
+export const DocumentOrderBy = z.enum(["id-desc"]).meta({ SonamuEnumId: "DocumentOrderBy" });
 export type DocumentOrderBy = z.infer<typeof DocumentOrderBy>;
 export const DocumentOrderByLabel = { "id-desc": "ID최신순" };
-export const DocumentSearchField = z.enum(["id"]).describe("DocumentSearchField");
+export const DocumentSearchField = z.enum(["id"]).meta({ SonamuEnumId: "DocumentSearchField" });
 export type DocumentSearchField = z.infer<typeof DocumentSearchField>;
 export const DocumentSearchFieldLabel = { id: "ID" };
-export const DocumentStatus = z.enum(["draft", "published", "archived"]).describe("DocumentStatus");
+export const DocumentStatus = z
+  .enum(["draft", "published", "archived"])
+  .meta({ SonamuEnumId: "DocumentStatus" });
 export type DocumentStatus = z.infer<typeof DocumentStatus>;
 export const DocumentStatusLabel = { draft: "초안", published: "게시됨", archived: "보관됨" };
 
 // Enums: Employee
-export const EmployeeOrderBy = z.enum(["id-desc"]).describe("EmployeeOrderBy");
+export const EmployeeOrderBy = z.enum(["id-desc"]).meta({ SonamuEnumId: "EmployeeOrderBy" });
 export type EmployeeOrderBy = z.infer<typeof EmployeeOrderBy>;
 export const EmployeeOrderByLabel = { "id-desc": "ID최신순" };
 export const EmployeeSearchField = z
   .enum(["id", "employee_number"])
-  .describe("EmployeeSearchField");
+  .meta({ SonamuEnumId: "EmployeeSearchField" });
 export type EmployeeSearchField = z.infer<typeof EmployeeSearchField>;
 export const EmployeeSearchFieldLabel = { id: "ID", employee_number: "사번" };
 
 // Enums: File
-export const FileOrderBy = z.enum(["id-desc"]).describe("FileOrderBy");
+export const FileOrderBy = z.enum(["id-desc"]).meta({ SonamuEnumId: "FileOrderBy" });
 export type FileOrderBy = z.infer<typeof FileOrderBy>;
 export const FileOrderByLabel = { "id-desc": "ID최신순" };
-export const FileSearchField = z.enum(["id"]).describe("FileSearchField");
+export const FileSearchField = z.enum(["id"]).meta({ SonamuEnumId: "FileSearchField" });
 export type FileSearchField = z.infer<typeof FileSearchField>;
 export const FileSearchFieldLabel = { id: "ID" };
 
 // Enums: Milestone
-export const MilestoneOrderBy = z.enum(["id-desc", "due_date-asc"]).describe("MilestoneOrderBy");
+export const MilestoneOrderBy = z
+  .enum(["id-desc", "due_date-asc"])
+  .meta({ SonamuEnumId: "MilestoneOrderBy" });
 export type MilestoneOrderBy = z.infer<typeof MilestoneOrderBy>;
 export const MilestoneOrderByLabel = { "id-desc": "ID최신순", "due_date-asc": "마감일순" };
-export const MilestoneSearchField = z.enum(["id"]).describe("MilestoneSearchField");
+export const MilestoneSearchField = z.enum(["id"]).meta({ SonamuEnumId: "MilestoneSearchField" });
 export type MilestoneSearchField = z.infer<typeof MilestoneSearchField>;
 export const MilestoneSearchFieldLabel = { id: "ID" };
 
 // Enums: Passkey
-export const PasskeyOrderBy = z.enum(["id-desc", "created_at-desc"]).describe("PasskeyOrderBy");
+export const PasskeyOrderBy = z
+  .enum(["id-desc", "created_at-desc"])
+  .meta({ SonamuEnumId: "PasskeyOrderBy" });
 export type PasskeyOrderBy = z.infer<typeof PasskeyOrderBy>;
 export const PasskeyOrderByLabel = { "id-desc": "ID최신순", "created_at-desc": "생성일최신순" };
-export const PasskeySearchField = z.enum(["id", "name"]).describe("PasskeySearchField");
+export const PasskeySearchField = z
+  .enum(["id", "name"])
+  .meta({ SonamuEnumId: "PasskeySearchField" });
 export type PasskeySearchField = z.infer<typeof PasskeySearchField>;
 export const PasskeySearchFieldLabel = { id: "ID", name: "이름" };
 
 // Enums: Project
-export const ProjectOrderBy = z.enum(["id-desc", "deadline-asc"]).describe("ProjectOrderBy");
+export const ProjectOrderBy = z
+  .enum(["id-desc", "deadline-asc"])
+  .meta({ SonamuEnumId: "ProjectOrderBy" });
 export type ProjectOrderBy = z.infer<typeof ProjectOrderBy>;
 export const ProjectOrderByLabel = { "id-desc": "ID최신순", "deadline-asc": "마감일최신순" };
-export const ProjectSearchField = z.enum(["id"]).describe("ProjectSearchField");
+export const ProjectSearchField = z.enum(["id"]).meta({ SonamuEnumId: "ProjectSearchField" });
 export type ProjectSearchField = z.infer<typeof ProjectSearchField>;
 export const ProjectSearchFieldLabel = { id: "ID" };
 export const ProjectStatus = z
   .enum(["planning", "in_progress", "completed", "cancelled"])
-  .describe("ProjectStatus");
+  .meta({ SonamuEnumId: "ProjectStatus" });
 export type ProjectStatus = z.infer<typeof ProjectStatus>;
 export const ProjectStatusLabel = {
   planning: "계획",
@@ -153,17 +171,17 @@ export const ProjectStatusLabel = {
 };
 
 // Enums: Session
-export const SessionOrderBy = z.enum(["id-desc"]).describe("SessionOrderBy");
+export const SessionOrderBy = z.enum(["id-desc"]).meta({ SonamuEnumId: "SessionOrderBy" });
 export type SessionOrderBy = z.infer<typeof SessionOrderBy>;
 export const SessionOrderByLabel = { "id-desc": "ID최신순" };
-export const SessionSearchField = z.enum(["id"]).describe("SessionSearchField");
+export const SessionSearchField = z.enum(["id"]).meta({ SonamuEnumId: "SessionSearchField" });
 export type SessionSearchField = z.infer<typeof SessionSearchField>;
 export const SessionSearchFieldLabel = { id: "ID" };
 
 // Enums: SyncFixture
 export const SyncFixtureStatus = z
   .enum(["draft", "pending", "active", "completed", "archived"])
-  .describe("SyncFixtureStatus");
+  .meta({ SonamuEnumId: "SyncFixtureStatus" });
 export type SyncFixtureStatus = z.infer<typeof SyncFixtureStatus>;
 export const SyncFixtureStatusLabel = {
   draft: "초안",
@@ -174,7 +192,7 @@ export const SyncFixtureStatusLabel = {
 };
 export const SyncFixtureOrderBy = z
   .enum(["id-desc", "id-asc", "name-asc", "priority-desc", "created_at-desc"])
-  .describe("SyncFixtureOrderBy");
+  .meta({ SonamuEnumId: "SyncFixtureOrderBy" });
 export type SyncFixtureOrderBy = z.infer<typeof SyncFixtureOrderBy>;
 export const SyncFixtureOrderByLabel = {
   "id-desc": "ID최신순",
@@ -185,42 +203,46 @@ export const SyncFixtureOrderByLabel = {
 };
 export const SyncFixtureSearchField = z
   .enum(["id", "name", "code"])
-  .describe("SyncFixtureSearchField");
+  .meta({ SonamuEnumId: "SyncFixtureSearchField" });
 export type SyncFixtureSearchField = z.infer<typeof SyncFixtureSearchField>;
 export const SyncFixtureSearchFieldLabel = { id: "ID", name: "이름", code: "코드" };
 
 // Enums: Tag
-export const TagOrderBy = z.enum(["id-desc"]).describe("TagOrderBy");
+export const TagOrderBy = z.enum(["id-desc"]).meta({ SonamuEnumId: "TagOrderBy" });
 export type TagOrderBy = z.infer<typeof TagOrderBy>;
 export const TagOrderByLabel = { "id-desc": "ID최신순" };
-export const TagSearchField = z.enum(["id"]).describe("TagSearchField");
+export const TagSearchField = z.enum(["id"]).meta({ SonamuEnumId: "TagSearchField" });
 export type TagSearchField = z.infer<typeof TagSearchField>;
 export const TagSearchFieldLabel = { id: "ID" };
 
 // Enums: TwoFactor
-export const TwoFactorOrderBy = z.enum(["id-desc"]).describe("TwoFactorOrderBy");
+export const TwoFactorOrderBy = z.enum(["id-desc"]).meta({ SonamuEnumId: "TwoFactorOrderBy" });
 export type TwoFactorOrderBy = z.infer<typeof TwoFactorOrderBy>;
 export const TwoFactorOrderByLabel = { "id-desc": "ID최신순" };
-export const TwoFactorSearchField = z.enum(["id"]).describe("TwoFactorSearchField");
+export const TwoFactorSearchField = z.enum(["id"]).meta({ SonamuEnumId: "TwoFactorSearchField" });
 export type TwoFactorSearchField = z.infer<typeof TwoFactorSearchField>;
 export const TwoFactorSearchFieldLabel = { id: "ID" };
 
 // Enums: User
-export const UserOrderBy = z.enum(["id-desc"]).describe("UserOrderBy");
+export const UserOrderBy = z.enum(["id-desc"]).meta({ SonamuEnumId: "UserOrderBy" });
 export type UserOrderBy = z.infer<typeof UserOrderBy>;
 export const UserOrderByLabel = { "id-desc": "ID최신순" };
-export const UserSearchField = z.enum(["id"]).describe("UserSearchField");
+export const UserSearchField = z.enum(["id"]).meta({ SonamuEnumId: "UserSearchField" });
 export type UserSearchField = z.infer<typeof UserSearchField>;
 export const UserSearchFieldLabel = { id: "ID" };
-export const UserRole = z.enum(["normal", "admin"]).describe("UserRole");
+export const UserRole = z.enum(["normal", "admin"]).meta({ SonamuEnumId: "UserRole" });
 export type UserRole = z.infer<typeof UserRole>;
 export const UserRoleLabel = { normal: "노멀", admin: "관리자" };
 
 // Enums: Verification
-export const VerificationOrderBy = z.enum(["id-desc"]).describe("VerificationOrderBy");
+export const VerificationOrderBy = z
+  .enum(["id-desc"])
+  .meta({ SonamuEnumId: "VerificationOrderBy" });
 export type VerificationOrderBy = z.infer<typeof VerificationOrderBy>;
 export const VerificationOrderByLabel = { "id-desc": "ID최신순" };
-export const VerificationSearchField = z.enum(["id"]).describe("VerificationSearchField");
+export const VerificationSearchField = z
+  .enum(["id"])
+  .meta({ SonamuEnumId: "VerificationSearchField" });
 export type VerificationSearchField = z.infer<typeof VerificationSearchField>;
 export const VerificationSearchFieldLabel = { id: "ID" };
 
@@ -1002,19 +1024,19 @@ export type VerificationBaseListParams = z.infer<typeof VerificationBaseListPara
 
 // Subsets: Account
 export const AccountSubsetA = z.object({
-  id: z.string(),
-  account_id: z.string(),
-  provider_id: z.string(),
-  access_token: z.string().nullable(),
-  refresh_token: z.string().nullable(),
-  id_token: z.string().nullable(),
-  access_token_expires_at: z.date().nullable(),
-  refresh_token_expires_at: z.date().nullable(),
-  scope: z.string().nullable(),
-  password: z.string().nullable(),
-  created_at: z.date(),
-  updated_at: z.date(),
-  user_id: z.string(),
+  id: z.string().meta({ title: "ID" }),
+  account_id: z.string().meta({ title: "계정 ID" }),
+  provider_id: z.string().meta({ title: "제공자 ID" }),
+  access_token: z.string().nullable().meta({ title: "액세스 토큰" }),
+  refresh_token: z.string().nullable().meta({ title: "리프레시 토큰" }),
+  id_token: z.string().nullable().meta({ title: "ID 토큰" }),
+  access_token_expires_at: z.date().nullable().meta({ title: "액세스 토큰 만료일시" }),
+  refresh_token_expires_at: z.date().nullable().meta({ title: "리프레시 토큰 만료일시" }),
+  scope: z.string().nullable().meta({ title: "스코프" }),
+  password: z.string().nullable().meta({ title: "비밀번호" }),
+  created_at: z.date().meta({ title: "생성일시" }),
+  updated_at: z.date().meta({ title: "수정일시" }),
+  user_id: z.string().meta({ title: "사용자" }),
 });
 export type AccountSubsetA = z.infer<typeof AccountSubsetA>;
 export type AccountSubsetMapping = {
@@ -1025,33 +1047,33 @@ export type AccountSubsetKey = z.infer<typeof AccountSubsetKey>;
 
 // Subsets: AuditEvent
 export const AuditEventSubsetA = z.object({
-  id: z.int(),
-  source: z.string().max(32),
-  source_version: z.string().max(96).nullable(),
-  category: AuditEventCategory,
-  event_type: z.string().max(64),
-  event_key: z.string().max(191),
-  dedupe_key: z.string().max(64),
-  actor_user_id: z.string().max(191).nullable(),
-  subject_user_id: z.string().max(191).nullable(),
-  organization_id: z.string().max(191).nullable(),
-  team_id: z.string().max(191).nullable(),
-  session_id: z.string().max(191).nullable(),
-  provider_id: z.string().max(64).nullable(),
-  login_method: z.string().max(64).nullable(),
-  identifier: z.string().max(255).nullable(),
-  visitor_id: z.string().max(191).nullable(),
-  reason: z.string().max(128).nullable(),
-  action: z.string().max(64).nullable(),
-  trigger_context: z.string().max(64).nullable(),
-  ip_address: z.string().max(45).nullable(),
-  country_code: z.string().max(8).nullable(),
-  country: z.string().max(100).nullable(),
-  city: z.string().max(100).nullable(),
-  user_agent: z.string().nullable(),
-  payload_json: AuditEventPayload,
-  occurred_at: z.date(),
-  ingested_at: z.date(),
+  id: z.int().meta({ title: "ID" }),
+  source: z.string().max(32).meta({ title: "이벤트 소스" }),
+  source_version: z.string().max(96).nullable().meta({ title: "소스 버전" }),
+  category: AuditEventCategory.meta({ title: "카테고리" }),
+  event_type: z.string().max(64).meta({ title: "이벤트 타입" }),
+  event_key: z.string().max(191).meta({ title: "이벤트 키" }),
+  dedupe_key: z.string().max(64).meta({ title: "중복 제거 키" }),
+  actor_user_id: z.string().max(191).nullable().meta({ title: "액터 사용자 ID" }),
+  subject_user_id: z.string().max(191).nullable().meta({ title: "대상 사용자 ID" }),
+  organization_id: z.string().max(191).nullable().meta({ title: "조직 ID" }),
+  team_id: z.string().max(191).nullable().meta({ title: "팀 ID" }),
+  session_id: z.string().max(191).nullable().meta({ title: "세션 ID" }),
+  provider_id: z.string().max(64).nullable().meta({ title: "프로바이더 ID" }),
+  login_method: z.string().max(64).nullable().meta({ title: "로그인 방식" }),
+  identifier: z.string().max(255).nullable().meta({ title: "식별자" }),
+  visitor_id: z.string().max(191).nullable().meta({ title: "방문자 ID" }),
+  reason: z.string().max(128).nullable().meta({ title: "사유" }),
+  action: z.string().max(64).nullable().meta({ title: "액션" }),
+  trigger_context: z.string().max(64).nullable().meta({ title: "트리거 컨텍스트" }),
+  ip_address: z.string().max(45).nullable().meta({ title: "IP 주소" }),
+  country_code: z.string().max(8).nullable().meta({ title: "국가 코드" }),
+  country: z.string().max(100).nullable().meta({ title: "국가" }),
+  city: z.string().max(100).nullable().meta({ title: "도시" }),
+  user_agent: z.string().nullable().meta({ title: "User-Agent" }),
+  payload_json: AuditEventPayload.meta({ title: "원본 payload" }),
+  occurred_at: z.date().meta({ title: "발생 시각" }),
+  ingested_at: z.date().meta({ title: "적재 시각" }),
 });
 export type AuditEventSubsetA = z.infer<typeof AuditEventSubsetA>;
 export type AuditEventSubsetMapping = {
@@ -1062,14 +1084,14 @@ export type AuditEventSubsetKey = z.infer<typeof AuditEventSubsetKey>;
 
 // Subsets: AuditLog
 export const AuditLogSubsetA = z.object({
-  id: z.int(),
-  created_at: z.date(),
-  actor_id: z.string().max(255).nullable(),
-  action: AuditLogAction,
-  entity_type: z.string().max(100),
-  entity_id: z.int(),
-  old_value: AuditLogValue.nullable(),
-  new_value: AuditLogValue.nullable(),
+  id: z.int().meta({ title: "ID" }),
+  created_at: z.date().meta({ title: "등록일시" }),
+  actor_id: z.string().max(255).nullable().meta({ title: "액터 ID" }),
+  action: AuditLogAction.meta({ title: "액션" }),
+  entity_type: z.string().max(100).meta({ title: "대상 엔티티" }),
+  entity_id: z.int().meta({ title: "대상 레코드 ID" }),
+  old_value: AuditLogValue.nullable().meta({ title: "변경 전 값" }),
+  new_value: AuditLogValue.nullable().meta({ title: "변경 후 값" }),
 });
 export type AuditLogSubsetA = z.infer<typeof AuditLogSubsetA>;
 export type AuditLogSubsetMapping = {
@@ -1080,9 +1102,9 @@ export type AuditLogSubsetKey = z.infer<typeof AuditLogSubsetKey>;
 
 // Subsets: Company
 export const CompanySubsetA = z.object({
-  id: z.int(),
-  created_at: z.date(),
-  name: z.string(),
+  id: z.int().meta({ title: "ID" }),
+  created_at: z.date().meta({ title: "등록일시" }),
+  name: z.string().meta({ title: "회사명" }),
 });
 export type CompanySubsetA = z.infer<typeof CompanySubsetA>;
 export type CompanySubsetMapping = {
@@ -1093,58 +1115,70 @@ export type CompanySubsetKey = z.infer<typeof CompanySubsetKey>;
 
 // Subsets: Department
 export const DepartmentSubsetA = z.object({
-  id: z.int(),
-  created_at: z.date(),
-  name: z.string().max(128),
-  employee_count: NumberType,
-  company: z.object({
-    id: z.int(),
-    name: z.string(),
-  }),
+  id: z.int().meta({ title: "ID" }),
+  created_at: z.date().meta({ title: "등록일시" }),
+  name: z.string().max(128).meta({ title: "부서명" }),
+  employee_count: NumberType.meta({ title: "직원수" }),
+  company: z
+    .object({
+      id: z.int().meta({ title: "ID" }),
+      name: z.string().meta({ title: "회사명" }),
+    })
+    .meta({ title: "회사" }),
   parent: z
     .object({
-      id: z.int(),
-      name: z.string().max(128),
+      id: z.int().meta({ title: "ID" }),
+      name: z.string().max(128).meta({ title: "부서명" }),
     })
-    .nullable(),
-  employees: z.array(
-    z.object({
-      id: z.int(),
-      employee_number: z.string().max(32),
-      salary: z.string().nullable().meta({ SonamuPropType: "numeric" }),
-      user: z.object({
-        id: z.string(),
-        email: z.string().max(255),
+    .nullable()
+    .meta({ title: "상위부서" }),
+  employees: z
+    .array(
+      z.object({
+        id: z.int().meta({ title: "ID" }),
+        employee_number: z.string().max(32).meta({ title: "사번" }),
+        salary: z.string().nullable().meta({ title: "SALARY", SonamuPropType: "numeric" }),
+        user: z
+          .object({
+            id: z.string().meta({ title: "ID" }),
+            email: z.string().max(255).meta({ title: "이메일" }),
+          })
+          .meta({ title: "USER" }),
       }),
-    }),
-  ),
+    )
+    .meta({ title: "직원리스트" }),
 });
 export type DepartmentSubsetA = z.infer<typeof DepartmentSubsetA>;
 export const DepartmentSubsetP = z.object({
-  id: z.int(),
-  created_at: z.date(),
-  name: z.string().max(128),
-  employee_count: NumberType,
-  company: z.object({
-    id: z.int(),
-    name: z.string(),
-  }),
+  id: z.int().meta({ title: "ID" }),
+  created_at: z.date().meta({ title: "등록일시" }),
+  name: z.string().max(128).meta({ title: "부서명" }),
+  employee_count: NumberType.meta({ title: "직원수" }),
+  company: z
+    .object({
+      id: z.int().meta({ title: "ID" }),
+      name: z.string().meta({ title: "회사명" }),
+    })
+    .meta({ title: "회사" }),
   parent: z
     .object({
-      id: z.int(),
-      name: z.string().max(128),
+      id: z.int().meta({ title: "ID" }),
+      name: z.string().max(128).meta({ title: "부서명" }),
     })
-    .nullable(),
+    .nullable()
+    .meta({ title: "상위부서" }),
 });
 export type DepartmentSubsetP = z.infer<typeof DepartmentSubsetP>;
 export const DepartmentSubsetP2 = z.object({
-  id: z.int(),
-  created_at: z.date(),
-  name: z.string().max(128),
-  company: z.object({
-    id: z.int(),
-    name: z.string(),
-  }),
+  id: z.int().meta({ title: "ID" }),
+  created_at: z.date().meta({ title: "등록일시" }),
+  name: z.string().max(128).meta({ title: "부서명" }),
+  company: z
+    .object({
+      id: z.int().meta({ title: "ID" }),
+      name: z.string().meta({ title: "회사명" }),
+    })
+    .meta({ title: "회사" }),
 });
 export type DepartmentSubsetP2 = z.infer<typeof DepartmentSubsetP2>;
 export type DepartmentSubsetMapping = {
@@ -1157,11 +1191,11 @@ export type DepartmentSubsetKey = z.infer<typeof DepartmentSubsetKey>;
 
 // Subsets: Document
 export const DocumentSubsetA = z.object({
-  id: z.int(),
-  created_at: z.date(),
-  title: z.string().max(255),
-  content: z.string().nullable(),
-  status: DocumentStatus,
+  id: z.int().meta({ title: "ID" }),
+  created_at: z.date().meta({ title: "등록일시" }),
+  title: z.string().max(255).meta({ title: "제목" }),
+  content: z.string().nullable().meta({ title: "내용" }),
+  status: DocumentStatus.meta({ title: "상태" }),
 });
 export type DocumentSubsetA = z.infer<typeof DocumentSubsetA>;
 export type DocumentSubsetMapping = {
@@ -1172,74 +1206,90 @@ export type DocumentSubsetKey = z.infer<typeof DocumentSubsetKey>;
 
 // Subsets: Employee
 export const EmployeeSubsetA = z.object({
-  id: z.int(),
-  created_at: z.date(),
-  employee_number: z.string().max(32),
-  salary: z.string().nullable().meta({ SonamuPropType: "numeric" }),
-  hire_date: z.date().nullable(),
-  notes: z.string().nullable(),
-  user: z.object({
-    id: z.string(),
-    username: z.string().max(255),
-  }),
+  id: z.int().meta({ title: "ID" }),
+  created_at: z.date().meta({ title: "등록일시" }),
+  employee_number: z.string().max(32).meta({ title: "사번" }),
+  salary: z.string().nullable().meta({ title: "SALARY", SonamuPropType: "numeric" }),
+  hire_date: z.date().nullable().meta({ title: "입사일" }),
+  notes: z.string().nullable().meta({ title: "비고" }),
+  user: z
+    .object({
+      id: z.string().meta({ title: "ID" }),
+      username: z.string().max(255).meta({ title: "이름" }),
+    })
+    .meta({ title: "USER" }),
   department: z
     .object({
-      id: z.int(),
-      name: z.string().max(128),
-      employee_count: NumberType,
-      company: z.object({
-        name: z.string(),
-      }),
+      id: z.int().meta({ title: "ID" }),
+      name: z.string().max(128).meta({ title: "부서명" }),
+      employee_count: NumberType.meta({ title: "직원수" }),
+      company: z
+        .object({
+          name: z.string().meta({ title: "회사명" }),
+        })
+        .meta({ title: "회사" }),
     })
-    .nullable(),
+    .nullable()
+    .meta({ title: "부서" }),
 });
 export type EmployeeSubsetA = z.infer<typeof EmployeeSubsetA>;
 export const EmployeeSubsetP = z.object({
-  id: z.int(),
-  created_at: z.date(),
-  user: z.object({
-    id: z.string(),
-    username: z.string().max(255),
-    employee: z
-      .object({
-        department: z
-          .object({
-            id: z.int(),
-            employee_count: NumberType,
-          })
-          .nullable(),
-        employee_number: z.string().max(32),
-        salary: z.string().nullable().meta({ SonamuPropType: "numeric" }),
-      })
-      .nullable(),
-  }),
+  id: z.int().meta({ title: "ID" }),
+  created_at: z.date().meta({ title: "등록일시" }),
+  user: z
+    .object({
+      id: z.string().meta({ title: "ID" }),
+      username: z.string().max(255).meta({ title: "이름" }),
+      employee: z
+        .object({
+          department: z
+            .object({
+              id: z.int().meta({ title: "ID" }),
+              employee_count: NumberType.meta({ title: "직원수" }),
+            })
+            .nullable()
+            .meta({ title: "부서" }),
+          employee_number: z.string().max(32).meta({ title: "사번" }),
+          salary: z.string().nullable().meta({ title: "SALARY", SonamuPropType: "numeric" }),
+        })
+        .nullable()
+        .meta({ title: "직원" }),
+    })
+    .meta({ title: "USER" }),
   department: z
     .object({
-      id: z.int(),
-      employees: z.array(
-        z.object({
-          id: z.int(),
-          salary: z.string().nullable().meta({ SonamuPropType: "numeric" }),
-          projs: z.array(
-            z.object({
-              id: z.int(),
-              name: z.string().max(255),
-              status: ProjectStatus,
-              virtual_test: NumberType.nullable(),
-            }),
-          ),
-        }),
-      ),
+      id: z.int().meta({ title: "ID" }),
+      employees: z
+        .array(
+          z.object({
+            id: z.int().meta({ title: "ID" }),
+            salary: z.string().nullable().meta({ title: "SALARY", SonamuPropType: "numeric" }),
+            projs: z
+              .array(
+                z.object({
+                  id: z.int().meta({ title: "ID" }),
+                  name: z.string().max(255).meta({ title: "PROJECT명" }),
+                  status: ProjectStatus.meta({ title: "상태" }),
+                  virtual_test: NumberType.nullable().meta({ title: "virtual prop test" }),
+                }),
+              )
+              .meta({ title: "참여중인 프로젝트" }),
+          }),
+        )
+        .meta({ title: "직원리스트" }),
     })
-    .nullable(),
-  projs: z.array(
-    z.object({
-      id: z.int(),
-      name: z.string().max(255),
-      status: ProjectStatus,
-      description: z.string().nullable(),
-    }),
-  ),
+    .nullable()
+    .meta({ title: "부서" }),
+  projs: z
+    .array(
+      z.object({
+        id: z.int().meta({ title: "ID" }),
+        name: z.string().max(255).meta({ title: "PROJECT명" }),
+        status: ProjectStatus.meta({ title: "상태" }),
+        description: z.string().nullable().meta({ title: "설명" }),
+      }),
+    )
+    .meta({ title: "참여중인 프로젝트" }),
 });
 export type EmployeeSubsetP = z.infer<typeof EmployeeSubsetP>;
 export type EmployeeSubsetMapping = {
@@ -1251,11 +1301,11 @@ export type EmployeeSubsetKey = z.infer<typeof EmployeeSubsetKey>;
 
 // Subsets: File
 export const FileSubsetA = z.object({
-  id: z.int(),
-  created_at: z.date(),
-  mime_type: z.string().max(128),
-  name: z.string().max(128),
-  url: z.string().max(255),
+  id: z.int().meta({ title: "ID" }),
+  created_at: z.date().meta({ title: "등록일시" }),
+  mime_type: z.string().max(128).meta({ title: "MIME타입" }),
+  name: z.string().max(128).meta({ title: "FILE명" }),
+  url: z.string().max(255).meta({ title: "URL" }),
 });
 export type FileSubsetA = z.infer<typeof FileSubsetA>;
 export type FileSubsetMapping = {
@@ -1266,18 +1316,20 @@ export type FileSubsetKey = z.infer<typeof FileSubsetKey>;
 
 // Subsets: Milestone
 export const MilestoneSubsetA = z.object({
-  id: z.int(),
-  created_at: z.date(),
-  name: z.string().max(255),
-  description: z.string().nullable(),
-  due_date: z.date(),
-  completed_at: z.date().nullable(),
-  project: z.object({
-    id: z.int(),
-    name: z.string().max(255),
-    status: ProjectStatus,
-    deadline: z.date().nullable(),
-  }),
+  id: z.int().meta({ title: "ID" }),
+  created_at: z.date().meta({ title: "등록일시" }),
+  name: z.string().max(255).meta({ title: "마일스톤명" }),
+  description: z.string().nullable().meta({ title: "설명" }),
+  due_date: z.date().meta({ title: "마감일" }),
+  completed_at: z.date().nullable().meta({ title: "완료일시" }),
+  project: z
+    .object({
+      id: z.int().meta({ title: "ID" }),
+      name: z.string().max(255).meta({ title: "PROJECT명" }),
+      status: ProjectStatus.meta({ title: "상태" }),
+      deadline: z.date().nullable().meta({ title: "마감일시" }),
+    })
+    .meta({ title: "프로젝트" }),
 });
 export type MilestoneSubsetA = z.infer<typeof MilestoneSubsetA>;
 export type MilestoneSubsetMapping = {
@@ -1288,17 +1340,17 @@ export type MilestoneSubsetKey = z.infer<typeof MilestoneSubsetKey>;
 
 // Subsets: Passkey
 export const PasskeySubsetA = z.object({
-  id: z.string(),
-  name: z.string().nullable(),
-  public_key: z.string(),
-  credential_id: z.string(),
-  counter: z.int(),
-  device_type: z.string(),
-  backed_up: z.boolean(),
-  transports: z.string().nullable(),
-  aaguid: z.string().nullable(),
-  created_at: z.date(),
-  user_id: z.string(),
+  id: z.string().meta({ title: "ID" }),
+  name: z.string().nullable().meta({ title: "패스키 이름" }),
+  public_key: z.string().meta({ title: "공개키" }),
+  credential_id: z.string().meta({ title: "자격 증명 ID" }),
+  counter: z.int().meta({ title: "카운터" }),
+  device_type: z.string().meta({ title: "장치 유형" }),
+  backed_up: z.boolean().meta({ title: "백업 여부" }),
+  transports: z.string().nullable().meta({ title: "전송 방식" }),
+  aaguid: z.string().nullable().meta({ title: "AAGUID" }),
+  created_at: z.date().meta({ title: "생성일시" }),
+  user_id: z.string().meta({ title: "사용자" }),
 });
 export type PasskeySubsetA = z.infer<typeof PasskeySubsetA>;
 export type PasskeySubsetMapping = {
@@ -1309,69 +1361,83 @@ export type PasskeySubsetKey = z.infer<typeof PasskeySubsetKey>;
 
 // Subsets: Project
 export const ProjectSubsetA = z.object({
-  id: z.int(),
-  created_at: z.date(),
-  name: z.string().max(255),
-  status: ProjectStatus,
-  description: z.string().nullable(),
-  budget: z.string().nullable().meta({ SonamuPropType: "numeric" }),
-  deadline: z.date().nullable(),
-  image_urls: SonamuFileArraySchema.nullable(),
-  virtual_test: NumberType.nullable(),
-  virtual_query_test: StringType.nullable(),
-  employee: z.array(
-    z.object({
-      id: z.int(),
-      employee_number: z.string().max(32),
-      salary: z.string().nullable().meta({ SonamuPropType: "numeric" }),
-      user: z.object({
-        email: z.string().max(255),
-        username: z.string().max(255),
+  id: z.int().meta({ title: "ID" }),
+  created_at: z.date().meta({ title: "등록일시" }),
+  name: z.string().max(255).meta({ title: "PROJECT명" }),
+  status: ProjectStatus.meta({ title: "상태" }),
+  description: z.string().nullable().meta({ title: "설명" }),
+  budget: z.string().nullable().meta({ title: "예산", SonamuPropType: "numeric" }),
+  deadline: z.date().nullable().meta({ title: "마감일시" }),
+  image_urls: SonamuFileArraySchema.nullable().meta({ title: "이미지URLS" }),
+  virtual_test: NumberType.nullable().meta({ title: "virtual prop test" }),
+  virtual_query_test: StringType.nullable().meta({ title: "virtual query prop test" }),
+  employee: z
+    .array(
+      z.object({
+        id: z.int().meta({ title: "ID" }),
+        employee_number: z.string().max(32).meta({ title: "사번" }),
+        salary: z.string().nullable().meta({ title: "SALARY", SonamuPropType: "numeric" }),
+        user: z
+          .object({
+            email: z.string().max(255).meta({ title: "이메일" }),
+            username: z.string().max(255).meta({ title: "이름" }),
+          })
+          .meta({ title: "USER" }),
+        department: z
+          .object({
+            name: z.string().max(128).meta({ title: "부서명" }),
+          })
+          .nullable()
+          .meta({ title: "부서" }),
       }),
-      department: z
-        .object({
-          name: z.string().max(128),
-        })
-        .nullable(),
-    }),
-  ),
-  tags: z.array(
-    z.object({
-      id: z.int(),
-      name: z.string(),
-    }),
-  ),
+    )
+    .meta({ title: "직원" }),
+  tags: z
+    .array(
+      z.object({
+        id: z.int().meta({ title: "ID" }),
+        name: z.string().meta({ title: "태그명" }),
+      }),
+    )
+    .meta({ title: "TAG리스트" }),
 });
 export type ProjectSubsetA = z.infer<typeof ProjectSubsetA>;
 export const ProjectSubsetP = z.object({
-  id: z.int(),
-  created_at: z.date(),
-  name: z.string().max(255),
-  status: ProjectStatus,
-  description: z.string().nullable(),
-  deadline: z.date().nullable(),
-  image_urls: SonamuFileArraySchema.nullable(),
-  employee: z.array(
-    z.object({
-      id: z.int(),
-      employee_number: z.string().max(32),
-      user: z.object({
-        email: z.string().max(255),
-        username: z.string().max(255),
+  id: z.int().meta({ title: "ID" }),
+  created_at: z.date().meta({ title: "등록일시" }),
+  name: z.string().max(255).meta({ title: "PROJECT명" }),
+  status: ProjectStatus.meta({ title: "상태" }),
+  description: z.string().nullable().meta({ title: "설명" }),
+  deadline: z.date().nullable().meta({ title: "마감일시" }),
+  image_urls: SonamuFileArraySchema.nullable().meta({ title: "이미지URLS" }),
+  employee: z
+    .array(
+      z.object({
+        id: z.int().meta({ title: "ID" }),
+        employee_number: z.string().max(32).meta({ title: "사번" }),
+        user: z
+          .object({
+            email: z.string().max(255).meta({ title: "이메일" }),
+            username: z.string().max(255).meta({ title: "이름" }),
+          })
+          .meta({ title: "USER" }),
+        department: z
+          .object({
+            name: z.string().max(128).meta({ title: "부서명" }),
+          })
+          .nullable()
+          .meta({ title: "부서" }),
       }),
-      department: z
-        .object({
-          name: z.string().max(128),
-        })
-        .nullable(),
-    }),
-  ),
-  tags: z.array(
-    z.object({
-      id: z.int(),
-      name: z.string(),
-    }),
-  ),
+    )
+    .meta({ title: "직원" }),
+  tags: z
+    .array(
+      z.object({
+        id: z.int().meta({ title: "ID" }),
+        name: z.string().meta({ title: "태그명" }),
+      }),
+    )
+    .meta({ title: "TAG리스트" }),
 });
 export type ProjectSubsetP = z.infer<typeof ProjectSubsetP>;
 export type ProjectSubsetMapping = {
@@ -1383,14 +1449,14 @@ export type ProjectSubsetKey = z.infer<typeof ProjectSubsetKey>;
 
 // Subsets: Session
 export const SessionSubsetA = z.object({
-  id: z.string(),
-  expires_at: z.date(),
-  token: z.string(),
-  created_at: z.date(),
-  updated_at: z.date(),
-  ip_address: z.string().nullable(),
-  user_agent: z.string().nullable(),
-  user_id: z.string(),
+  id: z.string().meta({ title: "ID" }),
+  expires_at: z.date().meta({ title: "만료일시" }),
+  token: z.string().meta({ title: "토큰" }),
+  created_at: z.date().meta({ title: "생성일시" }),
+  updated_at: z.date().meta({ title: "수정일시" }),
+  ip_address: z.string().nullable().meta({ title: "IP 주소" }),
+  user_agent: z.string().nullable().meta({ title: "User Agent" }),
+  user_id: z.string().meta({ title: "사용자" }),
 });
 export type SessionSubsetA = z.infer<typeof SessionSubsetA>;
 export type SessionSubsetMapping = {
@@ -1401,16 +1467,16 @@ export type SessionSubsetKey = z.infer<typeof SessionSubsetKey>;
 
 // Subsets: SyncFixture
 export const SyncFixtureSubsetA = z.object({
-  id: z.int(),
-  created_at: z.date(),
-  updated_at: z.date().nullable(),
-  name: z.string().max(128),
-  code: z.string().max(32).nullable(),
-  status: SyncFixtureStatus,
-  priority: z.int().nullable(),
-  is_active: z.boolean(),
-  description: z.string().nullable(),
-  tags: StringArray.nullable(),
+  id: z.int().meta({ title: "ID" }),
+  created_at: z.date().meta({ title: "등록일시" }),
+  updated_at: z.date().nullable().meta({ title: "수정일시" }),
+  name: z.string().max(128).meta({ title: "이름" }),
+  code: z.string().max(32).nullable().meta({ title: "코드" }),
+  status: SyncFixtureStatus.meta({ title: "상태" }),
+  priority: z.int().nullable().meta({ title: "우선순위" }),
+  is_active: z.boolean().meta({ title: "활성여부" }),
+  description: z.string().nullable().meta({ title: "설명" }),
+  tags: StringArray.nullable().meta({ title: "태그목록" }),
 });
 export type SyncFixtureSubsetA = z.infer<typeof SyncFixtureSubsetA>;
 export type SyncFixtureSubsetMapping = {
@@ -1421,11 +1487,11 @@ export type SyncFixtureSubsetKey = z.infer<typeof SyncFixtureSubsetKey>;
 
 // Subsets: Tag
 export const TagSubsetA = z.object({
-  id: z.int(),
-  created_at: z.date(),
-  name: z.string(),
-  name_ko: z.string().max(30).nullable(),
-  name_en: z.string().max(30).nullable(),
+  id: z.int().meta({ title: "ID" }),
+  created_at: z.date().meta({ title: "등록일시" }),
+  name: z.string().meta({ title: "태그명" }),
+  name_ko: z.string().max(30).nullable().meta({ title: "태그명 한국어" }),
+  name_en: z.string().max(30).nullable().meta({ title: "태그명 영어" }),
 });
 export type TagSubsetA = z.infer<typeof TagSubsetA>;
 export type TagSubsetMapping = {
@@ -1436,12 +1502,12 @@ export type TagSubsetKey = z.infer<typeof TagSubsetKey>;
 
 // Subsets: TwoFactor
 export const TwoFactorSubsetA = z.object({
-  id: z.string(),
-  secret: z.string(),
-  backup_codes: z.string(),
-  created_at: z.date(),
-  updated_at: z.date(),
-  user_id: z.string(),
+  id: z.string().meta({ title: "ID" }),
+  secret: z.string().meta({ title: "비밀 키" }),
+  backup_codes: z.string().meta({ title: "백업 코드" }),
+  created_at: z.date().meta({ title: "생성일시" }),
+  updated_at: z.date().meta({ title: "수정일시" }),
+  user_id: z.string().meta({ title: "사용자" }),
 });
 export type TwoFactorSubsetA = z.infer<typeof TwoFactorSubsetA>;
 export type TwoFactorSubsetMapping = {
@@ -1452,49 +1518,51 @@ export type TwoFactorSubsetKey = z.infer<typeof TwoFactorSubsetKey>;
 
 // Subsets: User
 export const UserSubsetA = z.object({
-  id: z.string(),
-  created_at: z.date(),
-  email: z.string().max(255),
-  username: z.string().max(255),
-  birth_date: z.date().nullable(),
-  role: UserRole,
-  last_login_at: z.date().nullable(),
-  bio: z.string().nullable(),
-  is_verified: z.boolean(),
-  deleted_at: z.date().nullable(),
-  banned: z.boolean().nullable(),
-  ban_reason: z.string().nullable(),
-  ban_expires: z.date().nullable(),
+  id: z.string().meta({ title: "ID" }),
+  created_at: z.date().meta({ title: "등록일시" }),
+  email: z.string().max(255).meta({ title: "이메일" }),
+  username: z.string().max(255).meta({ title: "이름" }),
+  birth_date: z.date().nullable().meta({ title: "생일" }),
+  role: UserRole.meta({ title: "ROLE" }),
+  last_login_at: z.date().nullable().meta({ title: "LASTLOGIN일시" }),
+  bio: z.string().nullable().meta({ title: "BIO" }),
+  is_verified: z.boolean().meta({ title: "ISVERIFIED" }),
+  deleted_at: z.date().nullable().meta({ title: "삭제일시" }),
+  banned: z.boolean().nullable().meta({ title: "차단 여부" }),
+  ban_reason: z.string().nullable().meta({ title: "차단 사유" }),
+  ban_expires: z.date().nullable().meta({ title: "차단 만료" }),
 });
 export type UserSubsetA = z.infer<typeof UserSubsetA>;
 export const UserSubsetP = z.object({
-  id: z.string(),
-  email: z.string().max(255),
-  username: z.string().max(255),
-  role: UserRole,
-  bio: z.string().nullable(),
-  is_verified: z.boolean(),
+  id: z.string().meta({ title: "ID" }),
+  email: z.string().max(255).meta({ title: "이메일" }),
+  username: z.string().max(255).meta({ title: "이름" }),
+  role: UserRole.meta({ title: "ROLE" }),
+  bio: z.string().nullable().meta({ title: "BIO" }),
+  is_verified: z.boolean().meta({ title: "ISVERIFIED" }),
   employee: z
     .object({
       department: z
         .object({
-          name: z.string().max(128),
+          name: z.string().max(128).meta({ title: "부서명" }),
         })
-        .nullable(),
-      salary: z.string().nullable().meta({ SonamuPropType: "numeric" }),
+        .nullable()
+        .meta({ title: "부서" }),
+      salary: z.string().nullable().meta({ title: "SALARY", SonamuPropType: "numeric" }),
     })
-    .nullable(),
+    .nullable()
+    .meta({ title: "직원" }),
 });
 export type UserSubsetP = z.infer<typeof UserSubsetP>;
 export const UserSubsetSS = z.object({
-  id: z.string(),
-  created_at: z.date(),
-  email: z.string().max(255),
-  username: z.string().max(255),
-  role: UserRole,
-  last_login_at: z.date().nullable(),
-  bio: z.string().nullable(),
-  is_verified: z.boolean(),
+  id: z.string().meta({ title: "ID" }),
+  created_at: z.date().meta({ title: "등록일시" }),
+  email: z.string().max(255).meta({ title: "이메일" }),
+  username: z.string().max(255).meta({ title: "이름" }),
+  role: UserRole.meta({ title: "ROLE" }),
+  last_login_at: z.date().nullable().meta({ title: "LASTLOGIN일시" }),
+  bio: z.string().nullable().meta({ title: "BIO" }),
+  is_verified: z.boolean().meta({ title: "ISVERIFIED" }),
 });
 export type UserSubsetSS = z.infer<typeof UserSubsetSS>;
 export type UserSubsetMapping = {
@@ -1507,12 +1575,12 @@ export type UserSubsetKey = z.infer<typeof UserSubsetKey>;
 
 // Subsets: Verification
 export const VerificationSubsetA = z.object({
-  id: z.string(),
-  identifier: z.string(),
-  value: z.string(),
-  expires_at: z.date(),
-  created_at: z.date(),
-  updated_at: z.date(),
+  id: z.string().meta({ title: "ID" }),
+  identifier: z.string().meta({ title: "식별자" }),
+  value: z.string().meta({ title: "값" }),
+  expires_at: z.date().meta({ title: "만료일시" }),
+  created_at: z.date().meta({ title: "생성일시" }),
+  updated_at: z.date().meta({ title: "수정일시" }),
 });
 export type VerificationSubsetA = z.infer<typeof VerificationSubsetA>;
 export type VerificationSubsetMapping = {

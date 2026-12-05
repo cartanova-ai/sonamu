@@ -74,7 +74,7 @@ export default {
 
   // Entity Props Table
   "entity.prop.name": "Name",
-  "entity.prop.desc": "Desc",
+  "entity.prop.title": "Title",
   "entity.prop.type": "Type",
   "entity.prop.nullable": "Nullable",
   "entity.prop.withAs": "With/As",

@@ -296,7 +296,7 @@ export function isVectorProp(p: unknown): p is VectorProp | VectorArrayProp {
       "type": "vector",
       "dimensions": 1024,
       "nullable": true,
-      "desc": "Voyage AI voyage-3 벡터"
+      "title": "Voyage AI voyage-3 벡터"
     }
   ]
 }

@@ -93,11 +93,11 @@ pnpm sonamu stub entity Product --no-cones
   "title": "Product",
   "table": "products",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
+    { "name": "id", "type": "integer", "title": "ID" },
     {
       "name": "created_at",
       "type": "date",
-      "desc": "등록일시",
+      "title": "등록일시",
       "dbDefault": "CURRENT_TIMESTAMP"
     }
   ],
@@ -111,7 +111,7 @@ pnpm sonamu stub entity Product --no-cones
 ```
 
 <Note>
-  The default `desc` labels are emitted in Korean by the generator template. Rewrite them to match
+  The default `title` labels are emitted in Korean by the generator template. Rewrite them to match
   your project's locale.
 </Note>
 
@@ -237,11 +237,11 @@ Entities generated with `stub entity` include basic fields:
   "title": "Product",
   "table": "products",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
+    { "name": "id", "type": "integer", "title": "ID" },
     {
       "name": "created_at",
       "type": "date",
-      "desc": "등록일시",
+      "title": "등록일시",
       "dbDefault": "CURRENT_TIMESTAMP"
     }
   ],
@@ -264,12 +264,12 @@ Add needed fields after generation:
   "title": "Product",
   "table": "products",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
-    { "name": "created_at", "type": "date", "desc": "Created at", "dbDefault": "CURRENT_TIMESTAMP" },
-    { "name": "title", "type": "string", "length": 255, "desc": "Title" },
-    { "name": "description", "type": "string", "nullable": true, "desc": "Description" },
-    { "name": "price", "type": "numeric", "precision": 10, "scale": 2, "desc": "Price" },
-    { "name": "stock", "type": "integer", "desc": "Stock", "dbDefault": 0 },
+    { "name": "id", "type": "integer", "title": "ID" },
+    { "name": "created_at", "type": "date", "title": "Created at", "dbDefault": "CURRENT_TIMESTAMP" },
+    { "name": "title", "type": "string", "length": 255, "title": "Title" },
+    { "name": "description", "type": "string", "nullable": true, "title": "Description" },
+    { "name": "price", "type": "numeric", "precision": 10, "scale": 2, "title": "Price" },
+    { "name": "stock", "type": "integer", "title": "Stock", "dbDefault": 0 },
     {
       "type": "relation",
       "name": "category",
@@ -277,7 +277,7 @@ Add needed fields after generation:
       "with": "Category",
       "onUpdate": "CASCADE",
       "onDelete": "CASCADE",
-      "desc": "Category"
+      "title": "Category"
     }
   ],
   "indexes": [

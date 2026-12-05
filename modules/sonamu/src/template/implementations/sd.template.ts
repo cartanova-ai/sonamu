@@ -386,8 +386,8 @@ SD.enumLabels = (enumName: string): Record<string, LocalizedString> => {
 
       // prop labels (entity.json에서 관리)
       for (const prop of entity.props) {
-        if (prop.desc) {
-          labels.push({ key: `entity.${entityId}.${prop.name}`, value: prop.desc });
+        if (prop.title) {
+          labels.push({ key: `entity.${entityId}.${prop.name}`, value: prop.title });
         }
       }
 

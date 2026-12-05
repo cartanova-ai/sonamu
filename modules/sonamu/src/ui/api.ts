@@ -202,10 +202,10 @@ export async function sonamuUIApiPlugin(fastify: FastifyInstance) {
               if (glossary.has(prop.name)) {
                 return;
               }
-              if (prop.desc) {
+              if (prop.title) {
                 glossary.set(
                   prop.name,
-                  prop.desc.replace(glossaryEntity.title ?? "", "{EntityID}"),
+                  prop.title.replace(glossaryEntity.title ?? "", "{EntityID}"),
                 );
               }
             });

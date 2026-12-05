@@ -460,7 +460,8 @@ z.object({
         };
 
         // EntityPropNode[]로 ZodTypeDef(string)을 가져옴
-        const body = propNodeToZodTypeDef(propNode, importKeys);
+        // 서브셋은 API 응답 스키마라 칸의 title·description을 메타로 실어 명세에 나오게 합니다.
+        const body = propNodeToZodTypeDef(propNode, importKeys, { withPropMeta: true });
 
         return [
           `export const ${schemaName} = ${body.replace(/,$/, "")};`,

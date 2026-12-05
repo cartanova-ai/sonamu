@@ -281,7 +281,7 @@ class AIClient {
         props: entity.props.map((p) => ({
           name: p.name,
           type: p.type,
-          desc: p.desc,
+          title: p.title,
         })),
       };
     });
@@ -327,7 +327,7 @@ ${JSON.stringify(existingEntities, null, 2)}
 updateEntity({ entityId: "Employee", updates: { enumLabels: { "EmployeeRole": { "admin": "관리자", "user": "일반" } } } })
 
 예시: Project에 새 프로퍼티 추가
-updateEntity({ entityId: "Project", updates: { props: [{ name: "priority", type: "integer", desc: "우선순위" }] } })
+updateEntity({ entityId: "Project", updates: { props: [{ name: "priority", type: "integer", title: "우선순위" }] } })
 
 ## 필수 사항
 - Entity의 props에는 최소한 id(integer, unsigned), created_at(timestamp)가 포함되어야 합니다.

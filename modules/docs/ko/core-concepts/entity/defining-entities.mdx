@@ -86,8 +86,8 @@ Entity의 속성(컬럼) 배열입니다. 각 속성은 타입과 옵션을 정�
 ```json
 {
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
-    { "name": "email", "type": "string", "length": 255, "desc": "이메일" },
+    { "name": "id", "type": "integer", "title": "ID" },
+    { "name": "email", "type": "string", "length": 255, "title": "이메일" },
     { "name": "created_at", "type": "date", "dbDefault": "CURRENT_TIMESTAMP" }
   ]
 }
@@ -99,7 +99,8 @@ Entity의 속성(컬럼) 배열입니다. 각 속성은 타입과 옵션을 정�
 | ----------- | ------- | ------------------- | ------- |
 | `name`      | string  | 속성명 (snake_case) | _필수_  |
 | `type`      | string  | 데이터 타입         | _필수_  |
-| `desc`      | string  | 설명                | -       |
+| `title`       | string  | 표시 이름           | -       |
+| `description` | string  | 칸 설명 (API 명세에 실림) | -  |
 | `nullable`  | boolean | NULL 허용 여부      | `false` |
 | `dbDefault` | string  | DB 기본값           | -       |
 
@@ -298,15 +299,15 @@ async updateRole(userId: number, role: Role) {
   "table": "users",
   "title": "사용자",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
-    { "name": "created_at", "type": "date", "desc": "등록일시", "dbDefault": "CURRENT_TIMESTAMP" },
-    { "name": "email", "type": "string", "length": 255, "desc": "이메일" },
-    { "name": "username", "type": "string", "length": 255, "desc": "이름" },
-    { "name": "password", "type": "string", "length": 255, "desc": "비밀번호" },
-    { "name": "birth_date", "type": "date", "nullable": true, "desc": "생일" },
-    { "name": "role", "type": "enum", "id": "UserRole", "desc": "역할" },
-    { "name": "is_verified", "type": "boolean", "desc": "인증 여부", "dbDefault": "false" },
-    { "name": "deleted_at", "type": "date", "nullable": true, "desc": "삭제일시" }
+    { "name": "id", "type": "integer", "title": "ID" },
+    { "name": "created_at", "type": "date", "title": "등록일시", "dbDefault": "CURRENT_TIMESTAMP" },
+    { "name": "email", "type": "string", "length": 255, "title": "이메일" },
+    { "name": "username", "type": "string", "length": 255, "title": "이름" },
+    { "name": "password", "type": "string", "length": 255, "title": "비밀번호" },
+    { "name": "birth_date", "type": "date", "nullable": true, "title": "생일" },
+    { "name": "role", "type": "enum", "id": "UserRole", "title": "역할" },
+    { "name": "is_verified", "type": "boolean", "title": "인증 여부", "dbDefault": "false" },
+    { "name": "deleted_at", "type": "date", "nullable": true, "title": "삭제일시" }
   ],
   "indexes": [{ "type": "unique", "name": "users_email_unique", "columns": [{ "name": "email" }] }],
   "subsets": {
@@ -328,13 +329,13 @@ async updateRole(userId: number, role: Role) {
   "table": "employees",
   "title": "직원",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
-    { "name": "created_at", "type": "date", "desc": "등록일시", "dbDefault": "CURRENT_TIMESTAMP" },
+    { "name": "id", "type": "integer", "title": "ID" },
+    { "name": "created_at", "type": "date", "title": "등록일시", "dbDefault": "CURRENT_TIMESTAMP" },
     {
       "type": "relation",
       "name": "user",
       "with": "User",
-      "desc": "사용자",
+      "title": "사용자",
       "relationType": "OneToOne",
       "hasJoinColumn": true,
       "onDelete": "CASCADE"
@@ -344,20 +345,20 @@ async updateRole(userId: number, role: Role) {
       "name": "department",
       "with": "Department",
       "nullable": true,
-      "desc": "부서",
+      "title": "부서",
       "relationType": "BelongsToOne",
       "onDelete": "SET NULL"
     },
-    { "name": "employee_number", "type": "string", "length": 32, "desc": "사번" },
+    { "name": "employee_number", "type": "string", "length": 32, "title": "사번" },
     {
       "name": "salary",
       "type": "numeric",
       "precision": 10,
       "scale": 2,
       "nullable": true,
-      "desc": "급여"
+      "title": "급여"
     },
-    { "name": "hire_date", "type": "date", "nullable": true, "desc": "입사일" }
+    { "name": "hire_date", "type": "date", "nullable": true, "title": "입사일" }
   ],
   "indexes": [
     {

@@ -39,7 +39,7 @@ Sonamu는 4가지 Relation 타입을 지원합니다:
       "name": "user",
       "with": "User",
       "relationType": "BelongsToOne",
-      "desc": "작성자"
+      "title": "작성자"
     }
   ]
 }
@@ -93,7 +93,7 @@ Sonamu는 4가지 Relation 타입을 지원합니다:
   "relationType": "BelongsToOne",
   "nullable": true,
   "onDelete": "SET NULL",
-  "desc": "부서"
+  "title": "부서"
 }
 ```
 
@@ -149,7 +149,7 @@ OneToOne은 두 가지 방식으로 정의할 수 있습니다:
           "relationType": "OneToOne",
           "hasJoinColumn": true,
           "onDelete": "CASCADE",
-          "desc": "사용자 계정"
+          "title": "사용자 계정"
         }
       ]
     }
@@ -178,7 +178,7 @@ OneToOne은 두 가지 방식으로 정의할 수 있습니다:
           "relationType": "OneToOne",
           "hasJoinColumn": false,
           "nullable": true,
-          "desc": "직원 정보"
+          "title": "직원 정보"
         }
       ]
     }
@@ -248,7 +248,7 @@ OneToOne은 두 가지 방식으로 정의할 수 있습니다:
       "with": "Post",
       "relationType": "HasMany",
       "joinColumn": "user_id",
-      "desc": "작성한 게시글"
+      "title": "작성한 게시글"
     }
   ]
 }
@@ -277,7 +277,7 @@ OneToOne은 두 가지 방식으로 정의할 수 있습니다:
   "relationType": "HasMany",
   "joinColumn": "parent_post_id",
   "fromColumn": "id",
-  "desc": "하위 게시글"
+  "title": "하위 게시글"
 }
 ```
 
@@ -347,7 +347,7 @@ console.log(result.rows[0].posts.length);
       "joinTable": "posts__tags",
       "onUpdate": "CASCADE",
       "onDelete": "CASCADE",
-      "desc": "태그"
+      "title": "태그"
     }
   ]
 }
@@ -458,7 +458,7 @@ result.rows[0].tags.forEach((tag) => {
   "relationType": "OneToOne",
   "hasJoinColumn": false,
   "customJoinClause": "users.id = posts.user_id AND posts.is_published = true",
-  "desc": "최신 발행 게시글"
+  "title": "최신 발행 게시글"
 }
 ```
 

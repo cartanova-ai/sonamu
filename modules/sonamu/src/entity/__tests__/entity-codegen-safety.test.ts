@@ -28,10 +28,10 @@ function baseEntity(id = "SafetyTag"): EntityJson {
     title: "태그",
     table: "safety_tags",
     props: [
-      { name: "id", type: "integer", desc: "ID" },
-      { name: "name", type: "string", desc: "이름", length: 100 },
-      { name: "kind", type: "enum", id: "SafetyTagKind", desc: "종류" },
-      { name: "files", type: "json", id: "SonamuFile[]", desc: "파일" },
+      { name: "id", type: "integer", title: "ID" },
+      { name: "name", type: "string", title: "이름", length: 100 },
+      { name: "kind", type: "enum", id: "SafetyTagKind", title: "종류" },
+      { name: "files", type: "json", id: "SonamuFile[]", title: "파일" },
     ],
     indexes: [],
     subsets: { A: ["id", "name", "kind"] },
@@ -74,7 +74,7 @@ describe("assertEntityJsonCodegenSafe", () => {
 
   it("prop 이름에 따옴표·괄호가 들어가면 거부한다", () => {
     const json = baseEntity();
-    json.props.push({ name: PROP_NAME_PAYLOAD, type: "string", desc: "x", nullable: true });
+    json.props.push({ name: PROP_NAME_PAYLOAD, type: "string", title: "x", nullable: true });
     expectRejected(json, "props.4.name");
   });
 
@@ -114,7 +114,7 @@ describe("assertEntityJsonCodegenSafe", () => {
           type: "relation",
           relationType: "BelongsToOne",
           with: "User\n evil()",
-          desc: "소유자",
+          title: "소유자",
         }),
       "props.4.with",
     ],
@@ -127,7 +127,7 @@ describe("assertEntityJsonCodegenSafe", () => {
           relationType: "HasMany",
           with: "User",
           joinColumn: "tag_id",
-          desc: "멤버",
+          title: "멤버",
         }) && Object.assign(json.props[4], { relationType: "HasMany\nevil()" }),
       "props.4.relationType",
     ],
@@ -164,7 +164,7 @@ describe("엔티티 쓰기·로드 경로의 강제 검증", () => {
 
   it("EntityManager.register는 prop 이름 주입을 거부하고 등록하지 않는다", async () => {
     const json = baseEntity("SafetyRegister");
-    json.props.push({ name: PROP_NAME_PAYLOAD, type: "string", desc: "x" });
+    json.props.push({ name: PROP_NAME_PAYLOAD, type: "string", title: "x" });
 
     await expect(EntityManager.register(json)).rejects.toThrow("props.4.name");
     expect(EntityManager.exists("SafetyRegister")).toBe(false);
@@ -192,7 +192,7 @@ describe("엔티티 쓰기·로드 경로의 강제 검증", () => {
       EntityManager.get("SafetySaved").createProp({
         name: PROP_NAME_PAYLOAD,
         type: "string",
-        desc: "x",
+        title: "x",
         nullable: true,
       }),
     ).rejects.toThrow("props.4.name");
@@ -283,8 +283,8 @@ describe("자유 문자열의 생성 코드 출력", () => {
       title: "소유자",
       table: "safety_owners",
       props: [
-        { name: "id", type: "integer", desc: "ID" },
-        { name: "name", type: "string", desc: "이름" },
+        { name: "id", type: "integer", title: "ID" },
+        { name: "name", type: "string", title: "이름" },
       ],
       indexes: [],
       subsets: {},
@@ -297,7 +297,7 @@ describe("자유 문자열의 생성 코드 출력", () => {
       relationType: "BelongsToOne",
       with: "SafetyOwner",
       customJoinClause: clause,
-      desc: "소유자",
+      title: "소유자",
     });
     tagJson.subsets = { A: ["id", "owner.name"] };
     const owner = new Entity(ownerJson);
@@ -318,6 +318,38 @@ describe("자유 문자열의 생성 코드 출력", () => {
     };
     statements.forEach(visit);
     expect(rawStrings).toEqual([clause]);
+  });
+
+  it("서브셋 칸의 title·description은 메타 호출 인자의 문자열 리터럴로만 출력된다", () => {
+    const json = baseEntity();
+    Object.assign(json.props[1], { title: FREE_TEXT_PAYLOAD, description: "줄1\r줄2\u2028줄3\n" });
+    const entity = new Entity(json);
+    vi.spyOn(EntityManager, "get").mockReturnValue(entity);
+    const sourceCode = new Template__generated().getSubsetSourceCode(entity);
+
+    const statements = parseGenerated(sourceCode?.lines.join("\n") ?? "");
+    // 서브셋 A의 const·type, SubsetMapping, SubsetKey const·type 외에 주입된 문장이 없어야 한다.
+    expect(statements).toHaveLength(5);
+    const titles: string[] = [];
+    const descriptions: string[] = [];
+    const visit = (node: ts.Node) => {
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+        const method = node.expression.name.text;
+        const [arg] = node.arguments;
+        if (method === "meta" && arg !== undefined && ts.isObjectLiteralExpression(arg)) {
+          for (const property of arg.properties) {
+            assert(ts.isPropertyAssignment(property) && ts.isIdentifier(property.name));
+            const key = property.name.text;
+            expect(["title", "description"]).toContain(key);
+            (key === "title" ? titles : descriptions).push(stringLiteralText(property.initializer));
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    statements.forEach(visit);
+    expect(titles).toEqual(["ID", FREE_TEXT_PAYLOAD, "종류"]);
+    expect(descriptions).toEqual(["줄1\r줄2\u2028줄3\n"]);
   });
 });
 

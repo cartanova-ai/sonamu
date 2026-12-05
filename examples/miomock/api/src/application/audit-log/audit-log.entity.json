@@ -3,11 +3,11 @@
   "table": "audit_logs",
   "title": "감사로그",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
+    { "name": "id", "type": "integer", "title": "ID" },
     {
       "name": "created_at",
       "type": "date",
-      "desc": "등록일시",
+      "title": "등록일시",
       "dbDefault": "CURRENT_TIMESTAMP"
     },
     {
@@ -15,38 +15,38 @@
       "type": "string",
       "length": 255,
       "nullable": true,
-      "desc": "액터 ID"
+      "title": "액터 ID"
     },
     {
       "name": "action",
       "type": "enum",
       "id": "AuditLogAction",
-      "desc": "액션"
+      "title": "액션"
     },
     {
       "name": "entity_type",
       "type": "string",
       "length": 100,
-      "desc": "대상 엔티티"
+      "title": "대상 엔티티"
     },
     {
       "name": "entity_id",
       "type": "integer",
-      "desc": "대상 레코드 ID"
+      "title": "대상 레코드 ID"
     },
     {
       "name": "old_value",
       "type": "json",
       "id": "AuditLogValue",
       "nullable": true,
-      "desc": "변경 전 값"
+      "title": "변경 전 값"
     },
     {
       "name": "new_value",
       "type": "json",
       "id": "AuditLogValue",
       "nullable": true,
-      "desc": "변경 후 값"
+      "title": "변경 후 값"
     }
   ],
   "indexes": [

@@ -34,17 +34,17 @@ SD("entity.User"); // "사용자"
 
 ### 2. Prop 라벨
 
-각 prop의 `desc` 속성이 `entity.{EntityId}.{propName}` 키로 추출됩니다:
+각 prop의 `title` 속성이 `entity.{EntityId}.{propName}` 키로 추출됩니다:
 
 ```json
 // entity.json
 {
   "id": "User",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
-    { "name": "email", "type": "string", "desc": "이메일" },
-    { "name": "username", "type": "string", "desc": "이름" },
-    { "name": "created_at", "type": "datetime", "desc": "등록일시" }
+    { "name": "id", "type": "integer", "title": "ID" },
+    { "name": "email", "type": "string", "title": "이메일" },
+    { "name": "username", "type": "string", "title": "이름" },
+    { "name": "created_at", "type": "datetime", "title": "등록일시" }
   ]
 }
 ```
@@ -116,7 +116,7 @@ const entityLabels = {
 Sonamu UI의 Entity 편집 화면에서 직접 라벨을 수정할 수 있습니다:
 
 1. **Entity 타이틀**: Entity 상세 페이지에서 수정
-2. **Prop 라벨**: 각 prop의 `desc` 필드 수정
+2. **Prop 라벨**: 각 prop의 `title` 필드 수정
 3. **Enum 라벨**: Enum 편집 모달에서 수정
 
 수정 후 저장하면 `entity.json`이 업데이트되고, `pnpm sonamu sync` 시 `sd.generated.ts`에 반영됩니다.

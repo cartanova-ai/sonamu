@@ -51,7 +51,7 @@ export class Template__entity extends Template {
       props: options.props?.length
         ? options.props
         : [
-            { name: "id", type: "integer", desc: "ID" },
+            { name: "id", type: "integer", title: "ID" },
             ...(parent
               ? [
                   {
@@ -61,14 +61,14 @@ export class Template__entity extends Template {
                     with: parentId,
                     onUpdate: "CASCADE",
                     onDelete: "CASCADE",
-                    desc: parent.entity.title,
+                    title: parent.entity.title,
                   },
                 ]
               : []),
             {
               name: "created_at",
               type: "date",
-              desc: "등록일시",
+              title: "등록일시",
               dbDefault: "CURRENT_TIMESTAMP",
             },
           ],

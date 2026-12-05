@@ -610,7 +610,7 @@ async getPublicData(): Promise<PublicData[]> {
 
 ### i18n: Type-Safe Internationalization
 
-Entity title, prop.desc, and enumLabels are automatically extracted to the dictionary. Manage translations with the type-safe `SD()` function, and non-existent keys are caught at compile time.
+Entity title, prop.title, and enumLabels are automatically extracted to the dictionary. Manage translations with the type-safe `SD()` function, and non-existent keys are caught at compile time.
 
 ```typescript
 import { SD } from "../i18n/sd.generated";
@@ -619,7 +619,7 @@ SD("common.save"); // "저장" (ko) / "Save" (en)
 SD("error.typo"); // ❌ Compile error: key not found
 
 SD("entity.User"); // "User" - Auto-extracted Entity title
-SD("entity.User.email"); // "Email" - Auto-extracted prop.desc
+SD("entity.User.email"); // "Email" - Auto-extracted prop.title
 SD.enumLabels("UserRole")["admin"]; // "Administrator"
 ```
 

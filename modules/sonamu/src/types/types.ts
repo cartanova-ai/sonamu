@@ -77,7 +77,10 @@ export type CommonProp = {
   name: string;
   nullable?: boolean;
   toFilter?: true;
-  desc?: string;
+  /** 칸의 표시 이름입니다. 서브셋 스키마에 zod 메타 `title`로 실립니다. */
+  title?: string;
+  /** 칸이 무슨 뜻인지 적는 설명입니다. 서브셋 스키마에 zod `description`으로 실립니다. */
+  description?: string;
   dbDefault?: string;
   generated?: GeneratedColumn;
   /**
@@ -91,10 +94,10 @@ export type CommonProp = {
 /**
  * prop의 설명을 반환합니다.
  *
- * cone.note가 있으면 우선 사용하고, 없으면 prop.desc를 사용합니다.
+ * cone.note가 있으면 우선 사용하고, 없으면 prop.title을 사용합니다.
  */
-export function getDescription(item: { desc?: string; cone?: Cone }): string | undefined {
-  return item.cone?.note || item.desc;
+export function getDescription(item: { title?: string; cone?: Cone }): string | undefined {
+  return item.cone?.note || item.title;
 }
 export type IntegerProp = CommonProp & {
   type: "integer";
@@ -248,7 +251,10 @@ type _RelationProp = {
   with: string;
   nullable?: boolean; // DEFAULT: false
   toFilter?: true; // DEFAULT: false
-  desc?: string;
+  /** 칸의 표시 이름입니다. */
+  title?: string;
+  /** 칸이 무슨 뜻인지 적는 설명입니다. */
+  description?: string;
   /** true이면 생성되는 `{Entity}BaseSaveParams`에서 FK 컬럼(`{name}_id`)을 제외합니다. */
   readonly?: boolean;
   cone?: Cone; // cone 메타데이터
@@ -1199,7 +1205,8 @@ const GeneratedColumnSchema = z.object({
 
 const BasePropFields = {
   name: z.string(),
-  desc: z.string().optional(),
+  title: z.string().optional(),
+  description: z.string().optional(),
   nullable: z.boolean().optional(),
   toFilter: z.boolean().default(false).optional(),
   dbDefault: z.union([z.string(), z.number(), z.boolean()]).optional(),

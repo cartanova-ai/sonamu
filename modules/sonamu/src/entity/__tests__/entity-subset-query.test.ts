@@ -8,16 +8,16 @@ const chatRoomJson: EntityJson = {
   id: "ChatRoom",
   table: "chat_rooms",
   props: [
-    { name: "id", type: "integer", desc: "ID" },
-    { name: "name", type: "string", desc: "이름" },
-    { name: "case", type: "relation", relationType: "BelongsToOne", with: "Case", desc: "케이스" },
+    { name: "id", type: "integer", title: "ID" },
+    { name: "name", type: "string", title: "이름" },
+    { name: "case", type: "relation", relationType: "BelongsToOne", with: "Case", title: "케이스" },
     {
       name: "owned_cases",
       type: "relation",
       relationType: "HasMany",
       with: "Case",
       joinColumn: "owner_id",
-      desc: "소유 케이스",
+      title: "소유 케이스",
     },
   ],
   indexes: [],
@@ -29,7 +29,7 @@ const caseJson: EntityJson = {
   id: "Case",
   table: "cases",
   props: [
-    { name: "id", type: "integer", desc: "ID" },
+    { name: "id", type: "integer", title: "ID" },
     {
       name: "chat_room",
       type: "relation",
@@ -37,14 +37,14 @@ const caseJson: EntityJson = {
       with: "ChatRoom",
       hasJoinColumn: false,
       nullable: true,
-      desc: "채팅방",
+      title: "채팅방",
     },
     {
       name: "owner",
       type: "relation",
       relationType: "BelongsToOne",
       with: "ChatRoom",
-      desc: "소유 채팅방",
+      title: "소유 채팅방",
     },
   ],
   indexes: [],
@@ -114,5 +114,33 @@ describe("Entity.resolveSubsetQuery", () => {
     expect(chatRoom.getSubsetAutoInternalFields("A")).toEqual(["id", "owned_cases.owner.id"]);
     // 로더가 owner__id로 자식을 붙이므로 owner 그룹의 id 하나로 둘 다 충족합니다.
     expect(caseEntity.getSubsetAutoInternalFields("A")).toEqual(["owner.id"]);
+  });
+});
+
+describe("Entity.fieldExprsToPropNodes", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("관계의 id만 고르면 FK 칸이 관계의 제목·설명을 이어받는다", () => {
+    const chatRoom = new Entity(chatRoomJson);
+    const caseEntity = new Entity({
+      ...caseJson,
+      props: caseJson.props.map((prop) =>
+        prop.name === "owner" ? { ...prop, description: "케이스를 가진 채팅방" } : prop,
+      ),
+    });
+    vi.spyOn(EntityManager, "get").mockImplementation((id: string) =>
+      id === "ChatRoom" ? chatRoom : caseEntity,
+    );
+
+    const [node] = caseEntity.fieldExprsToPropNodes(["owner.id"]);
+
+    expect(node?.prop).toMatchObject({
+      name: "owner_id",
+      type: "integer",
+      title: "소유 채팅방",
+      description: "케이스를 가진 채팅방",
+    });
   });
 });

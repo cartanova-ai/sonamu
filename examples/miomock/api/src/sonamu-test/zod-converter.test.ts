@@ -1855,4 +1855,115 @@ describe("zod-converter", () => {
       expect(getSonamuType(await getZodTypeById("SonamuFile[]"))).toBe("SonamuFile[]");
     });
   });
+
+  describe("칸 메타(withPropMeta)", () => {
+    // 목적: 서브셋 스키마에서 칸의 title·description이 zod 메타로 실려 JSON 스키마에 나오는지 검증
+
+    /** 생성된 칸 정의 코드를 실제 zod 칸 객체로 만들어 봅니다. */
+    function evalPropFields(code: string): Record<string, z.ZodType> {
+      return new Function("z", "SonamuFileArraySchema", `return { ${code} };`)(
+        z,
+        SonamuFileArraySchema,
+      );
+    }
+
+    function evalPropField(code: string, name: string): z.ZodType {
+      const field = evalPropFields(code)[name];
+      if (!field) {
+        throw new Error(`생성 코드에 ${name} 칸이 없습니다: ${code}`);
+      }
+      return field;
+    }
+
+    test("옵션이 없으면 메타를 싣지 않는다", () => {
+      const prop = { type: "string" as const, name: "name", title: "이름", description: "설명" };
+
+      expect(propToZodTypeDef(prop, [])).toBe("name: z.string(),");
+    });
+
+    test.each([
+      [
+        "title만",
+        { type: "string" as const, name: "name", title: "이름" },
+        'name: z.string().meta({ title: "이름" }),',
+      ],
+      [
+        "title·description, nullable",
+        {
+          type: "string" as const,
+          name: "name",
+          nullable: true,
+          title: "이름",
+          description: '고객이 적은 "실명"',
+        },
+        'name: z.string().nullable().meta({ title: "이름", description: "고객이 적은 \\"실명\\"" }),',
+      ],
+      [
+        "numeric은 기존 메타와 한 객체로 합친다",
+        { type: "numeric" as const, name: "amount", title: "금액" },
+        'amount: z.string().meta({ title: "금액", SonamuPropType: "numeric" }),',
+      ],
+      [
+        "description만",
+        { type: "integer" as const, name: "qty", description: "가용 재고 수량" },
+        'qty: z.int().meta({ description: "가용 재고 수량" }),',
+      ],
+    ])("%s", (_desc, prop, expectedCode) => {
+      expect(propToZodTypeDef(prop, [], { withPropMeta: true })).toBe(expectedCode);
+    });
+
+    test("생성 코드의 title·description이 z.toJSONSchema에 나온다", () => {
+      const code = propToZodTypeDef(
+        {
+          type: "string",
+          name: "name",
+          nullable: true,
+          title: "이름",
+          description: "고객이 적은 실명",
+        },
+        [],
+        { withPropMeta: true },
+      );
+      const jsonSchema = z.toJSONSchema(z.object(evalPropFields(code)));
+
+      expect(jsonSchema.properties?.name).toMatchObject({
+        title: "이름",
+        description: "고객이 적은 실명",
+      });
+    });
+
+    test("파일 칸에 메타를 실어도 파일 표식이 남는다", () => {
+      const importKeys: string[] = [];
+      const code = propToZodTypeDef(
+        { type: "json", name: "images", id: "SonamuFile[]", title: "이미지", description: "첨부" },
+        importKeys,
+        { withPropMeta: true },
+      );
+      const images = evalPropField(code, "images");
+
+      expect(importKeys).toEqual(["SonamuFileArraySchema"]);
+      expect(getSonamuType(images)).toBe("SonamuFile[]");
+      expect(zodTypeToRenderingNode(images, "images").renderType).toBe("json-sonamufile-array");
+      expect(z.toJSONSchema(images)).toMatchObject({ title: "이미지", description: "첨부" });
+    });
+
+    test("relation으로 생기는 object 노드에도 칸 메타를 싣는다", () => {
+      const propNode: EntityPropNode = {
+        nodeType: "object",
+        prop: {
+          type: "relation",
+          name: "user",
+          with: "User",
+          relationType: "BelongsToOne",
+          nullable: true,
+          title: "사용자",
+        },
+        children: [{ nodeType: "plain", prop: { type: "string", name: "email", title: "이메일" } }],
+      };
+      const code = propNodeToZodTypeDef(propNode, [], { withPropMeta: true });
+      const jsonSchema = z.toJSONSchema(z.object(evalPropFields(code)));
+
+      expect(jsonSchema.properties?.user).toMatchObject({ title: "사용자" });
+    });
+  });
 });

@@ -44,8 +44,8 @@ Created Entities include these basic fields by default:
 ```json
 {
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
-    { "name": "created_at", "type": "date", "desc": "등록일시", "dbDefault": "CURRENT_TIMESTAMP" }
+    { "name": "id", "type": "integer", "title": "ID" },
+    { "name": "created_at", "type": "date", "title": "등록일시", "dbDefault": "CURRENT_TIMESTAMP" }
   ]
 }
 ```
@@ -172,7 +172,7 @@ Generated code:
   "with": "User",
   "onUpdate": "CASCADE",
   "onDelete": "CASCADE",
-  "desc": "Author"
+  "title": "Author"
 }
 ```
 
@@ -199,7 +199,7 @@ Generated code:
   "relationType": "HasMany",
   "with": "Post",
   "joinColumn": "user_id",
-  "desc": "Posts"
+  "title": "Posts"
 }
 ```
 
@@ -234,7 +234,7 @@ Using in Property:
   "name": "role",
   "type": "enum",
   "id": "UserRole",
-  "desc": "Role",
+  "title": "Role",
   "dbDefault": "user"
 }
 ```
@@ -279,13 +279,13 @@ AI analyzes the existing Entity and applies the modifications.
   "title": "Product",
   "table": "products",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
-    { "name": "created_at", "type": "date", "desc": "Created at", "dbDefault": "CURRENT_TIMESTAMP" },
-    { "name": "title", "type": "string", "length": 255, "desc": "Title" },
-    { "name": "description", "type": "string", "nullable": true, "desc": "Description" },
-    { "name": "price", "type": "numeric", "precision": 10, "scale": 2, "desc": "Price" },
-    { "name": "stock", "type": "integer", "desc": "Stock", "dbDefault": 0 },
-    { "name": "status", "type": "enum", "id": "ProductStatus", "desc": "Status" },
+    { "name": "id", "type": "integer", "title": "ID" },
+    { "name": "created_at", "type": "date", "title": "Created at", "dbDefault": "CURRENT_TIMESTAMP" },
+    { "name": "title", "type": "string", "length": 255, "title": "Title" },
+    { "name": "description", "type": "string", "nullable": true, "title": "Description" },
+    { "name": "price", "type": "numeric", "precision": 10, "scale": 2, "title": "Price" },
+    { "name": "stock", "type": "integer", "title": "Stock", "dbDefault": 0 },
+    { "name": "status", "type": "enum", "id": "ProductStatus", "title": "Status" },
     {
       "type": "relation",
       "name": "category",
@@ -293,7 +293,7 @@ AI analyzes the existing Entity and applies the modifications.
       "with": "Category",
       "onUpdate": "CASCADE",
       "onDelete": "CASCADE",
-      "desc": "Category"
+      "title": "Category"
     },
     {
       "type": "relation",
@@ -301,7 +301,7 @@ AI analyzes the existing Entity and applies the modifications.
       "relationType": "HasMany",
       "with": "Review",
       "joinColumn": "product_id",
-      "desc": "Reviews"
+      "title": "Reviews"
     }
   ],
   "indexes": [

@@ -242,15 +242,15 @@ describe.skip("UserModelTest", () => {
   "title": "상품",
   "table": "products",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
+    { "name": "id", "type": "integer", "title": "ID" },
     {
       "name": "created_at",
       "type": "date",
-      "desc": "등록일시",
+      "title": "등록일시",
       "dbDefault": "CURRENT_TIMESTAMP"
     },
-    { "name": "title", "type": "string", "length": 255, "desc": "상품명" },
-    { "name": "price", "type": "numeric", "precision": 10, "scale": 2, "desc": "가격" },
+    { "name": "title", "type": "string", "length": 255, "title": "상품명" },
+    { "name": "price", "type": "numeric", "precision": 10, "scale": 2, "title": "가격" },
     {
       "type": "relation",
       "name": "category",
@@ -258,7 +258,7 @@ describe.skip("UserModelTest", () => {
       "with": "Category",
       "onUpdate": "CASCADE",
       "onDelete": "CASCADE",
-      "desc": "카테고리"
+      "title": "카테고리"
     }
   ],
   "indexes": [],

@@ -904,7 +904,7 @@ function EntitiesShowPage({}: EntitiesShowPageProps) {
                 <TableHeader className="bg-gray-50">
                   <TableRow>
                     <TableHead>{SD("entity.prop.name")}</TableHead>
-                    <TableHead>{SD("entity.prop.desc")}</TableHead>
+                    <TableHead>{SD("entity.prop.title")}</TableHead>
                     <TableHead>{SD("entity.prop.type")}</TableHead>
                     <TableHead>{SD("entity.prop.nullable")}</TableHead>
                     <TableHead>{SD("entity.prop.withAs")}</TableHead>
@@ -950,7 +950,7 @@ function EntitiesShowPage({}: EntitiesShowPageProps) {
                       }}
                     >
                       <TableCell {...regCell("props", propIndex, 0)}>{prop.name}</TableCell>
-                      <TableCell {...regCell("props", propIndex, 1)}>{prop.desc}</TableCell>
+                      <TableCell {...regCell("props", propIndex, 1)}>{prop.title}</TableCell>
                       <TableCell {...regCell("props", propIndex, 2)}>
                         {prop.type} {prop.type === "string" && prop.length && <>({prop.length}) </>}
                         {(prop.type === "numeric" ||

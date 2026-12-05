@@ -3,6 +3,55 @@ title: "업그레이드 안내"
 description: "Sonamu 버전을 올릴 때 필요한 변경 사항"
 ---
 
+## 0.15.0
+
+### 엔티티 칸의 `desc`는 `title`로, 설명은 `description`에
+
+엔티티 칸(`props[]`)의 표시 이름 키 `desc`를 `title`로 바꿨습니다. 엔티티의 표시 이름(`title`)과 이름을 맞추고, 칸이 무슨 뜻인지 적는 `description`을 새로 둡니다. 옛 `desc`를 읽어 주지 않습니다. 칸에 `desc`가 남아 있으면 entity.json을 읽을 때 `Invalid entity.json schema` 경고에 `Unrecognized key: "desc"`가 나오고, 그 칸의 라벨 키(`entity.{Entity}.{prop}`)가 `sd.generated.ts`에서 빠집니다. 그 키를 쓰는 코드는 타입 검사에서 오류가 납니다.
+
+프로젝트 루트에서 아래 명령을 실행한 뒤 `sonamu sync --force`를 실행하세요. 버전만 올리면 entity.json이 그대로인 프로젝트는 `sonamu sync`가 생성 코드를 다시 만들지 않으므로 `--force`가 필요합니다. 명령은 각 entity.json에서 `props[]` 칸의 `desc` 키만 `title`로 바꿉니다. 키 순서와 값은 그대로이고, 들여쓰기 같은 서식만 jq 기본 서식으로 바뀝니다. enum 값이나 서브셋 칸 이름처럼 `props[]` 밖에 있는 `desc`, 그리고 이름이 `desc`인 칸(`"name": "desc"`)은 바뀌지 않습니다. 여러 번 실행해도 결과가 같습니다. [jq](https://jqlang.org)가 필요합니다.
+
+```bash
+find . -name '*.entity.json' -not -path '*/node_modules/*' -print0 |
+  while IFS= read -r -d '' f; do
+    jq '.props |= map(with_entries(if .key == "desc" then .key = "title" else . end))' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+  done
+```
+
+파일 전체의 `"desc":`를 바꾸는 `sed` 치환은 쓰지 마세요. `{ "asc": "오름차순", "desc": "내림차순" }` 같은 enum 값까지 `title`로 바뀝니다. 코드에서 엔티티 칸의 `prop.desc`를 읽고 있었다면 `prop.title`로 바꾸고, `sonamu entity apply` patch로 칸을 더할 때도 `title`을 쓰세요.
+
+### `@sonamu-kit/react-components`를 0.6.0으로 함께 올리기
+
+sonamu 0.15.0이 만드는 코드는 표식을 zod description이 아닌 메타 키(아래 참고)에 싣습니다. 웹 쪽 `@sonamu-kit/react-components`도 0.6.0 이상으로 함께 올리세요. 버전이 맞지 않으면 `SonamuFilter`의 enum 값 목록에 사전 라벨(`enum.{EnumId}.{값}`) 대신 enum 값이 그대로 나옵니다.
+
+| sonamu | react-components | enum 라벨 |
+| --- | --- | --- |
+| 0.14.x | 0.5.x | 나옴 |
+| 0.15.0 | 0.6.0 | 나옴 |
+| 0.15.0 | 0.5.x | 나오지 않음 |
+| 0.14.x | 0.6.0 | 나오지 않음(enum 값이 그대로 보임) |
+
+### 서브셋 스키마에 칸의 `title`·`description`이 실림
+
+`sonamu sync`가 만드는 서브셋 스키마(`{Entity}Subset{Key}`)는 칸의 `title`과 `description`을 `.meta({ title, description })` 하나로 싣습니다. `z.toJSONSchema` 결과에 그대로 나오므로 API 명세를 읽는 에이전트나 도구가 응답 칸의 뜻을 알 수 있습니다. 그래서 위 명령 뒤 `sonamu sync --force`를 하면 `sonamu.generated.ts`의 서브셋 칸에 `.meta({ title: ... })`가 더해집니다. BaseSchema 같은 다른 생성물은 달라지지 않습니다.
+
+### Sonamu 표식은 zod 메타의 `Sonamu*` 키로
+
+Sonamu가 칸 종류를 알아내려고 zod description에 걸던 표식을 zod 기본 레지스트리 메타의 평평한 키로 옮겼습니다. zod 메타는 키별로 합쳐지므로 `.describe()`나 `.meta({ title, description })`를 더해도 표식이 지워지지 않습니다. 이제 API 인자·버추얼 칸·JSON 타입 스키마에 설명을 달 수 있고, 그 설명이 `z.toJSONSchema` 결과에 나옵니다.
+
+| 키 | 붙는 곳 | 읽는 곳 |
+| --- | --- | --- |
+| `SonamuType` | `SonamuFileSchema`(`"SonamuFile"`), `SonamuFileArraySchema`(`"SonamuFile[]"`), JSON 타입 칸 스키마(타입 이름) | Sonamu UI·스캐폴드의 칸 종류 판단 |
+| `SonamuEnumId` | 생성된 enum: `z.enum([...]).meta({ SonamuEnumId: "ProjectStatus" })` | `SonamuFilter`의 enum 라벨 키 |
+| `SonamuPropType` | numeric 칸: `.meta({ SonamuPropType: "numeric" })` | `SonamuFilter`의 numeric 칸 판단 |
+
+`sonamu sync --force` 뒤 생성 코드의 enum이 `.describe("ProjectStatus")`에서 `.meta({ SonamuEnumId: "ProjectStatus" })`로 바뀝니다. 손으로 고칠 곳은 없습니다. 다만 다음은 확인하세요.
+
+- 생성 코드나 enum의 `.description`을 읽어 enum ID로 쓰던 코드가 있다면 `z.globalRegistry.get(schema)?.SonamuEnumId`로 바꾸세요.
+- description을 `"SonamuFile"`로 달아 파일 칸으로 인식시키던 스키마는 더 이상 파일 칸이 아닙니다. `SonamuFileSchema`·`SonamuFileArraySchema`를 쓰세요.
+- description `"SQLDateTimeString"`으로 날짜시간 렌더링을 고르던 분기를 없앴습니다. API 쪽에서 이 표식을 거는 곳이 없었으므로 스캐폴드 결과는 그대로입니다. 새로 만드는 `sonamu.shared.ts`의 `SQLDateTimeString`에는 `.describe()`가 붙지 않습니다. 이미 있는 `sonamu.shared.ts`는 sync가 덮어쓰지 않으며 그대로 두어도 됩니다.
+- `.optional()`·`.nullable()`·`z.array()`로 감싼 스키마는 안쪽 메타를 물려받지 않습니다. 표식을 직접 읽을 때는 감싼 스키마를 벗겨서 읽으세요.
+
 ## 0.14.0
 
 0.14.0은 보안 수정을 담고 있어 기존 코드·설정·클라이언트를 고쳐야 하는 변경이 많습니다. 다음 항목에 맞춰 고치지 않으면 컴파일이나 서버 기동이 실패하거나, 요청이 거부되거나, 동작이 달라집니다.

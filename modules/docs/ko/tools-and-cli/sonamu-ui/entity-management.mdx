@@ -43,8 +43,8 @@ Entity 탭은 두 가지 주요 영역으로 구성됩니다:
 ```json
 {
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
-    { "name": "created_at", "type": "date", "desc": "등록일시", "dbDefault": "CURRENT_TIMESTAMP" }
+    { "name": "id", "type": "integer", "title": "ID" },
+    { "name": "created_at", "type": "date", "title": "등록일시", "dbDefault": "CURRENT_TIMESTAMP" }
   ]
 }
 ```
@@ -160,7 +160,7 @@ Property 행의 **[×]** 버튼을 클릭합니다.
   "with": "User",
   "onUpdate": "CASCADE",
   "onDelete": "CASCADE",
-  "desc": "작성자"
+  "title": "작성자"
 }
 ```
 
@@ -187,7 +187,7 @@ Property 행의 **[×]** 버튼을 클릭합니다.
   "relationType": "HasMany",
   "with": "Post",
   "joinColumn": "user_id",
-  "desc": "게시글목록"
+  "title": "게시글목록"
 }
 ```
 
@@ -222,7 +222,7 @@ Property에서 사용:
   "name": "role",
   "type": "enum",
   "id": "UserRole",
-  "desc": "권한",
+  "title": "권한",
   "dbDefault": "user"
 }
 ```
@@ -267,18 +267,18 @@ AI가 기존 Entity를 분석하고 수정 사항을 적용합니다.
   "title": "상품",
   "table": "products",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
+    { "name": "id", "type": "integer", "title": "ID" },
     {
       "name": "created_at",
       "type": "date",
-      "desc": "등록일시",
+      "title": "등록일시",
       "dbDefault": "CURRENT_TIMESTAMP"
     },
-    { "name": "title", "type": "string", "length": 255, "desc": "상품명" },
-    { "name": "description", "type": "string", "nullable": true, "desc": "설명" },
-    { "name": "price", "type": "numeric", "precision": 10, "scale": 2, "desc": "가격" },
-    { "name": "stock", "type": "integer", "desc": "재고", "dbDefault": 0 },
-    { "name": "status", "type": "enum", "id": "ProductStatus", "desc": "상태" },
+    { "name": "title", "type": "string", "length": 255, "title": "상품명" },
+    { "name": "description", "type": "string", "nullable": true, "title": "설명" },
+    { "name": "price", "type": "numeric", "precision": 10, "scale": 2, "title": "가격" },
+    { "name": "stock", "type": "integer", "title": "재고", "dbDefault": 0 },
+    { "name": "status", "type": "enum", "id": "ProductStatus", "title": "상태" },
     {
       "type": "relation",
       "name": "category",
@@ -286,7 +286,7 @@ AI가 기존 Entity를 분석하고 수정 사항을 적용합니다.
       "with": "Category",
       "onUpdate": "CASCADE",
       "onDelete": "CASCADE",
-      "desc": "카테고리"
+      "title": "카테고리"
     },
     {
       "type": "relation",
@@ -294,7 +294,7 @@ AI가 기존 Entity를 분석하고 수정 사항을 적용합니다.
       "relationType": "HasMany",
       "with": "Review",
       "joinColumn": "product_id",
-      "desc": "리뷰목록"
+      "title": "리뷰목록"
     }
   ],
   "indexes": [

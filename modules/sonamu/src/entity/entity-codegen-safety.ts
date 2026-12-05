@@ -42,7 +42,8 @@ const EnumValuesSchema = z.record(z.string(), z.string());
 const CodegenSafePropSchema = z.looseObject({
   name: identifier("prop 이름"),
   type: z.string(),
-  desc: z.string().optional(),
+  title: z.string().optional(),
+  description: z.string().optional(),
   id: patterned(TYPE_REFERENCE_PATTERN, "prop id").optional(),
   with: identifier("relation 대상 entity id").optional(),
   relationType: identifier("relationType").optional(),

@@ -38,13 +38,13 @@ Entity의 `enums` 섹션에 키-레이블 쌍으로 정의합니다.
       "name": "role",
       "type": "enum",
       "id": "UserRole",
-      "desc": "사용자 역할"
+      "title": "사용자 역할"
     },
     {
       "name": "status",
       "type": "enum",
       "id": "UserStatus",
-      "desc": "계정 상태"
+      "title": "계정 상태"
     }
   ],
   "enums": {
@@ -152,7 +152,7 @@ export function getUserRoleLabel(role: UserRole): string {
       "name": "role",
       "type": "enum",
       "id": "UserRole",
-      "desc": "사용자 역할",
+      "title": "사용자 역할",
       "dbDefault": "normal"
     }
   ]
@@ -338,7 +338,7 @@ async publish(postId: number) {
       "name": "permissions",
       "type": "enum[]",
       "id": "Permission",
-      "desc": "권한 목록"
+      "title": "권한 목록"
     }
   ],
   "enums": {

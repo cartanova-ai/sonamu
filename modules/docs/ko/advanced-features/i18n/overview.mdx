@@ -8,7 +8,7 @@ Sonamu는 타입 안전한 다국어(i18n) 시스템을 내장하고 있습니�
 ## 핵심 특징
 
 - **타입 안전성**: 존재하지 않는 키 사용 시 컴파일 에러
-- **Entity 라벨 자동 추출**: title, prop.desc, enum 라벨이 자동으로 딕셔너리에 포함
+- **Entity 라벨 자동 추출**: title, prop.title, enum 라벨이 자동으로 딕셔너리에 포함
 - **함수형 값 지원**: 동적 메시지 생성 (`(count) => \`${count}개\``)
 - **한국어 헬퍼**: 조사 처리(은/는, 이/가), 복수형 등
 - **Excel import/export**: Sonamu UI에서 번역 파일 관리
@@ -64,7 +64,7 @@ flowchart LR
     style C fill:#10b981,color:#fff
 ```
 
-1. Entity에서 title, prop.desc, enumLabels 정의
+1. Entity에서 title, prop.title, enumLabels 정의
 2. `pnpm sonamu sync` 실행 시 `sd.generated.ts` 자동 생성
 3. `ko.ts`, `en.ts`에서 프로젝트 딕셔너리 작성
 4. `SD("key")` 함수로 현재 locale에 맞는 텍스트 사용

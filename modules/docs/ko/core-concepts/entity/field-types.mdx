@@ -13,7 +13,8 @@ Sonamu는 다양한 데이터 타입을 지원하며, 각 타입은 PostgreSQL, 
 | ----------- | --------------- | --------------------- | ------- |
 | `name`      | string          | 필드명 (snake_case)   | _필수_  |
 | `type`      | string          | 데이터 타입           | _필수_  |
-| `desc`      | string          | 필드 설명             | -       |
+| `title`       | string          | 표시 이름             | -       |
+| `description` | string          | 필드 설명 (API 명세에 실림) | - |
 | `nullable`  | boolean         | NULL 허용 여부        | `false` |
 | `toFilter`  | boolean         | `sonamuFilter`·목록 필터 허용 여부 | `false` |
 | `dbDefault` | string          | 데이터베이스 기본값   | -       |
@@ -69,7 +70,7 @@ Sonamu는 다양한 데이터 타입을 지원하며, 각 타입은 PostgreSQL, 
     {
       "name": "age",
       "type": "integer",
-      "desc": "나이"
+      "title": "나이"
     }
     ```
     
@@ -86,7 +87,7 @@ Sonamu는 다양한 데이터 타입을 지원하며, 각 타입은 PostgreSQL, 
     {
       "name": "years",
       "type": "integer[]",
-      "desc": "연도 목록"
+      "title": "연도 목록"
     }
     ```
     
@@ -109,7 +110,7 @@ Sonamu는 다양한 데이터 타입을 지원하며, 각 타입은 PostgreSQL, 
     {
       "name": "transaction_id",
       "type": "bigInteger",
-      "desc": "거래 ID"
+      "title": "거래 ID"
     }
     ```
     
@@ -153,7 +154,7 @@ Sonamu는 다양한 데이터 타입을 지원하며, 각 타입은 PostgreSQL, 
       "type": "number",
       "precision": 10,
       "scale": 2,
-      "desc": "가격"
+      "title": "가격"
     }
     ```
     
@@ -207,7 +208,7 @@ Sonamu는 다양한 데이터 타입을 지원하며, 각 타입은 PostgreSQL, 
       "type": "numeric",
       "precision": 20,
       "scale": 10,
-      "desc": "초정밀 금액"
+      "title": "초정밀 금액"
     }
     ```
     
@@ -261,7 +262,7 @@ Sonamu는 다양한 데이터 타입을 지원하며, 각 타입은 PostgreSQL, 
       "type": "string",
       "length": 255,
       "zodFormat": "email",
-      "desc": "이메일"
+      "title": "이메일"
     }
     ```
 
@@ -281,7 +282,7 @@ Sonamu는 다양한 데이터 타입을 지원하며, 각 타입은 PostgreSQL, 
     {
       "name": "tags",
       "type": "string[]",
-      "desc": "태그 목록"
+      "title": "태그 목록"
     }
     ```
 
@@ -304,7 +305,7 @@ Sonamu는 다양한 데이터 타입을 지원하며, 각 타입은 PostgreSQL, 
   "name": "user_email",
   "type": "string",
   "zodFormat": "email",
-  "desc": "사용자 이메일"
+  "title": "사용자 이메일"
 }
 ```
 
@@ -363,7 +364,7 @@ Sonamu는 다양한 데이터 타입을 지원하며, 각 타입은 PostgreSQL, 
       "name": "role",
       "type": "enum",
       "id": "UserRole",
-      "desc": "사용자 역할"
+      "title": "사용자 역할"
     }
     ```
     
@@ -383,7 +384,7 @@ Sonamu는 다양한 데이터 타입을 지원하며, 각 타입은 PostgreSQL, 
       "name": "roles",
       "type": "enum[]",
       "id": "UserRole",
-      "desc": "사용자 역할 목록"
+      "title": "사용자 역할 목록"
     }
     ```
     
@@ -442,7 +443,7 @@ type UserRole = z.infer<typeof UserRole>; // "admin" | "normal"
       "name": "is_active",
       "type": "boolean",
       "dbDefault": "true",
-      "desc": "활성화 여부"
+      "title": "활성화 여부"
     }
     ```
     
@@ -482,7 +483,7 @@ type UserRole = z.infer<typeof UserRole>; // "admin" | "normal"
       "name": "created_at",
       "type": "date",
       "dbDefault": "CURRENT_TIMESTAMP",
-      "desc": "생성일시"
+      "title": "생성일시"
     }
     ```
     
@@ -525,7 +526,7 @@ type UserRole = z.infer<typeof UserRole>; // "admin" | "normal"
       "name": "session_id",
       "type": "uuid",
       "dbDefault": "gen_random_uuid()",
-      "desc": "세션 ID"
+      "title": "세션 ID"
     }
     ```
     
@@ -566,7 +567,7 @@ JSON 형식의 구조화된 데이터를 저장하는 타입입니다.
   "type": "json",
   "id": "ProductMetadata",
   "nullable": true,
-  "desc": "상품 메타데이터"
+  "title": "상품 메타데이터"
 }
 ```
 
@@ -620,7 +621,7 @@ export type ProductMetadata = {
   "type": "virtual",
   "id": "string",
   "virtualType": "code",
-  "desc": "전체 이름"
+  "title": "전체 이름"
 }
 ```
 
@@ -691,7 +692,7 @@ export type ProductMetadata = {
       "name": "embedding",
       "type": "vector",
       "dimensions": 1536,
-      "desc": "텍스트 임베딩"
+      "title": "텍스트 임베딩"
     }
     ```
     
@@ -813,7 +814,7 @@ PostgreSQL 전문 검색(Full-Text Search)을 위한 타입입니다.
   "name": "user",
   "with": "User",
   "relationType": "BelongsToOne",
-  "desc": "작성자"
+  "title": "작성자"
 }
 ```
 

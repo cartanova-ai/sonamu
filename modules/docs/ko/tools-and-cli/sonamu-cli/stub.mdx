@@ -93,11 +93,11 @@ pnpm sonamu stub entity Product --no-cones
   "title": "Product",
   "table": "products",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
+    { "name": "id", "type": "integer", "title": "ID" },
     {
       "name": "created_at",
       "type": "date",
-      "desc": "등록일시",
+      "title": "등록일시",
       "dbDefault": "CURRENT_TIMESTAMP"
     }
   ],
@@ -232,11 +232,11 @@ Sonamu.runScript(async () => {
   "title": "Product",
   "table": "products",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
+    { "name": "id", "type": "integer", "title": "ID" },
     {
       "name": "created_at",
       "type": "date",
-      "desc": "등록일시",
+      "title": "등록일시",
       "dbDefault": "CURRENT_TIMESTAMP"
     }
   ],
@@ -259,17 +259,17 @@ Sonamu.runScript(async () => {
   "title": "Product",
   "table": "products",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
+    { "name": "id", "type": "integer", "title": "ID" },
     {
       "name": "created_at",
       "type": "date",
-      "desc": "등록일시",
+      "title": "등록일시",
       "dbDefault": "CURRENT_TIMESTAMP"
     },
-    { "name": "title", "type": "string", "length": 255, "desc": "상품명" },
-    { "name": "description", "type": "string", "nullable": true, "desc": "설명" },
-    { "name": "price", "type": "numeric", "precision": 10, "scale": 2, "desc": "가격" },
-    { "name": "stock", "type": "integer", "desc": "재고", "dbDefault": 0 },
+    { "name": "title", "type": "string", "length": 255, "title": "상품명" },
+    { "name": "description", "type": "string", "nullable": true, "title": "설명" },
+    { "name": "price", "type": "numeric", "precision": 10, "scale": 2, "title": "가격" },
+    { "name": "stock", "type": "integer", "title": "재고", "dbDefault": 0 },
     {
       "type": "relation",
       "name": "category",
@@ -277,7 +277,7 @@ Sonamu.runScript(async () => {
       "with": "Category",
       "onUpdate": "CASCADE",
       "onDelete": "CASCADE",
-      "desc": "카테고리"
+      "title": "카테고리"
     }
   ],
   "indexes": [

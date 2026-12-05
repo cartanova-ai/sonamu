@@ -343,9 +343,66 @@ export async function propToZodType(prop: EntityProp): Promise<z.ZodTypeAny> {
 }
 
 /**
+ * 생성 코드에 칸 메타를 실을지 정하는 옵션입니다.
+ */
+export type PropZodTypeDefOptions = {
+  /**
+   * true이면 칸의 title·description을 `.meta({ title, description })`로 싣습니다.
+   * `z.toJSONSchema` 결과에 그대로 나옵니다. 서브셋 스키마에서 켭니다.
+   */
+  withPropMeta?: boolean;
+};
+
+/**
+ * 생성 코드의 `.meta()`에 싣는 칸 메타입니다.
+ *
+ * zod 기본 레지스트리 메타에 평평한 키로 실립니다. `title`·`description`은 zod 표준 키이고,
+ * `Sonamu`로 시작하는 키는 Sonamu와 react-components가 읽는 표식입니다.
+ */
+type PropMeta = {
+  /** 칸의 표시 이름 */
+  title?: string;
+  /** 칸의 뜻 */
+  description?: string;
+  /** numeric 칸 표시. 필터 UI가 읽습니다. */
+  SonamuPropType?: "numeric";
+};
+
+/**
+ * 칸의 zod 정의 코드 뒤에 붙일 `.meta({...})` 코드를 만듭니다.
+ *
+ * `.nullable()` 뒤 맨 바깥에 붙여 nullable 칸도 메타가 바깥에 실리게 합니다.
+ */
+function propMetaCode(
+  prop: { title?: string; description?: string },
+  options: PropZodTypeDefOptions,
+  extraMeta: PropMeta = {},
+): string {
+  const meta: PropMeta = {};
+  if (options.withPropMeta && prop.title) {
+    meta.title = prop.title;
+  }
+  if (options.withPropMeta && prop.description) {
+    meta.description = prop.description;
+  }
+  Object.assign(meta, extraMeta);
+
+  if (Object.keys(meta).length === 0) {
+    return "";
+  }
+  // 값은 자유 문자열이므로 JSON 문자열 리터럴로 출력합니다.
+  const entries = Object.entries(meta).map(([key, value]) => `${key}: ${JSON.stringify(value)}`);
+  return `.meta({ ${entries.join(", ")} })`;
+}
+
+/**
  * EntityProp을 Zod 타입 정의 코드 문자열로 변환합니다.
  */
-export function propToZodTypeDef(prop: EntityProp, injectImportKeys: string[]): string {
+export function propToZodTypeDef(
+  prop: EntityProp,
+  injectImportKeys: string[],
+  options: PropZodTypeDefOptions = {},
+): string {
   let stmt: string;
   if (isIntegerSingleProp(prop)) {
     stmt = `${prop.name}: z.int()`;
@@ -462,9 +519,9 @@ export function propToZodTypeDef(prop: EntityProp, injectImportKeys: string[]): 
   }
 
   // numeric 타입의 경우 nullable 이후에 meta 추가 (메타데이터가 최상위 레벨에 있어야 함)
-  if (isNumericSingleProp(prop) || isNumericArrayProp(prop)) {
-    stmt += '.meta({ SonamuPropType: "numeric" })';
-  }
+  const numericMeta: PropMeta =
+    isNumericSingleProp(prop) || isNumericArrayProp(prop) ? { SonamuPropType: "numeric" } : {};
+  stmt += propMetaCode(prop, options, numericMeta);
 
   return `${stmt},`;
 }
@@ -473,28 +530,32 @@ export function propToZodTypeDef(prop: EntityProp, injectImportKeys: string[]): 
  * EntityPropNode를 Zod 타입 정의 코드 문자열로 변환합니다.
  * plain, array, object 노드 타입을 재귀적으로 처리하여 중첩 구조를 지원합니다.
  */
-export function propNodeToZodTypeDef(propNode: EntityPropNode, injectImportKeys: string[]): string {
+export function propNodeToZodTypeDef(
+  propNode: EntityPropNode,
+  injectImportKeys: string[],
+  options: PropZodTypeDefOptions = {},
+): string {
   if (propNode.nodeType === "plain") {
-    return propToZodTypeDef(propNode.prop, injectImportKeys);
+    return propToZodTypeDef(propNode.prop, injectImportKeys, options);
   } else if (propNode.nodeType === "array") {
     return [
       propNode.prop ? `${propNode.prop.name}: ` : "",
       "z.array(z.object({",
       propNode.children
-        .map((childPropNode) => propNodeToZodTypeDef(childPropNode, injectImportKeys))
+        .map((childPropNode) => propNodeToZodTypeDef(childPropNode, injectImportKeys, options))
         .join("\n"),
       "",
-      "})),",
+      `}))${propNode.prop ? propMetaCode(propNode.prop, options) : ""},`,
     ].join("\n");
   } else if (propNode.nodeType === "object") {
     return [
       propNode.prop ? `${propNode.prop.name}: ` : "",
       "z.object({",
       propNode.children
-        .map((childPropNode) => propNodeToZodTypeDef(childPropNode, injectImportKeys))
+        .map((childPropNode) => propNodeToZodTypeDef(childPropNode, injectImportKeys, options))
         .join("\n"),
       "",
-      `})${propNode.prop?.nullable ? ".nullable()" : ""},`,
+      `})${propNode.prop?.nullable ? ".nullable()" : ""}${propNode.prop ? propMetaCode(propNode.prop, options) : ""},`,
     ].join("\n");
   } else {
     throw Error;

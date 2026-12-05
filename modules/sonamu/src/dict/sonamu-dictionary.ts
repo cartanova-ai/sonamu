@@ -677,9 +677,9 @@ export class SonamuDictionary {
     }
 
     // entity.{EntityId}.{propName}
-    const propDescMatch = key.match(/^entity\.([A-Z][a-zA-Z0-9]*)\.([a-z_][a-z0-9_]*)$/);
-    if (propDescMatch) {
-      return { type: "propDesc", entityId: propDescMatch[1], propName: propDescMatch[2] };
+    const propTitleMatch = key.match(/^entity\.([A-Z][a-zA-Z0-9]*)\.([a-z_][a-z0-9_]*)$/);
+    if (propTitleMatch) {
+      return { type: "propTitle", entityId: propTitleMatch[1], propName: propTitleMatch[2] };
     }
 
     // enum.{EnumId}.{value}
@@ -713,12 +713,12 @@ export class SonamuDictionary {
         return false;
       }
 
-      case "propDesc": {
+      case "propTitle": {
         try {
           const entity = EntityManager.get(keyInfo.entityId);
           const propIndex = entity.props.findIndex((p) => p.name === keyInfo.propName);
-          if (propIndex !== -1 && entity.props[propIndex].desc !== value) {
-            entity.props[propIndex].desc = value;
+          if (propIndex !== -1 && entity.props[propIndex].title !== value) {
+            entity.props[propIndex].title = value;
             await entity.save();
             return true;
           }

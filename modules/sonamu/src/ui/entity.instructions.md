@@ -8,11 +8,11 @@
   "table": "table_name",
   "title": "엔티티 제목",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
+    { "name": "id", "type": "integer", "title": "ID" },
     {
       "name": "created_at",
       "type": "date",
-      "desc": "등록일시",
+      "title": "등록일시",
       "dbDefault": "CURRENT_TIMESTAMP"
     }
     // Additional property definitions go here
@@ -35,7 +35,7 @@
 1. **id** - 기본키
 
    ```json
-   { "name": "id", "type": "integer", "desc": "ID" }
+   { "name": "id", "type": "integer", "title": "ID" }
    ```
 
 2. **created_at** - 등록일시
@@ -43,7 +43,7 @@
    {
      "name": "created_at",
      "type": "date",
-     "desc": "등록일시",
+     "title": "등록일시",
      "dbDefault": "CURRENT_TIMESTAMP"
    }
    ```
@@ -72,7 +72,8 @@
 | 필드      | 타입                        | 필수 | 설명                           |
 | --------- | --------------------------- | ---- | ------------------------------ |
 | name      | string                      | ✓    | 프로퍼티 이름                  |
-| desc      | string                      |      | 설명                           |
+| title       | string                      |      | 표시 이름 (화면·사전·API 명세의 title) |
+| description | string                      |      | 칸 설명 (API 명세의 description)       |
 | nullable  | boolean                     |      | null 허용 여부 (기본값: false) |
 | toFilter  | boolean                     |      | 필터 조건으로 사용 여부        |
 | dbDefault | string \| number \| boolean |      | DB 기본값                      |
@@ -97,22 +98,22 @@
 ### 1. Integer / Integer[]
 
 ```json
-{ "name": "count", "type": "integer", "desc": "수량" }
-{ "name": "scores", "type": "integer[]", "desc": "점수 목록" }
+{ "name": "count", "type": "integer", "title": "수량" }
+{ "name": "scores", "type": "integer[]", "title": "점수 목록" }
 ```
 
 ### 2. BigInteger / BigInteger[]
 
 ```json
-{ "name": "total_amount", "type": "bigInteger", "desc": "총액" }
-{ "name": "big_numbers", "type": "bigInteger[]", "desc": "큰 숫자 목록" }
+{ "name": "total_amount", "type": "bigInteger", "title": "총액" }
+{ "name": "big_numbers", "type": "bigInteger[]", "title": "큰 숫자 목록" }
 ```
 
 ### 3. String / String[]
 
 ```json
-{ "name": "title", "type": "string", "desc": "제목", "length": 255 }
-{ "name": "tags", "type": "string[]", "desc": "태그 목록" }
+{ "name": "title", "type": "string", "title": "제목", "length": 255 }
+{ "name": "tags", "type": "string[]", "title": "태그 목록" }
 ```
 
 - `length`: 최대 길이 (Optional, 생략 시 text)
@@ -120,15 +121,15 @@
 ### 4. Boolean / Boolean[]
 
 ```json
-{ "name": "is_active", "type": "boolean", "desc": "활성여부", "dbDefault": false }
-{ "name": "flags", "type": "boolean[]", "desc": "플래그 목록" }
+{ "name": "is_active", "type": "boolean", "title": "활성여부", "dbDefault": false }
+{ "name": "flags", "type": "boolean[]", "title": "플래그 목록" }
 ```
 
 ### 5. Date / Date[]
 
 ```json
-{ "name": "created_at", "type": "date", "desc": "등록일시", "dbDefault": "CURRENT_TIMESTAMP" }
-{ "name": "holidays", "type": "date[]", "desc": "휴일 목록" }
+{ "name": "created_at", "type": "date", "title": "등록일시", "dbDefault": "CURRENT_TIMESTAMP" }
+{ "name": "holidays", "type": "date[]", "title": "휴일 목록" }
 ```
 
 - PostgreSQL의 `timestamptz` 타입으로 매핑됨
@@ -139,12 +140,12 @@
 {
   "name": "price",
   "type": "number",
-  "desc": "가격",
+  "title": "가격",
   "precision": 10,
   "scale": 2,
   "numberType": "numeric"
 }
-{ "name": "rates", "type": "number[]", "desc": "비율 목록" }
+{ "name": "rates", "type": "number[]", "title": "비율 목록" }
 ```
 
 - `precision`: 전체 자릿수 (Optional)
@@ -154,8 +155,8 @@
 ### 7. Numeric / Numeric[]
 
 ```json
-{ "name": "exact_value", "type": "numeric", "desc": "정밀값", "precision": 20, "scale": 8 }
-{ "name": "exact_values", "type": "numeric[]", "desc": "정밀값 목록" }
+{ "name": "exact_value", "type": "numeric", "title": "정밀값", "precision": 20, "scale": 8 }
+{ "name": "exact_values", "type": "numeric[]", "title": "정밀값 목록" }
 ```
 
 - `precision`: 전체 자릿수 (Optional)
@@ -165,8 +166,8 @@
 ### 8. UUID / UUID[]
 
 ```json
-{ "name": "external_id", "type": "uuid", "desc": "외부 ID" }
-{ "name": "reference_ids", "type": "uuid[]", "desc": "참조 ID 목록" }
+{ "name": "external_id", "type": "uuid", "title": "외부 ID" }
+{ "name": "reference_ids", "type": "uuid[]", "title": "참조 ID 목록" }
 ```
 
 ### 9. Enum / Enum[] (Required: id)
@@ -176,11 +177,11 @@
   "name": "status",
   "type": "enum",
   "id": "ProductStatus",
-  "desc": "상태",
+  "title": "상태",
   "length": 16,
   "dbDefault": "\"active\""
 }
-{ "name": "categories", "type": "enum[]", "id": "ProductCategory", "desc": "카테고리 목록" }
+{ "name": "categories", "type": "enum[]", "id": "ProductCategory", "title": "카테고리 목록" }
 ```
 
 - `id`: enums에 정의된 Enum ID (Required)
@@ -195,7 +196,7 @@
   "name": "metadata",
   "type": "json",
   "id": "ProductMetadata",
-  "desc": "메타데이터",
+  "title": "메타데이터",
   "dbDefault": "{}"
 }
 ```
@@ -209,7 +210,7 @@
   "name": "full_name",
   "type": "virtual",
   "id": "string",
-  "desc": "전체 이름"
+  "title": "전체 이름"
 }
 ```
 
@@ -223,9 +224,9 @@
   "name": "embedding",
   "type": "vector",
   "dimensions": 1536,
-  "desc": "임베딩 벡터"
+  "title": "임베딩 벡터"
 }
-{ "name": "embeddings", "type": "vector[]", "dimensions": 768, "desc": "임베딩 목록" }
+{ "name": "embeddings", "type": "vector[]", "dimensions": 768, "title": "임베딩 목록" }
 ```
 
 - `dimensions`: 벡터 차원 수 (Required)
@@ -237,7 +238,7 @@
 {
   "name": "search_vector",
   "type": "tsvector",
-  "desc": "검색 벡터",
+  "title": "검색 벡터",
   "generated": {
     "type": "STORED",
     "expression": "to_tsvector('korean', coalesce(title, '') || ' ' || coalesce(content, ''))"
@@ -257,7 +258,7 @@
   "type": "relation",
   "with": "User",
   "relationType": "BelongsToOne",
-  "desc": "작성자",
+  "title": "작성자",
   "nullable": true, // Optional
   "customJoinClause": "...", // Optional
   "useConstraint": true, // Optional (기본값: true)
@@ -276,7 +277,7 @@
   "relationType": "HasMany",
   "joinColumn": "post_id", // Required: 상대 엔티티의 FK 컬럼명
   "fromColumn": "id", // Optional: 이 엔티티의 참조 컬럼 (기본값: id)
-  "desc": "댓글 목록"
+  "title": "댓글 목록"
 }
 ```
 
@@ -291,7 +292,7 @@
   "joinTable": "posts__tags", // Required: "테이블명__테이블명" 형식
   "onUpdate": "CASCADE", // Required
   "onDelete": "CASCADE", // Required
-  "desc": "태그 목록"
+  "title": "태그 목록"
 }
 ```
 
@@ -310,7 +311,7 @@
   "useConstraint": true, // Optional (기본값: true)
   "onUpdate": "CASCADE", // Optional (기본값: RESTRICT)
   "onDelete": "CASCADE", // Optional (기본값: RESTRICT)
-  "desc": "프로필"
+  "title": "프로필"
 }
 ```
 
@@ -324,7 +325,7 @@
   "relationType": "OneToOne",
   "hasJoinColumn": false,
   "customJoinClause": "ON users.id = user_profiles.user_id", // Optional
-  "desc": "프로필"
+  "title": "프로필"
 }
 ```
 
@@ -346,8 +347,9 @@
 
 1. `nullable`이 false(기본값)인 경우 생략합니다.
 2. `dbDefault`가 필요 없는 경우 생략합니다.
-3. `desc`가 엔티티 제목과 중복되는 경우 생략할 수 있습니다.
-4. 단수형은 단일 값, 복수형은 배열 값에 사용합니다. (예: tag vs tags)
+3. `title`이 엔티티 제목과 중복되는 경우 생략할 수 있습니다.
+4. `description`은 이름과 `title`만으로 뜻이 드러나지 않을 때만 적고, 아니면 생략합니다.
+5. 단수형은 단일 값, 복수형은 배열 값에 사용합니다. (예: tag vs tags)
 
 ### Type-specific Required Fields Summary
 
@@ -457,32 +459,32 @@
   "table": "products",
   "title": "상품",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
+    { "name": "id", "type": "integer", "title": "ID" },
     {
       "name": "created_at",
       "type": "date",
-      "desc": "등록일시",
+      "title": "등록일시",
       "dbDefault": "CURRENT_TIMESTAMP"
     },
-    { "name": "name", "type": "string", "desc": "상품명", "length": 255 },
+    { "name": "name", "type": "string", "title": "상품명", "length": 255 },
     {
       "name": "price",
       "type": "number",
-      "desc": "가격",
+      "title": "가격",
       "precision": 10,
       "scale": 2
     },
     {
       "name": "description",
       "type": "string",
-      "desc": "설명",
+      "title": "설명",
       "nullable": true
     },
     {
       "name": "status",
       "type": "enum",
       "id": "ProductStatus",
-      "desc": "상태",
+      "title": "상태",
       "dbDefault": "\"active\""
     },
     {
@@ -492,7 +494,7 @@
       "relationType": "BelongsToOne",
       "onUpdate": "CASCADE",
       "onDelete": "CASCADE",
-      "desc": "카테고리"
+      "title": "카테고리"
     },
     {
       "name": "tags",
@@ -502,7 +504,7 @@
       "joinTable": "products__tags",
       "onUpdate": "CASCADE",
       "onDelete": "CASCADE",
-      "desc": "태그 목록"
+      "title": "태그 목록"
     }
   ],
   "indexes": [

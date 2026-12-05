@@ -9,14 +9,14 @@
     {
       "name": "id",
       "type": "integer",
-      "desc": "ID",
+      "title": "ID",
       "cone": { "note": "PK. auto-increment 정수." }
     },
     {
       "name": "source",
       "type": "string",
       "length": 32,
-      "desc": "이벤트 소스",
+      "title": "이벤트 소스",
       "cone": { "note": "이벤트를 발생시킨 소스 식별자. 예: better-auth" }
     },
     {
@@ -24,35 +24,35 @@
       "type": "string",
       "length": 96,
       "nullable": true,
-      "desc": "소스 버전",
+      "title": "소스 버전",
       "cone": { "note": "이벤트 소스의 버전 문자열. 없으면 null." }
     },
     {
       "name": "category",
       "type": "enum",
       "id": "AuditEventCategory",
-      "desc": "카테고리",
+      "title": "카테고리",
       "cone": { "note": "event_type을 기준으로 분류되는 상위 카테고리." }
     },
     {
       "name": "event_type",
       "type": "string",
       "length": 64,
-      "desc": "이벤트 타입",
+      "title": "이벤트 타입",
       "cone": { "note": "Better Auth 이벤트 타입 식별자. 예: user_created, user_signed_in" }
     },
     {
       "name": "event_key",
       "type": "string",
       "length": 191,
-      "desc": "이벤트 키",
+      "title": "이벤트 키",
       "cone": { "note": "이벤트 소스에서 전달한 이벤트 키." }
     },
     {
       "name": "dedupe_key",
       "type": "string",
       "length": 64,
-      "desc": "중복 제거 키",
+      "title": "중복 제거 키",
       "cone": { "note": "지정 필드 조합의 sha256 hex. UNIQUE." }
     },
     {
@@ -60,7 +60,7 @@
       "type": "string",
       "length": 191,
       "nullable": true,
-      "desc": "액터 사용자 ID",
+      "title": "액터 사용자 ID",
       "cone": { "note": "이벤트를 트리거한 사용자 ID." }
     },
     {
@@ -68,7 +68,7 @@
       "type": "string",
       "length": 191,
       "nullable": true,
-      "desc": "대상 사용자 ID",
+      "title": "대상 사용자 ID",
       "cone": { "note": "이벤트의 대상 사용자 ID." }
     },
     {
@@ -76,7 +76,7 @@
       "type": "string",
       "length": 191,
       "nullable": true,
-      "desc": "조직 ID",
+      "title": "조직 ID",
       "cone": { "note": "조직 식별자." }
     },
     {
@@ -84,7 +84,7 @@
       "type": "string",
       "length": 191,
       "nullable": true,
-      "desc": "팀 ID",
+      "title": "팀 ID",
       "cone": { "note": "팀 식별자." }
     },
     {
@@ -92,7 +92,7 @@
       "type": "string",
       "length": 191,
       "nullable": true,
-      "desc": "세션 ID",
+      "title": "세션 ID",
       "cone": { "note": "Better Auth 세션 식별자." }
     },
     {
@@ -100,7 +100,7 @@
       "type": "string",
       "length": 64,
       "nullable": true,
-      "desc": "프로바이더 ID",
+      "title": "프로바이더 ID",
       "cone": { "note": "OAuth 등 프로바이더 식별자." }
     },
     {
@@ -108,7 +108,7 @@
       "type": "string",
       "length": 64,
       "nullable": true,
-      "desc": "로그인 방식",
+      "title": "로그인 방식",
       "cone": { "note": "credential, oauth 등." }
     },
     {
@@ -116,7 +116,7 @@
       "type": "string",
       "length": 255,
       "nullable": true,
-      "desc": "식별자",
+      "title": "식별자",
       "cone": { "note": "이메일 등 폴백 체인으로 결정된 식별자." }
     },
     {
@@ -124,7 +124,7 @@
       "type": "string",
       "length": 191,
       "nullable": true,
-      "desc": "방문자 ID",
+      "title": "방문자 ID",
       "cone": { "note": "익명 방문자 식별자." }
     },
     {
@@ -132,7 +132,7 @@
       "type": "string",
       "length": 128,
       "nullable": true,
-      "desc": "사유",
+      "title": "사유",
       "cone": { "note": "보안 블록/거부 등의 사유." }
     },
     {
@@ -140,7 +140,7 @@
       "type": "string",
       "length": 64,
       "nullable": true,
-      "desc": "액션",
+      "title": "액션",
       "cone": { "note": "이벤트에 동반된 세부 액션." }
     },
     {
@@ -148,7 +148,7 @@
       "type": "string",
       "length": 64,
       "nullable": true,
-      "desc": "트리거 컨텍스트",
+      "title": "트리거 컨텍스트",
       "cone": { "note": "이벤트 트리거의 컨텍스트 힌트." }
     },
     {
@@ -156,7 +156,7 @@
       "type": "string",
       "length": 45,
       "nullable": true,
-      "desc": "IP 주소",
+      "title": "IP 주소",
       "cone": { "note": "클라이언트 IP. IPv4/IPv6." }
     },
     {
@@ -164,7 +164,7 @@
       "type": "string",
       "length": 8,
       "nullable": true,
-      "desc": "국가 코드",
+      "title": "국가 코드",
       "cone": { "note": "ISO 3166-1 alpha-2/3." }
     },
     {
@@ -172,7 +172,7 @@
       "type": "string",
       "length": 100,
       "nullable": true,
-      "desc": "국가",
+      "title": "국가",
       "cone": { "note": "국가명." }
     },
     {
@@ -180,34 +180,34 @@
       "type": "string",
       "length": 100,
       "nullable": true,
-      "desc": "도시",
+      "title": "도시",
       "cone": { "note": "도시명." }
     },
     {
       "name": "user_agent",
       "type": "string",
       "nullable": true,
-      "desc": "User-Agent",
+      "title": "User-Agent",
       "cone": { "note": "클라이언트 User-Agent. 길이 제한 없이 text로 저장." }
     },
     {
       "name": "payload_json",
       "type": "json",
       "id": "AuditEventPayload",
-      "desc": "원본 payload",
+      "title": "원본 payload",
       "cone": { "note": "Better Auth 이벤트의 eventData 원본 JSON." }
     },
     {
       "name": "occurred_at",
       "type": "date",
-      "desc": "발생 시각",
+      "title": "발생 시각",
       "cone": { "note": "이벤트가 원 소스에서 발생한 시각." }
     },
     {
       "name": "ingested_at",
       "type": "date",
       "dbDefault": "CURRENT_TIMESTAMP",
-      "desc": "적재 시각",
+      "title": "적재 시각",
       "cone": { "note": "audit_events 테이블에 INSERT된 시각. DB CURRENT_TIMESTAMP." }
     }
   ],

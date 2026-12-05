@@ -34,17 +34,17 @@ SD("entity.User"); // "사용자"
 
 ### 2. Prop Labels
 
-Each prop's `desc` property is extracted as the `entity.{EntityId}.{propName}` key:
+Each prop's `title` property is extracted as the `entity.{EntityId}.{propName}` key:
 
 ```json
 // entity.json
 {
   "id": "User",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
-    { "name": "email", "type": "string", "desc": "이메일" },
-    { "name": "username", "type": "string", "desc": "이름" },
-    { "name": "created_at", "type": "datetime", "desc": "등록일시" }
+    { "name": "id", "type": "integer", "title": "ID" },
+    { "name": "email", "type": "string", "title": "이메일" },
+    { "name": "username", "type": "string", "title": "이름" },
+    { "name": "created_at", "type": "datetime", "title": "등록일시" }
   ]
 }
 ```
@@ -116,7 +116,7 @@ const entityLabels = {
 You can directly edit labels in Sonamu UI's Entity edit screen:
 
 1. **Entity Title**: Edit on the Entity detail page
-2. **Prop Labels**: Edit each prop's `desc` field
+2. **Prop Labels**: Edit each prop's `title` field
 3. **Enum Labels**: Edit in the Enum edit modal
 
 After saving, `entity.json` is updated, and it will be reflected in `sd.generated.ts` upon `pnpm sonamu sync`.

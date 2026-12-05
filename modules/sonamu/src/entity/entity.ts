@@ -773,6 +773,7 @@ export class Entity {
           (groupedFieldExprs[0] === "id" || groupedFieldExprs[0] === "id?")
         ) {
           // id 하나만 있는지 체크해서, 하나만 있으면 상위 prop으로 id를 리턴
+          // 타입은 대상 엔티티의 id를 따르되, 이름·제목·설명은 이 칸이 가리키는 관계의 것을 씁니다.
           const idProp = relEntity.propsDict.id;
           return {
             nodeType: "plain" as const,
@@ -780,6 +781,8 @@ export class Entity {
               ...idProp,
               name: `${key}_id`,
               nullable: prop.nullable,
+              title: prop.title,
+              description: prop.description,
             },
           };
         }

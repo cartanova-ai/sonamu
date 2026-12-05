@@ -13,7 +13,8 @@ Options that apply to all field types.
 | ----------- | --------------- | ----------------------- | ---------- |
 | `name`      | string          | Field name (snake_case) | _required_ |
 | `type`      | string          | Data type               | _required_ |
-| `desc`      | string          | Field description       | -          |
+| `title`       | string          | Display name            | -          |
+| `description` | string          | Field description (shown in the API spec) | - |
 | `nullable`  | boolean         | Allow NULL              | `false`    |
 | `toFilter`  | boolean         | Allow in `sonamuFilter` and list filters | `false`    |
 | `dbDefault` | string          | Database default value  | -          |
@@ -69,7 +70,7 @@ A column that automatically generates computed values.
     {
       "name": "age",
       "type": "integer",
-      "desc": "Age"
+      "title": "Age"
     }
     ```
     
@@ -86,7 +87,7 @@ A column that automatically generates computed values.
     {
       "name": "years",
       "type": "integer[]",
-      "desc": "Year list"
+      "title": "Year list"
     }
     ```
     
@@ -109,7 +110,7 @@ A column that automatically generates computed values.
     {
       "name": "transaction_id",
       "type": "bigInteger",
-      "desc": "Transaction ID"
+      "title": "Transaction ID"
     }
     ```
     
@@ -153,7 +154,7 @@ Floating-point or fixed-point numeric type.
       "type": "number",
       "precision": 10,
       "scale": 2,
-      "desc": "Price"
+      "title": "Price"
     }
     ```
     
@@ -207,7 +208,7 @@ High-precision numeric type. Processed as **string** in TypeScript.
       "type": "numeric",
       "precision": 20,
       "scale": 10,
-      "desc": "High-precision amount"
+      "title": "High-precision amount"
     }
     ```
     
@@ -261,7 +262,7 @@ Variable-length string type.
       "type": "string",
       "length": 255,
       "zodFormat": "email",
-      "desc": "Email"
+      "title": "Email"
     }
     ```
 
@@ -281,7 +282,7 @@ Variable-length string type.
     {
       "name": "tags",
       "type": "string[]",
-      "desc": "Tag list"
+      "title": "Tag list"
     }
     ```
 
@@ -304,7 +305,7 @@ The `zodFormat` option automatically applies Zod's string format validation when
   "name": "user_email",
   "type": "string",
   "zodFormat": "email",
-  "desc": "User email"
+  "title": "User email"
 }
 ```
 
@@ -364,7 +365,7 @@ Enumeration type. Only values defined in the Entity's `enums` are allowed.
       "name": "role",
       "type": "enum",
       "id": "UserRole",
-      "desc": "User role"
+      "title": "User role"
     }
     ```
     
@@ -384,7 +385,7 @@ Enumeration type. Only values defined in the Entity's `enums` are allowed.
       "name": "roles",
       "type": "enum[]",
       "id": "UserRole",
-      "desc": "User role list"
+      "title": "User role list"
     }
     ```
     
@@ -443,7 +444,7 @@ Type for storing true/false values.
       "name": "is_active",
       "type": "boolean",
       "dbDefault": "true",
-      "desc": "Active status"
+      "title": "Active status"
     }
     ```
     
@@ -483,7 +484,7 @@ Type for storing date and time.
       "name": "created_at",
       "type": "date",
       "dbDefault": "CURRENT_TIMESTAMP",
-      "desc": "Created at"
+      "title": "Created at"
     }
     ```
     
@@ -526,7 +527,7 @@ Universally Unique Identifier (UUID) type.
       "name": "session_id",
       "type": "uuid",
       "dbDefault": "gen_random_uuid()",
-      "desc": "Session ID"
+      "title": "Session ID"
     }
     ```
     
@@ -568,7 +569,7 @@ Type for storing structured data in JSON format.
   "type": "json",
   "id": "ProductMetadata",
   "nullable": true,
-  "desc": "Product metadata"
+  "title": "Product metadata"
 }
 ```
 
@@ -622,7 +623,7 @@ Virtual fields not stored in the database.
   "type": "virtual",
   "id": "string",
   "virtualType": "code",
-  "desc": "Full name"
+  "title": "Full name"
 }
 ```
 
@@ -693,7 +694,7 @@ Type for storing vector embeddings. Requires pgvector extension.
       "name": "embedding",
       "type": "vector",
       "dimensions": 1536,
-      "desc": "Text embedding"
+      "title": "Text embedding"
     }
     ```
     
@@ -815,7 +816,7 @@ Type for defining relationships with other Entities.
   "name": "user",
   "with": "User",
   "relationType": "BelongsToOne",
-  "desc": "Author"
+  "title": "Author"
 }
 ```
 

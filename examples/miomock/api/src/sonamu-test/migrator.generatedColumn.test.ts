@@ -53,7 +53,7 @@ describe("Migrator - Generated Column", () => {
         {
           name: "username_upper",
           type: "string",
-          desc: "대문자 사용자명",
+          title: "대문자 사용자명",
           generated: {
             type: "STORED",
             expression: "UPPER(username)",
@@ -86,7 +86,7 @@ describe("Migrator - Generated Column", () => {
         {
           name: "email_domain",
           type: "string",
-          desc: "이메일 도메인",
+          title: "이메일 도메인",
           nullable: true,
           generated: {
             type: "VIRTUAL",
@@ -115,13 +115,13 @@ describe("Migrator - Generated Column", () => {
       table: "products",
       title: "PRODUCT",
       props: [
-        { name: "id", type: "integer", desc: "ID" },
-        { name: "price", type: "integer", desc: "가격" },
-        { name: "quantity", type: "integer", desc: "수량" },
+        { name: "id", type: "integer", title: "ID" },
+        { name: "price", type: "integer", title: "가격" },
+        { name: "quantity", type: "integer", title: "수량" },
         {
           name: "total_price",
           type: "integer",
-          desc: "총 가격",
+          title: "총 가격",
           generated: {
             type: "STORED",
             expression: "price * quantity",
@@ -159,13 +159,13 @@ describe("Migrator - Generated Column", () => {
         {
           name: "nickname",
           type: "string",
-          desc: "닉네임",
+          title: "닉네임",
           length: 50,
         },
         {
           name: "display_name",
           type: "string",
-          desc: "표시 이름",
+          title: "표시 이름",
           generated: {
             type: "STORED",
             expression: "COALESCE(nickname, username)",
@@ -197,7 +197,7 @@ describe("Migrator - Generated Column", () => {
         {
           name: "name_length",
           type: "integer",
-          desc: "이름 길이",
+          title: "이름 길이",
           generated: {
             type: "STORED",
             expression: "LENGTH(username)",
@@ -223,7 +223,7 @@ describe("Migrator - Generated Column", () => {
         {
           name: "has_long_name",
           type: "boolean",
-          desc: "긴 이름 여부",
+          title: "긴 이름 여부",
           generated: {
             type: "STORED",
             expression: "LENGTH(username) > 10",
@@ -249,7 +249,7 @@ describe("Migrator - Generated Column", () => {
         {
           name: "created_date",
           type: "date",
-          desc: "생성 날짜 (날짜만)",
+          title: "생성 날짜 (날짜만)",
           generated: {
             type: "STORED",
             expression: "DATE(created_at)",
@@ -275,7 +275,7 @@ describe("Migrator - Generated Column", () => {
         {
           name: "score_percent",
           type: "numeric",
-          desc: "점수 백분율",
+          title: "점수 백분율",
           precision: 5,
           scale: 2,
           generated: {
@@ -350,7 +350,7 @@ describe("Migrator - Generated Column", () => {
           name: "tags",
           type: "string[]",
           nullable: true,
-          desc: "검색 태그",
+          title: "검색 태그",
         },
         {
           name: "search_text",
@@ -444,13 +444,13 @@ describe("Migrator - Generated Column", () => {
           type: "json",
           nullable: true,
           id: "MigratorGeneratedColumnRollbackAliasesJson",
-          desc: "검색 별칭",
+          title: "검색 별칭",
         },
         {
           name: "tags",
           type: "string[]",
           nullable: true,
-          desc: "검색 태그",
+          title: "검색 태그",
         },
         {
           name: "search_text",
@@ -539,7 +539,7 @@ describe("Migrator - Generated Column", () => {
           name: "tags",
           type: "string[]",
           nullable: true,
-          desc: "검색 태그",
+          title: "검색 태그",
         },
         {
           name: "search_text",
@@ -657,7 +657,7 @@ describe("Migrator - Generated Column", () => {
           return {
             name: "code",
             type: "string",
-            desc: "부서번호",
+            title: "부서번호",
             length: 10,
           };
         }

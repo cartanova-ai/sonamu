@@ -3,11 +3,11 @@
   "table": "projects",
   "title": "PROJECT",
   "props": [
-    { "name": "id", "toFilter": true, "type": "integer", "desc": "ID" },
+    { "name": "id", "toFilter": true, "type": "integer", "title": "ID" },
     {
       "name": "created_at",
       "toFilter": true,
-      "desc": "등록일시",
+      "title": "등록일시",
       "dbDefault": "CURRENT_TIMESTAMP",
       "type": "date"
     },
@@ -15,15 +15,21 @@
       "type": "relation",
       "name": "employee",
       "with": "Employee",
-      "desc": "직원",
+      "title": "직원",
       "relationType": "ManyToMany",
       "joinTable": "projects__employees",
       "onUpdate": "CASCADE",
       "onDelete": "CASCADE"
     },
-    { "name": "name", "toFilter": true, "desc": "PROJECT명", "type": "string", "length": 255 },
-    { "name": "status", "toFilter": true, "desc": "상태", "type": "enum", "id": "ProjectStatus" },
-    { "name": "description", "toFilter": true, "nullable": true, "desc": "설명", "type": "string" },
+    { "name": "name", "toFilter": true, "title": "PROJECT명", "type": "string", "length": 255 },
+    { "name": "status", "toFilter": true, "title": "상태", "type": "enum", "id": "ProjectStatus" },
+    {
+      "name": "description",
+      "toFilter": true,
+      "nullable": true,
+      "title": "설명",
+      "type": "string"
+    },
     {
       "name": "budget",
       "toFilter": true,
@@ -31,15 +37,15 @@
       "precision": 12,
       "scale": 2,
       "nullable": true,
-      "desc": "예산"
+      "title": "예산"
     },
-    { "name": "deadline", "nullable": true, "desc": "마감일시", "type": "date" },
+    { "name": "deadline", "nullable": true, "title": "마감일시", "type": "date" },
     {
       "type": "relation",
       "name": "tags",
       "with": "Tag",
       "nullable": true,
-      "desc": "TAG리스트",
+      "title": "TAG리스트",
       "relationType": "ManyToMany",
       "joinTable": "project_tags",
       "onUpdate": "CASCADE",
@@ -49,21 +55,21 @@
       "name": "image_urls",
       "toFilter": true,
       "nullable": true,
-      "desc": "이미지URLS",
+      "title": "이미지URLS",
       "type": "json",
       "id": "SonamuFile[]"
     },
     {
       "name": "virtual_test",
       "nullable": true,
-      "desc": "virtual prop test",
+      "title": "virtual prop test",
       "type": "virtual",
       "id": "NumberType"
     },
     {
       "name": "virtual_query_test",
       "nullable": true,
-      "desc": "virtual query prop test",
+      "title": "virtual query prop test",
       "type": "virtual",
       "id": "StringType",
       "virtualType": "query"
@@ -72,7 +78,7 @@
       "name": "textsearchable_index_col",
       "toFilter": true,
       "type": "tsvector",
-      "desc": "FTS 테스트용",
+      "title": "FTS 테스트용",
       "generated": {
         "type": "STORED",
         "expression": "setweight(to_tsvector('simple', coalesce(name, '')), 'A') || setweight(to_tsvector('simple', coalesce(description, '')), 'D')"

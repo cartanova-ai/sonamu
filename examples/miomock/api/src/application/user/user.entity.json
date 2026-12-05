@@ -9,7 +9,7 @@
   "props": [
     {
       "name": "id",
-      "desc": "ID",
+      "title": "ID",
       "type": "string",
       "cone": {
         "note": "사용자 고유 식별자. better-auth의 generateId()가 생성하는 32자 alphanumeric 랜덤 문자열",
@@ -28,7 +28,7 @@
     {
       "name": "created_at",
       "type": "date",
-      "desc": "등록일시",
+      "title": "등록일시",
       "dbDefault": "CURRENT_TIMESTAMP",
       "cone": {
         "note": "사용자 등록 일시. 최근 1년 이내의 날짜를 권장",
@@ -37,7 +37,7 @@
     },
     {
       "name": "email",
-      "desc": "이메일",
+      "title": "이메일",
       "type": "string",
       "length": 255,
       "cone": {
@@ -47,7 +47,7 @@
     },
     {
       "name": "username",
-      "desc": "이름",
+      "title": "이름",
       "type": "string",
       "length": 255,
       "cone": { "note": "한글 이름 2-4자", "fixtureGenerator": "faker.person.fullName()" }
@@ -55,7 +55,7 @@
     {
       "name": "password",
       "nullable": true,
-      "desc": "비밀번호",
+      "title": "비밀번호",
       "type": "string",
       "length": 255,
       "cone": {
@@ -66,7 +66,7 @@
     {
       "name": "birth_date",
       "nullable": true,
-      "desc": "생일",
+      "title": "생일",
       "type": "date",
       "cone": {
         "note": "생년월일. 만 18세~65세 사이의 생년월일 생성",
@@ -76,7 +76,7 @@
     {
       "name": "role",
       "toFilter": true,
-      "desc": "ROLE",
+      "title": "ROLE",
       "type": "enum",
       "id": "UserRole",
       "cone": {
@@ -87,7 +87,7 @@
     {
       "name": "last_login_at",
       "nullable": true,
-      "desc": "LASTLOGIN일시",
+      "title": "LASTLOGIN일시",
       "type": "date",
       "cone": {
         "note": "마지막 로그인 일시. 최근 30일 이내의 날짜 권장. null 값도 허용됨(아직 로그인하지 않은 경우)",
@@ -97,7 +97,7 @@
     {
       "name": "bio",
       "nullable": true,
-      "desc": "BIO",
+      "title": "BIO",
       "type": "string",
       "cone": {
         "note": "사용자 자기소개. 1-3문장 정도의 간단한 자기소개 텍스트. null 값 허용",
@@ -108,7 +108,7 @@
       "name": "is_verified",
       "toFilter": true,
       "type": "boolean",
-      "desc": "ISVERIFIED",
+      "title": "ISVERIFIED",
       "dbDefault": "false",
       "cone": {
         "note": "이메일 인증 완료 여부. 기본값은 false이지만, 픽스처에서는 대부분 true로 설정하는 것이 테스트에 유용함. 대부분 true로 설정하여 인증된 사용자로 생성",
@@ -118,7 +118,7 @@
     {
       "name": "deleted_at",
       "nullable": true,
-      "desc": "삭제일시",
+      "title": "삭제일시",
       "type": "date",
       "cone": {
         "note": "소프트 삭제 일시. 소프트 삭제 패턴 적용. null이면 활성 사용자. 대부분 null로 설정하고, 일부만(5% 이하) 삭제된 사용자로 생성",
@@ -130,14 +130,14 @@
       "name": "employee",
       "with": "Employee",
       "nullable": true,
-      "desc": "직원",
+      "title": "직원",
       "relationType": "OneToOne"
     },
     {
       "name": "image",
       "type": "string",
       "nullable": true,
-      "desc": "프로필 이미지",
+      "title": "프로필 이미지",
       "cone": {
         "note": "프로필 이미지 URL. 이미지 URL 또는 파일 경로. null 값 허용",
         "fixtureGenerator": "faker.image.avatar()"
@@ -147,7 +147,7 @@
       "name": "updated_at",
       "type": "date",
       "dbDefault": "CURRENT_TIMESTAMP",
-      "desc": "수정일시",
+      "title": "수정일시",
       "cone": {
         "note": "마지막 수정 일시. 레코드가 수정될 때마다 자동 업데이트됨. created_at 이후의 날짜로 설정",
         "fixtureGenerator": "faker.date.recent({ days: 30 })"
@@ -157,7 +157,7 @@
       "name": "two_factor_enabled",
       "type": "boolean",
       "nullable": true,
-      "desc": "2FA 활성화 여부",
+      "title": "2FA 활성화 여부",
       "cone": {
         "note": "2단계 인증(2FA) 활성화 여부. 대부분 false 또는 null. 보안을 중요시하는 일부 사용자(특히 admin)만 true로 설정",
         "fixtureGenerator": "faker.datatype.boolean({ probability: 0.2 })"
@@ -168,10 +168,10 @@
       "type": "boolean",
       "nullable": true,
       "dbDefault": "false",
-      "desc": "차단 여부"
+      "title": "차단 여부"
     },
-    { "name": "ban_reason", "type": "string", "nullable": true, "desc": "차단 사유" },
-    { "name": "ban_expires", "type": "date", "nullable": true, "desc": "차단 만료" }
+    { "name": "ban_reason", "type": "string", "nullable": true, "title": "차단 사유" },
+    { "name": "ban_expires", "type": "date", "nullable": true, "title": "차단 만료" }
   ],
   "indexes": [{ "type": "unique", "name": "users_email_unique", "columns": [{ "name": "email" }] }],
   "subsets": {

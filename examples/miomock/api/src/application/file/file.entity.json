@@ -3,11 +3,11 @@
   "table": "files",
   "title": "FILE",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
-    { "name": "created_at", "type": "date", "desc": "등록일시", "dbDefault": "CURRENT_TIMESTAMP" },
-    { "name": "mime_type", "desc": "MIME타입", "type": "string", "length": 128 },
-    { "name": "name", "desc": "FILE명", "type": "string", "length": 128 },
-    { "name": "url", "desc": "URL", "type": "string", "length": 255 }
+    { "name": "id", "type": "integer", "title": "ID" },
+    { "name": "created_at", "type": "date", "title": "등록일시", "dbDefault": "CURRENT_TIMESTAMP" },
+    { "name": "mime_type", "title": "MIME타입", "type": "string", "length": 128 },
+    { "name": "name", "title": "FILE명", "type": "string", "length": 128 },
+    { "name": "url", "title": "URL", "type": "string", "length": 255 }
   ],
   "indexes": [{ "type": "unique", "name": "files_url_unique", "columns": [{ "name": "url" }] }],
   "subsets": { "A": ["id", "created_at", "mime_type", "name", "url"] },

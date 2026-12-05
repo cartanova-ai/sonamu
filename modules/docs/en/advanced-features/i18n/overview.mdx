@@ -8,7 +8,7 @@ Sonamu has a built-in type-safe internationalization (i18n) system. Through the 
 ## Key Features
 
 - **Type Safety**: Compile-time errors when using non-existent keys
-- **Automatic Entity Label Extraction**: title, prop.desc, and enum labels are automatically included in the dictionary
+- **Automatic Entity Label Extraction**: title, prop.title, and enum labels are automatically included in the dictionary
 - **Function Value Support**: Dynamic message generation (`(count) => \`${count} items\``)
 - **Korean Helpers**: Particle handling (은/는, 이/가), pluralization, etc.
 - **Excel import/export**: Manage translation files through Sonamu UI
@@ -64,7 +64,7 @@ flowchart LR
     style C fill:#10b981,color:#fff
 ```
 
-1. Define title, prop.desc, and enumLabels in Entity
+1. Define title, prop.title, and enumLabels in Entity
 2. Run `pnpm sonamu sync` to auto-generate `sd.generated.ts`
 3. Write project dictionaries in `ko.ts`, `en.ts`
 4. Use `SD("key")` function to get text matching the current locale

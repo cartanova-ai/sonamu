@@ -18,7 +18,7 @@ export const anonymousEntityDef: BetterAuthEntityDef = {
         type: "boolean",
         nullable: true,
         readonly: true,
-        desc: "익명 사용자 여부",
+        title: "익명 사용자 여부",
       },
     ],
   },

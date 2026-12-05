@@ -10,13 +10,13 @@
     {
       "name": "id",
       "type": "integer",
-      "desc": "ID",
+      "title": "ID",
       "cone": { "note": "부서 고유 식별자. 자동 증가되는 Primary Key" }
     },
     {
       "name": "created_at",
       "type": "date",
-      "desc": "등록일시",
+      "title": "등록일시",
       "dbDefault": "CURRENT_TIMESTAMP",
       "cone": {
         "note": "부서 등록 일시. 최근 1년 이내의 날짜로 생성",
@@ -26,7 +26,7 @@
     {
       "name": "name",
       "toFilter": true,
-      "desc": "부서명",
+      "title": "부서명",
       "type": "string",
       "length": 128,
       "cone": {
@@ -39,7 +39,7 @@
       "name": "company",
       "toFilter": true,
       "with": "Company",
-      "desc": "회사",
+      "title": "회사",
       "relationType": "BelongsToOne",
       "onUpdate": "CASCADE",
       "onDelete": "CASCADE",
@@ -54,7 +54,7 @@
       "toFilter": true,
       "with": "Department",
       "nullable": true,
-      "desc": "상위부서",
+      "title": "상위부서",
       "relationType": "BelongsToOne",
       "onUpdate": "CASCADE",
       "onDelete": "CASCADE",
@@ -67,7 +67,7 @@
       "type": "relation",
       "name": "employees",
       "with": "Employee",
-      "desc": "직원리스트",
+      "title": "직원리스트",
       "relationType": "HasMany",
       "joinColumn": "department_id",
       "cone": {
@@ -76,7 +76,7 @@
     },
     {
       "name": "code",
-      "desc": "부서번호",
+      "title": "부서번호",
       "generated": { "type": "STORED", "expression": "'DEP-' || LPAD(id::text, 3, '0')" },
       "type": "string",
       "length": 10,
@@ -86,7 +86,7 @@
     },
     {
       "name": "employee_count",
-      "desc": "직원수",
+      "title": "직원수",
       "type": "virtual",
       "id": "NumberType",
       "cone": {

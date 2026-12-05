@@ -65,7 +65,8 @@ export namespace EntityPropZodSchema {
     name: z.string().nonempty(),
     nullable: z.boolean().optional(),
     toFilter: z.boolean().optional(),
-    desc: z.string().optional(),
+    title: z.string().optional(),
+    description: z.string().optional(),
     dbDefault: z
       .union([
         z.string(),
@@ -145,7 +146,8 @@ export namespace EntityPropZodSchema {
     with: z.string(),
     nullable: z.boolean().optional(),
     toFilter: z.boolean().optional(),
-    desc: z.string().optional(),
+    title: z.string().optional(),
+    description: z.string().optional(),
     readonly: z.boolean().optional(),
   });
   export const OneToOneRelationCommon = RelationPropBase.extend({

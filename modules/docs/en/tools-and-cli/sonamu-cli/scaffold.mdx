@@ -241,10 +241,10 @@ describe.skip("UserModelTest", () => {
   "title": "Product",
   "table": "products",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
-    { "name": "created_at", "type": "date", "desc": "Created at", "dbDefault": "CURRENT_TIMESTAMP" },
-    { "name": "title", "type": "string", "length": 255, "desc": "Title" },
-    { "name": "price", "type": "numeric", "precision": 10, "scale": 2, "desc": "Price" },
+    { "name": "id", "type": "integer", "title": "ID" },
+    { "name": "created_at", "type": "date", "title": "Created at", "dbDefault": "CURRENT_TIMESTAMP" },
+    { "name": "title", "type": "string", "length": 255, "title": "Title" },
+    { "name": "price", "type": "numeric", "precision": 10, "scale": 2, "title": "Price" },
     {
       "type": "relation",
       "name": "category",
@@ -252,7 +252,7 @@ describe.skip("UserModelTest", () => {
       "with": "Category",
       "onUpdate": "CASCADE",
       "onDelete": "CASCADE",
-      "desc": "Category"
+      "title": "Category"
     }
   ],
   "indexes": [],

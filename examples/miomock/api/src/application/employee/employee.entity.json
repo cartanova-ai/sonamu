@@ -10,7 +10,7 @@
     {
       "name": "id",
       "type": "integer",
-      "desc": "ID",
+      "title": "ID",
       "cone": {
         "note": "직원 고유 식별자. 자동 증가되는 정수 ID"
       }
@@ -18,7 +18,7 @@
     {
       "name": "created_at",
       "type": "date",
-      "desc": "등록일시",
+      "title": "등록일시",
       "dbDefault": "CURRENT_TIMESTAMP",
       "cone": {
         "note": "직원 등록 일시. 최근 1년 이내의 날짜로 생성",
@@ -29,7 +29,7 @@
       "type": "relation",
       "name": "user",
       "with": "User",
-      "desc": "USER",
+      "title": "USER",
       "relationType": "OneToOne",
       "hasJoinColumn": true,
       "onUpdate": "CASCADE",
@@ -41,7 +41,7 @@
       "toFilter": true,
       "with": "Department",
       "nullable": true,
-      "desc": "부서",
+      "title": "부서",
       "relationType": "BelongsToOne",
       "onUpdate": "CASCADE",
       "onDelete": "SET NULL",
@@ -52,7 +52,7 @@
     },
     {
       "name": "employee_number",
-      "desc": "사번",
+      "title": "사번",
       "type": "string",
       "length": 32,
       "cone": {
@@ -63,7 +63,7 @@
     {
       "name": "salary",
       "nullable": true,
-      "desc": "SALARY",
+      "title": "SALARY",
       "type": "numeric",
       "precision": 10,
       "scale": 2,
@@ -76,7 +76,7 @@
       "name": "hire_date",
       "type": "date",
       "nullable": true,
-      "desc": "입사일",
+      "title": "입사일",
       "cone": {
         "note": "입사일. 최근 5년 이내의 날짜로 생성합니다. 약 10%는 null 처리합니다.",
         "fixtureGenerator": "faker.date.past({ years: 5 })"
@@ -86,7 +86,7 @@
       "name": "notes",
       "type": "string",
       "nullable": true,
-      "desc": "비고",
+      "title": "비고",
       "cone": {
         "note": "비고. 직원에 대한 추가 메모나 특이사항. 약 60%는 빈 값(null)으로 생성합니다.",
         "fixtureGenerator": "faker.lorem.sentence()"
@@ -97,7 +97,7 @@
       "name": "projs",
       "with": "Project",
       "nullable": true,
-      "desc": "참여중인 프로젝트",
+      "title": "참여중인 프로젝트",
       "relationType": "ManyToMany",
       "joinTable": "projects__employees",
       "onUpdate": "CASCADE",

@@ -173,7 +173,7 @@ export default function SearchModal({ open, onClose }: SearchModalProps) {
         const entityResult = fuzzyMatch(`${entity.id} ${entity.title}`, search);
         const entityMatch = entityResult !== null && entityResult.score >= SCORE_THRESHOLD;
         const matchedProps = entity.props.filter((prop) => {
-          const r = fuzzyMatch(`${prop.name} ${prop.desc ?? ""}`, search);
+          const r = fuzzyMatch(`${prop.name} ${prop.title ?? ""}`, search);
           return r !== null && r.score >= SCORE_THRESHOLD;
         });
         const matchedSubsets = Object.entries(entity.subsets).flatMap(([subsetKey, fields]) =>
@@ -200,7 +200,7 @@ export default function SearchModal({ open, onClose }: SearchModalProps) {
           const bestScore = Math.max(
             entityResult?.score ?? 0,
             ...matchedProps.map(
-              (prop) => fuzzyMatch(`${prop.name} ${prop.desc ?? ""}`, search)?.score ?? 0,
+              (prop) => fuzzyMatch(`${prop.name} ${prop.title ?? ""}`, search)?.score ?? 0,
             ),
             ...matchedSubsets.map(
               ({ subsetKey, field }) => fuzzyMatch(`${subsetKey} ${field}`, search)?.score ?? 0,
@@ -277,14 +277,14 @@ export default function SearchModal({ open, onClose }: SearchModalProps) {
               {matchedProps.map((prop) => (
                 <CommandItem
                   key={`prop-${prop.name}`}
-                  value={`prop:${prop.name} ${prop.desc ?? ""} ${entity.id}`}
+                  value={`prop:${prop.name} ${prop.title ?? ""} ${entity.id}`}
                   onSelect={() => handleSelect(`/entities/${entity.id}`, `prop-${prop.name}`)}
                 >
                   prop &gt; <Highlight text={prop.name} search={search} />
-                  {prop.desc ? (
+                  {prop.title ? (
                     <span>
                       {" ("}
-                      <Highlight text={prop.desc} search={search} />
+                      <Highlight text={prop.title} search={search} />
                       {")"}
                     </span>
                   ) : null}

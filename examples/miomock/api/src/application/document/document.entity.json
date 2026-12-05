@@ -3,15 +3,15 @@
   "table": "documents",
   "title": "DOCUMENT",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
-    { "name": "created_at", "type": "date", "desc": "등록일시", "dbDefault": "CURRENT_TIMESTAMP" },
-    { "name": "title", "toFilter": false, "desc": "제목", "type": "string", "length": 255 },
-    { "name": "content", "nullable": true, "desc": "내용", "type": "string" },
-    { "name": "status", "toFilter": true, "desc": "상태", "type": "enum", "id": "DocumentStatus" },
+    { "name": "id", "type": "integer", "title": "ID" },
+    { "name": "created_at", "type": "date", "title": "등록일시", "dbDefault": "CURRENT_TIMESTAMP" },
+    { "name": "title", "toFilter": false, "title": "제목", "type": "string", "length": 255 },
+    { "name": "content", "nullable": true, "title": "내용", "type": "string" },
+    { "name": "status", "toFilter": true, "title": "상태", "type": "enum", "id": "DocumentStatus" },
     {
       "name": "title_content_embedding",
       "nullable": true,
-      "desc": "임베딩 내용 (title_content)",
+      "title": "임베딩 내용 (title_content)",
       "type": "vector",
       "dimensions": 1024
     }

@@ -24,7 +24,7 @@ export type DictionaryRow = {
  */
 export type EntityKeyInfo =
   | { type: "entityTitle"; entityId: string }
-  | { type: "propDesc"; entityId: string; propName: string }
+  | { type: "propTitle"; entityId: string; propName: string }
   | { type: "enumLabel"; enumId: string; enumValue: string }
   | { type: "other" };
 

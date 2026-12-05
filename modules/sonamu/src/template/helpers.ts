@@ -25,8 +25,8 @@ export function getLabel(entityId: string, enumId: string): string {
     const enumProp = EntityManager.get(entityId).props.find(
       (prop) => `${entityId}${inflection.camelize(prop.name)}` === enumId,
     );
-    if (enumProp?.desc) {
-      return enumProp.desc;
+    if (enumProp?.title) {
+      return enumProp.title;
     }
     return enumId;
   }
@@ -44,7 +44,7 @@ export function getEnumInfoFromColName(entityId: string, colName: string): EnumC
       id: prop.id,
       targetEntityId: entityId,
       targetEntityNames: EntityManager.getNamesFromId(entityId),
-      title: prop.desc ?? prop.id,
+      title: prop.title ?? prop.id,
     };
   } else {
     const idCandidate = inflection.camelize(

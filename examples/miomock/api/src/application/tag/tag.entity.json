@@ -3,17 +3,17 @@
   "table": "tags",
   "title": "TAG",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
-    { "name": "created_at", "type": "date", "desc": "등록일시", "dbDefault": "CURRENT_TIMESTAMP" },
-    { "name": "name", "toFilter": true, "desc": "태그명", "type": "string" },
+    { "name": "id", "type": "integer", "title": "ID" },
+    { "name": "created_at", "type": "date", "title": "등록일시", "dbDefault": "CURRENT_TIMESTAMP" },
+    { "name": "name", "toFilter": true, "title": "태그명", "type": "string" },
     {
       "name": "name_ko",
       "nullable": true,
-      "desc": "태그명 한국어",
+      "title": "태그명 한국어",
       "type": "string",
       "length": 30
     },
-    { "name": "name_en", "nullable": true, "desc": "태그명 영어", "type": "string", "length": 30 }
+    { "name": "name_en", "nullable": true, "title": "태그명 영어", "type": "string", "length": 30 }
   ],
   "indexes": [],
   "subsets": { "A": ["id", "created_at", "name", "name_ko", "name_en"] },

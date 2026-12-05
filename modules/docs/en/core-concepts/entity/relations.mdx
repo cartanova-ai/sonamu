@@ -40,7 +40,7 @@ Sonamu supports 4 Relation types:
       "name": "user",
       "with": "User",
       "relationType": "BelongsToOne",
-      "desc": "Author"
+      "title": "Author"
     }
   ]
 }
@@ -94,7 +94,7 @@ Sonamu supports 4 Relation types:
   "relationType": "BelongsToOne",
   "nullable": true,
   "onDelete": "SET NULL",
-  "desc": "Department"
+  "title": "Department"
 }
 ```
 
@@ -150,7 +150,7 @@ OneToOne can be defined in two ways:
           "relationType": "OneToOne",
           "hasJoinColumn": true,
           "onDelete": "CASCADE",
-          "desc": "User account"
+          "title": "User account"
         }
       ]
     }
@@ -179,7 +179,7 @@ OneToOne can be defined in two ways:
           "relationType": "OneToOne",
           "hasJoinColumn": false,
           "nullable": true,
-          "desc": "Employee info"
+          "title": "Employee info"
         }
       ]
     }
@@ -249,7 +249,7 @@ OneToOne can be defined in two ways:
       "with": "Post",
       "relationType": "HasMany",
       "joinColumn": "user_id",
-      "desc": "Written posts"
+      "title": "Written posts"
     }
   ]
 }
@@ -278,7 +278,7 @@ OneToOne can be defined in two ways:
   "relationType": "HasMany",
   "joinColumn": "parent_post_id",
   "fromColumn": "id",
-  "desc": "Child posts"
+  "title": "Child posts"
 }
 ```
 
@@ -351,7 +351,7 @@ console.log(result.rows[0].posts.length);
       "joinTable": "posts__tags",
       "onUpdate": "CASCADE",
       "onDelete": "CASCADE",
-      "desc": "Tags"
+      "title": "Tags"
     }
   ]
 }
@@ -462,7 +462,7 @@ You can write SQL expressions directly when complex JOIN conditions are needed.
   "relationType": "OneToOne",
   "hasJoinColumn": false,
   "customJoinClause": "users.id = posts.user_id AND posts.is_published = true",
-  "desc": "Latest published post"
+  "title": "Latest published post"
 }
 ```
 

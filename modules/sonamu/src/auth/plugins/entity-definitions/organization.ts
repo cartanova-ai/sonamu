@@ -16,12 +16,12 @@ export const organizationEntityDef: BetterAuthEntityDef = {
       table: "organizations",
       title: "조직",
       props: [
-        { name: "id", type: "string", desc: "ID" },
-        { name: "name", type: "string", desc: "조직명" },
-        { name: "slug", type: "string", desc: "슬러그" },
-        { name: "logo", type: "string", nullable: true, desc: "로고 URL" },
-        { name: "metadata", type: "string", nullable: true, desc: "메타데이터 (JSON)" },
-        { name: "created_at", type: "date", dbDefault: "CURRENT_TIMESTAMP", desc: "생성일시" },
+        { name: "id", type: "string", title: "ID" },
+        { name: "name", type: "string", title: "조직명" },
+        { name: "slug", type: "string", title: "슬러그" },
+        { name: "logo", type: "string", nullable: true, title: "로고 URL" },
+        { name: "metadata", type: "string", nullable: true, title: "메타데이터 (JSON)" },
+        { name: "created_at", type: "date", dbDefault: "CURRENT_TIMESTAMP", title: "생성일시" },
       ],
       indexes: [{ type: "unique", name: "organizations_slug_unique", columns: [{ name: "slug" }] }],
       subsets: {
@@ -37,10 +37,10 @@ export const organizationEntityDef: BetterAuthEntityDef = {
       table: "teams",
       title: "팀",
       props: [
-        { name: "id", type: "string", desc: "ID" },
-        { name: "name", type: "string", desc: "팀명" },
-        { name: "created_at", type: "date", dbDefault: "CURRENT_TIMESTAMP", desc: "생성일시" },
-        { name: "updated_at", type: "date", nullable: true, desc: "수정일시" },
+        { name: "id", type: "string", title: "ID" },
+        { name: "name", type: "string", title: "팀명" },
+        { name: "created_at", type: "date", dbDefault: "CURRENT_TIMESTAMP", title: "생성일시" },
+        { name: "updated_at", type: "date", nullable: true, title: "수정일시" },
         {
           type: "relation",
           name: "organization",
@@ -48,7 +48,7 @@ export const organizationEntityDef: BetterAuthEntityDef = {
           with: "Organization",
           relationType: "BelongsToOne",
           onDelete: "CASCADE",
-          desc: "조직",
+          title: "조직",
         },
       ],
       indexes: [
@@ -71,9 +71,9 @@ export const organizationEntityDef: BetterAuthEntityDef = {
       table: "members",
       title: "멤버",
       props: [
-        { name: "id", type: "string", desc: "ID" },
-        { name: "role", type: "string", readonly: true, desc: "역할" },
-        { name: "created_at", type: "date", dbDefault: "CURRENT_TIMESTAMP", desc: "생성일시" },
+        { name: "id", type: "string", title: "ID" },
+        { name: "role", type: "string", readonly: true, title: "역할" },
+        { name: "created_at", type: "date", dbDefault: "CURRENT_TIMESTAMP", title: "생성일시" },
         {
           type: "relation",
           name: "user",
@@ -81,7 +81,7 @@ export const organizationEntityDef: BetterAuthEntityDef = {
           with: "User",
           relationType: "BelongsToOne",
           onDelete: "CASCADE",
-          desc: "사용자",
+          title: "사용자",
         },
         {
           type: "relation",
@@ -90,7 +90,7 @@ export const organizationEntityDef: BetterAuthEntityDef = {
           with: "Organization",
           relationType: "BelongsToOne",
           onDelete: "CASCADE",
-          desc: "조직",
+          title: "조직",
         },
       ],
       indexes: [
@@ -114,12 +114,12 @@ export const organizationEntityDef: BetterAuthEntityDef = {
       table: "invitations",
       title: "초대",
       props: [
-        { name: "id", type: "string", desc: "ID" },
-        { name: "email", type: "string", desc: "이메일" },
-        { name: "role", type: "string", readonly: true, desc: "역할" },
-        { name: "status", type: "string", readonly: true, desc: "상태" },
-        { name: "expires_at", type: "date", readonly: true, desc: "만료일시" },
-        { name: "created_at", type: "date", dbDefault: "CURRENT_TIMESTAMP", desc: "생성일시" },
+        { name: "id", type: "string", title: "ID" },
+        { name: "email", type: "string", title: "이메일" },
+        { name: "role", type: "string", readonly: true, title: "역할" },
+        { name: "status", type: "string", readonly: true, title: "상태" },
+        { name: "expires_at", type: "date", readonly: true, title: "만료일시" },
+        { name: "created_at", type: "date", dbDefault: "CURRENT_TIMESTAMP", title: "생성일시" },
         {
           type: "relation",
           name: "inviter",
@@ -127,7 +127,7 @@ export const organizationEntityDef: BetterAuthEntityDef = {
           with: "User",
           relationType: "BelongsToOne",
           onDelete: "CASCADE",
-          desc: "초대자",
+          title: "초대자",
         },
         {
           type: "relation",
@@ -136,7 +136,7 @@ export const organizationEntityDef: BetterAuthEntityDef = {
           with: "Organization",
           relationType: "BelongsToOne",
           onDelete: "CASCADE",
-          desc: "조직",
+          title: "조직",
         },
         {
           type: "relation",
@@ -146,7 +146,7 @@ export const organizationEntityDef: BetterAuthEntityDef = {
           relationType: "BelongsToOne",
           onDelete: "SET NULL",
           nullable: true,
-          desc: "팀",
+          title: "팀",
         },
       ],
       indexes: [
@@ -180,8 +180,8 @@ export const organizationEntityDef: BetterAuthEntityDef = {
       table: "team_members",
       title: "팀멤버",
       props: [
-        { name: "id", type: "string", desc: "ID" },
-        { name: "created_at", type: "date", dbDefault: "CURRENT_TIMESTAMP", desc: "생성일시" },
+        { name: "id", type: "string", title: "ID" },
+        { name: "created_at", type: "date", dbDefault: "CURRENT_TIMESTAMP", title: "생성일시" },
         {
           type: "relation",
           name: "team",
@@ -189,7 +189,7 @@ export const organizationEntityDef: BetterAuthEntityDef = {
           with: "Team",
           relationType: "BelongsToOne",
           onDelete: "CASCADE",
-          desc: "팀",
+          title: "팀",
         },
         {
           type: "relation",
@@ -198,7 +198,7 @@ export const organizationEntityDef: BetterAuthEntityDef = {
           with: "User",
           relationType: "BelongsToOne",
           onDelete: "CASCADE",
-          desc: "사용자",
+          title: "사용자",
         },
       ],
       indexes: [
@@ -221,14 +221,14 @@ export const organizationEntityDef: BetterAuthEntityDef = {
         type: "string",
         nullable: true,
         readonly: true,
-        desc: "활성 조직 ID",
+        title: "활성 조직 ID",
       },
       {
         name: "active_team_id",
         type: "string",
         nullable: true,
         readonly: true,
-        desc: "활성 팀 ID",
+        title: "활성 팀 ID",
       },
     ],
   },

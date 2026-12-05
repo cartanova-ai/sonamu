@@ -89,8 +89,8 @@ An array of Entity properties (columns). Each property defines its type and opti
 ```json
 {
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
-    { "name": "email", "type": "string", "length": 255, "desc": "Email" },
+    { "name": "id", "type": "integer", "title": "ID" },
+    { "name": "email", "type": "string", "length": 255, "title": "Email" },
     { "name": "created_at", "type": "date", "dbDefault": "CURRENT_TIMESTAMP" }
   ]
 }
@@ -102,7 +102,8 @@ An array of Entity properties (columns). Each property defines its type and opti
 | ----------- | ------- | -------------------------- | ---------- |
 | `name`      | string  | Property name (snake_case) | _required_ |
 | `type`      | string  | Data type                  | _required_ |
-| `desc`      | string  | Description                | -          |
+| `title`       | string  | Display name               | -          |
+| `description` | string  | What the prop means (shown in the API spec) | - |
 | `nullable`  | boolean | Allow NULL                 | `false`    |
 | `dbDefault` | string  | DB default value           | -          |
 
@@ -301,20 +302,20 @@ async updateRole(userId: number, role: Role) {
   "table": "users",
   "title": "User",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
+    { "name": "id", "type": "integer", "title": "ID" },
     {
       "name": "created_at",
       "type": "date",
-      "desc": "Created At",
+      "title": "Created At",
       "dbDefault": "CURRENT_TIMESTAMP"
     },
-    { "name": "email", "type": "string", "length": 255, "desc": "Email" },
-    { "name": "username", "type": "string", "length": 255, "desc": "Name" },
-    { "name": "password", "type": "string", "length": 255, "desc": "Password" },
-    { "name": "birth_date", "type": "date", "nullable": true, "desc": "Birth Date" },
-    { "name": "role", "type": "enum", "id": "UserRole", "desc": "Role" },
-    { "name": "is_verified", "type": "boolean", "desc": "Verified", "dbDefault": "false" },
-    { "name": "deleted_at", "type": "date", "nullable": true, "desc": "Deleted At" }
+    { "name": "email", "type": "string", "length": 255, "title": "Email" },
+    { "name": "username", "type": "string", "length": 255, "title": "Name" },
+    { "name": "password", "type": "string", "length": 255, "title": "Password" },
+    { "name": "birth_date", "type": "date", "nullable": true, "title": "Birth Date" },
+    { "name": "role", "type": "enum", "id": "UserRole", "title": "Role" },
+    { "name": "is_verified", "type": "boolean", "title": "Verified", "dbDefault": "false" },
+    { "name": "deleted_at", "type": "date", "nullable": true, "title": "Deleted At" }
   ],
   "indexes": [{ "type": "unique", "name": "users_email_unique", "columns": [{ "name": "email" }] }],
   "subsets": {
@@ -336,18 +337,18 @@ async updateRole(userId: number, role: Role) {
   "table": "employees",
   "title": "Employee",
   "props": [
-    { "name": "id", "type": "integer", "desc": "ID" },
+    { "name": "id", "type": "integer", "title": "ID" },
     {
       "name": "created_at",
       "type": "date",
-      "desc": "Created At",
+      "title": "Created At",
       "dbDefault": "CURRENT_TIMESTAMP"
     },
     {
       "type": "relation",
       "name": "user",
       "with": "User",
-      "desc": "User",
+      "title": "User",
       "relationType": "OneToOne",
       "hasJoinColumn": true,
       "onDelete": "CASCADE"
@@ -357,20 +358,20 @@ async updateRole(userId: number, role: Role) {
       "name": "department",
       "with": "Department",
       "nullable": true,
-      "desc": "Department",
+      "title": "Department",
       "relationType": "BelongsToOne",
       "onDelete": "SET NULL"
     },
-    { "name": "employee_number", "type": "string", "length": 32, "desc": "Employee Number" },
+    { "name": "employee_number", "type": "string", "length": 32, "title": "Employee Number" },
     {
       "name": "salary",
       "type": "numeric",
       "precision": 10,
       "scale": 2,
       "nullable": true,
-      "desc": "Salary"
+      "title": "Salary"
     },
-    { "name": "hire_date", "type": "date", "nullable": true, "desc": "Hire Date" }
+    { "name": "hire_date", "type": "date", "nullable": true, "title": "Hire Date" }
   ],
   "indexes": [
     {
