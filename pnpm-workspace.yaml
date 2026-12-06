@@ -175,6 +175,7 @@ catalog:
   fastify-sse-v2: ^4.2.2
   flydrive: ^2.2.0
   fs-extra: ^11.4.1
+  happy-dom: ^21.0.4
   inflection: ^3.0.2
   input-otp: ^1.5.0
   ioredis: ^6.0.0

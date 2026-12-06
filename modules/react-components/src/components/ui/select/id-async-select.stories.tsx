@@ -1,9 +1,9 @@
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 import {
+  infiniteQueryOptions,
   QueryClient,
   QueryClientProvider,
-  useInfiniteQuery,
-  useQuery,
+  queryOptions,
 } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -13,9 +13,7 @@ import { type AsyncIdConfig, IdAsyncSelect, type IdAsyncSelectProps } from "./id
 // Mock data source
 //
 // Storybook 안에서 네트워크를 건드리지 않고 IdAsyncSelect 의 Single / Multi 를
-// 모두 시연하기 위한 고정 데이터입니다. sonamu가 생성하는 실제 AsyncIdConfig 는
-// TanStack Query 훅을 래핑하므로, 여기서도 동일하게 useQuery / useInfiniteQuery 를
-// 호출하여 캐싱 · 로딩 전이 · staleTime 같은 런타임 특성을 그대로 재현합니다.
+// 모두 시연하기 위한 고정 데이터입니다.
 // ----------------------------------------------------------------------------
 
 type MockRow = { id: number; name: string };
@@ -55,37 +53,23 @@ async function fetchMockList(params?: MockListParams): Promise<MockListData> {
 }
 
 // ----------------------------------------------------------------------------
-// useList / useListInfinite mock
+// listQueryOptions / listInfiniteQueryOptions mock
 //
-// 실제 useQuery / useInfiniteQuery 결과를 그대로 반환해 생성 서비스와 같은
-// 캐시 및 로딩 전이를 재현합니다.
+// 생성 서비스처럼 queryOptions를 돌려주고, IdAsyncSelect가 이것으로
+// useQuery / useInfiniteQuery를 불러 같은 캐시 및 로딩 전이를 재현합니다.
 // ----------------------------------------------------------------------------
 
-// queryKey 규약(IdAsyncSelect 내부 predicate와 맞춤):
-//   ["mock", "Company", "list" | "infinite", subset, params]
-// IdAsyncSelect 는 key[2] === "infinite" && key[3] === subset && key[4] === params
-// 로 reset / remove 를 수행하므로, 이 순서를 유지해야 드롭다운 재오픈 · keyword 변경
-// 시 fresh 로딩 전이가 실제 그대로 재현됩니다.
-const MOCK_QUERY_PREFIX = ["mock", "Company"] as const;
-
-function useMockList(subset: "A", params?: MockListParams, options?: { enabled?: boolean }) {
-  return useQuery({
-    queryKey: [...MOCK_QUERY_PREFIX, "list", subset, params],
+const mockListQueryOptions = (subset: "A", params?: MockListParams) =>
+  queryOptions({
+    queryKey: ["mock", "Company", subset, params],
     queryFn: () => fetchMockList(params),
-    enabled: options?.enabled ?? true,
   });
-}
 
-function useMockListInfinite(
-  subset: "A",
-  params?: MockListParams,
-  options?: { enabled?: boolean },
-) {
-  return useInfiniteQuery({
-    queryKey: [...MOCK_QUERY_PREFIX, "infinite", subset, params],
+const mockListInfiniteQueryOptions = (subset: "A", params?: MockListParams) =>
+  infiniteQueryOptions({
+    queryKey: ["mock", "Company", "infinite", subset, params],
     queryFn: () => fetchMockList(params),
-    enabled: options?.enabled ?? true,
-    initialPageParam: 0,
+    initialPageParam: 1,
     getNextPageParam: () => undefined,
     select: (data) => ({
       ...data,
@@ -93,12 +77,11 @@ function useMockListInfinite(
       total: data.pages[0]?.total ?? 0,
     }),
   });
-}
 
 const MockCompanyAsyncIdConfig: AsyncIdConfig<"A", MockSubsetMapping, MockListParams> = {
   placeholderKey: "entity.Company",
-  useList: useMockList,
-  useListInfinite: useMockListInfinite,
+  listQueryOptions: mockListQueryOptions,
+  listInfiniteQueryOptions: mockListInfiniteQueryOptions,
 };
 
 // IdAsyncSelect 내부가 useQueryClient() 를 호출하므로 QueryClientProvider 가 필요합니다.

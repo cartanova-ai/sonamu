@@ -122,6 +122,7 @@
     "agentation": "catalog:",
     "autoprefixer": "catalog:",
     "better-auth": "catalog:",
+    "happy-dom": "catalog:",
     "postcss": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

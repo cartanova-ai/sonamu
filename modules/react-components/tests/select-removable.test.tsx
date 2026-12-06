@@ -18,8 +18,6 @@ vi.mock("~icons/lucide/loader2", () => ({ default: () => <svg /> }));
 vi.mock("~icons/lucide/loader-2", () => ({ default: () => <svg /> }));
 // oxlint-disable-next-line anti-slop/no-module-mocking -- 위와 같은 이유입니다.
 vi.mock("~icons/lucide/search", () => ({ default: () => <svg /> }));
-// oxlint-disable-next-line anti-slop/no-module-mocking -- 테스트 Vite 설정에 @ 별칭이 없어 번역 맥락만 대신합니다.
-vi.mock("@/contexts", () => ({ useSonamuBaseContext: () => ({ SD: (key: string) => key }) }));
 
 function countChipX(isRemovable?: (value: string) => boolean) {
   const markup = renderToStaticMarkup(

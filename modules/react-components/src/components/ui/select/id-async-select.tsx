@@ -1,19 +1,20 @@
 import {
+  type GetNextPageParamFunction,
   type InfiniteData,
   keepPreviousData as keepPreviousDataPlaceholder,
-  type UseInfiniteQueryResult,
-  type UseQueryResult,
+  type QueryFunctionContext,
+  type QueryKey,
+  useInfiniteQuery,
+  useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { isFunction, isNumber, isObject, isString } from "radashi";
+import { isFunction, isNumber, isString } from "radashi";
 import {
   type ComponentType,
   createElement,
   type ReactNode,
   useCallback,
-  useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 
@@ -42,6 +43,22 @@ type ConfigRow<TSubsetKey extends string, TSubsetMapping> = TSubsetMapping[TSubs
   keyof TSubsetMapping] &
   object;
 
+// 생성된 queryOptions 중 이 컴포넌트가 쓰는 칸만 적습니다.
+// 생성된 queryKey는 모델마다 모양이 달라 UseQueryOptions<…, QueryKey>에 그대로 대입되지 않으므로,
+// queryFn을 메서드 꼴로 적어 문맥(queryKey) 타입을 느슨하게 받습니다.
+type ListQueryOptions<Row> = {
+  queryKey: QueryKey;
+  queryFn?(context: QueryFunctionContext): ListData<Row> | Promise<ListData<Row>>;
+};
+type ListInfiniteQueryOptions<Row> = {
+  queryKey: QueryKey;
+  queryFn?(context: QueryFunctionContext<QueryKey, number>): ListData<Row> | Promise<ListData<Row>>;
+  initialPageParam: number;
+  getNextPageParam: GetNextPageParamFunction<number, ListData<Row>>;
+  // select로 rows/total이 평탄화되어 내려옵니다.
+  select?(data: InfiniteData<ListData<Row>, number>): ListData<Row>;
+};
+
 // AsyncIdConfig 타입
 // services.generated.ts에서 생성되는 config와 호환됨
 // _TSubsetMapping은 onRowChange의 타입 추론에 사용됨
@@ -52,24 +69,15 @@ export type AsyncIdConfig<
   _TListParams extends object = DefaultListParams,
 > = {
   placeholderKey: string;
-  useList(
+  listQueryOptions(
     subset: TSubsetKey,
     params?: ListQueryParams<_TListParams>,
-    options?: { enabled?: boolean },
-  ): UseQueryResult<ListData<ConfigRow<TSubsetKey, TSubsetMapping>>>;
+  ): ListQueryOptions<ConfigRow<TSubsetKey, TSubsetMapping>>;
   // 무한스크롤용. sonamu services 생성기가 항상 주입합니다.
-  // select로 rows/total이 평탄화되어 내려옵니다.
-  useListInfinite(
+  listInfiniteQueryOptions(
     subset: TSubsetKey,
     params?: ListQueryParams<_TListParams>,
-    options?: { enabled?: boolean; placeholderData?: typeof keepPreviousDataPlaceholder },
-  ): UseInfiniteQueryResult<
-    InfiniteData<ListData<ConfigRow<TSubsetKey, TSubsetMapping>>> & {
-      rows: ConfigRow<TSubsetKey, TSubsetMapping>[];
-      total: number;
-    },
-    Error
-  >;
+  ): ListInfiniteQueryOptions<ConfigRow<TSubsetKey, TSubsetMapping>>;
 };
 
 // SubsetMapping에서 선택된 subset의 필드 키를 추출하는 유틸리티 타입
@@ -212,8 +220,7 @@ function createConfiguredIdAsyncSelect<
   TListParams extends object = DefaultListParams,
   TSubset extends TSubsetKey = TSubsetKey,
 >(configuredConfig: AsyncIdConfig<TSubsetKey, TSubsetMapping, TListParams>) {
-  const useList = configuredConfig.useList;
-  const useListInfinite = configuredConfig.useListInfinite;
+  const { listQueryOptions, listInfiniteQueryOptions } = configuredConfig;
 
   return function ConfiguredIdAsyncSelect({
     subset,
@@ -286,7 +293,7 @@ function createConfiguredIdAsyncSelect<
     // preload 또는 baseFilter가 있으면 드롭다운 모드로 취급 (비검색 상태에서도 목록 즉시 노출)
     const isDropdown = preload || hasBaseFilter;
 
-    // 리스트 조회는 항상 useListInfinite 단일 경로
+    // 리스트 조회는 항상 listInfiniteQueryOptions 단일 경로
     // baseListParams(외부 필터) + keyword(사용자 검색어) 병합
     const queryParams: ListQueryParams<TListParams> = keyword
       ? { ...baseListParams, keyword }
@@ -298,19 +305,18 @@ function createConfiguredIdAsyncSelect<
       (multiple && Array.isArray(value) && value.length > 0);
 
     // 꺼져 있으면 placeholderData 키를 아예 넘기지 않아 QueryClient 기본값을 덮지 않습니다.
-    const infiniteQuery = useListInfinite(
-      subset,
-      queryParams,
-      keepPreviousData
-        ? { enabled: infiniteEnabled, placeholderData: keepPreviousDataPlaceholder }
-        : { enabled: infiniteEnabled },
-    );
+    const infiniteOptions = listInfiniteQueryOptions(subset, queryParams);
+    const infiniteQuery = useInfiniteQuery({
+      ...infiniteOptions,
+      enabled: infiniteEnabled,
+      ...(keepPreviousData && { placeholderData: keepPreviousDataPlaceholder }),
+    });
 
     const rows = infiniteQuery.data?.rows ?? [];
     const listLoading = infiniteQuery.isLoading;
     const error = infiniteQuery.error ?? undefined;
 
-    // Single 모드: 선택된 값 로드 (라벨 미리보기용, useList 단건 조회로 캐시 공유)
+    // Single 모드: 선택된 값 로드 (라벨 미리보기용, listQueryOptions 단건 조회로 캐시 공유)
     const singleValue = !multiple && isSingleValue(value) ? value : null;
 
     const selectedInRows = useMemo(
@@ -319,11 +325,10 @@ function createConfiguredIdAsyncSelect<
     );
 
     const shouldLoadById = singleValue !== null && !selectedInRows;
-    const selectedQuery = useList(
-      subset,
-      { id: singleValue, num: 1, page: 1 },
-      { enabled: shouldLoadById },
-    );
+    const selectedQuery = useQuery({
+      ...listQueryOptions(subset, { id: singleValue, num: 1, page: 1 }),
+      enabled: shouldLoadById,
+    });
 
     const selectedRow = selectedQuery.data?.rows[0] || selectedInRows;
 
@@ -347,11 +352,10 @@ function createConfiguredIdAsyncSelect<
     }, [multiValues, selectedMultiInRows, valueField]);
 
     const shouldLoadByIds = selectedMultiIds.length > 0;
-    const multiSelectedQuery = useList(
-      subset,
-      { id: selectedMultiIds, num: selectedMultiIds.length, page: 1 },
-      { enabled: shouldLoadByIds },
-    );
+    const multiSelectedQuery = useQuery({
+      ...listQueryOptions(subset, { id: selectedMultiIds, num: selectedMultiIds.length, page: 1 }),
+      enabled: shouldLoadByIds,
+    });
 
     const multiSelectedRows = useMemo(() => {
       const queryRows = multiSelectedQuery.data?.rows ?? [];
@@ -364,54 +368,24 @@ function createConfiguredIdAsyncSelect<
       (shouldLoadByIds && multiSelectedQuery.isLoading);
 
     // 캐시 제어
-    // 드롭다운이 닫힐 때 이 subset의 모든 infinite 쿼리를 reset하여
-    // 재오픈 시 첫 페이지부터 fresh하게 시작하도록 합니다.
-    const resetAllInfiniteQueriesForSubset = useCallback(() => {
-      queryClient.resetQueries({
-        predicate: (q) => {
-          const key = q.queryKey;
-          return Array.isArray(key) && key[2] === "infinite" && key[3] === subset;
-        },
-      });
-    }, [queryClient, subset]);
-
-    // 이전 keyword의 infinite 쿼리를 제거하여 메모리 누수를 줄입니다.
-    const removeInfiniteQueriesForKeyword = useCallback(
-      (targetKeyword: string | undefined) => {
-        queryClient.removeQueries({
-          predicate: (q) => {
-            const key = q.queryKey;
-            if (!Array.isArray(key) || key[2] !== "infinite" || key[3] !== subset) {
-              return false;
-            }
-            const params = key[4];
-            if (!isObject(params)) return false;
-            return getFieldValue(params, "keyword") === targetKeyword;
-          },
-        });
-      },
-      [queryClient, subset],
-    );
-
-    const prevKeywordRef = useRef<string | undefined>(undefined);
-    useEffect(() => {
-      const prev = prevKeywordRef.current;
-      if (prev !== keyword) {
-        // 첫 마운트 때(prev === undefined, keyword === undefined)는 아무것도 제거하지 않도록
-        // prev !== keyword 판단만으로 충분하지만, undefined → undefined는 등식이 성립하므로 자연 스킵됩니다.
-        removeInfiniteQueriesForKeyword(prev);
+    // 열 때 이 칸의 목록이 오래됐으면 보이던 목록을 둔 채 뒤에서 다시 받습니다.
+    // 닫을 때 이 칸의 목록만 첫 페이지로 잘라, 다시 열면 첫 페이지부터 보이게 합니다.
+    // 다른 칸의 목록은 건드리지 않습니다.
+    const infiniteQueryKey = infiniteOptions.queryKey;
+    const handleOpenChange = (open: boolean) => {
+      if (open) {
+        queryClient.refetchQueries(
+          { queryKey: infiniteQueryKey, exact: true, stale: true },
+          { cancelRefetch: false },
+        );
+        return;
       }
-      prevKeywordRef.current = keyword;
-    }, [keyword, removeInfiniteQueriesForKeyword]);
-
-    const handleOpenChange = useCallback(
-      (open: boolean) => {
-        if (!open) {
-          resetAllInfiniteQueriesForSubset();
-        }
-      },
-      [resetAllInfiniteQueriesForSubset],
-    );
+      queryClient.setQueryData<InfiniteData<ListData<Row>, number>>(infiniteQueryKey, (data) =>
+        data && data.pages.length > 1
+          ? { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) }
+          : data,
+      );
+    };
 
     const handleLoadMore = useCallback(() => {
       if (infiniteQuery.hasNextPage && !infiniteQuery.isFetchingNextPage) {
@@ -468,7 +442,7 @@ function createConfiguredIdAsyncSelect<
     const isLoadingMore = !!infiniteQuery.isFetchingNextPage;
 
     // isDropdown 모드는 검색창 없이 목록을 즉시 노출하는 UX가 기본입니다.
-    // 데이터 소스는 어느 모드든 동일하게 서버(useListInfinite)이므로 async=true 경로로 통일하고,
+    // 데이터 소스는 어느 모드든 동일하게 서버(listInfiniteQueryOptions)이므로 async=true 경로로 통일하고,
     // 검색창 노출 여부만 searchable 축으로 제어합니다. 기본값은 isDropdown일 때 false, 그 외는 true이며
     // 호출자가 searchable을 명시하면 명시값이 우선합니다.
     const searchableDefault = !isDropdown;
