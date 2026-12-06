@@ -316,7 +316,7 @@ GET /api/auth/sign-in/social?provider=google
 ```typescript
 import { api, Sonamu } from "sonamu";
 
-export class MyModel {
+export class MyModelClass {
   @api()
   static async myApi() {
     const ctx = Sonamu.getContext();
@@ -370,7 +370,7 @@ type Session = {
 ```typescript
 import { api } from "sonamu";
 
-export class AdminModel {
+export class AdminModelClass {
   @api({ guards: ["admin"] })
   static async adminOnly() {
     // admin guard가 통과한 경우에만 실행

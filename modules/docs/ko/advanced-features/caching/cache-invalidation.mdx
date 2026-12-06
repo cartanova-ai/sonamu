@@ -687,7 +687,7 @@ await Sonamu.cache.deleteByTag({ tags: ["post"] }); // 모든 게시글
 
    ```typescript
    // ❌ 위험: 순환 무효화
-   class AModel {
+   class AModelClass {
      @api()
      async update() {
        // ...
@@ -695,7 +695,7 @@ await Sonamu.cache.deleteByTag({ tags: ["post"] }); // 모든 게시글
      }
    }
 
-   class BModel {
+   class BModelClass {
      @api()
      async update() {
        // ...

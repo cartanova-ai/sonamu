@@ -58,28 +58,21 @@ graph TD
 
 ```json title="user.entity.json"
 {
-  "entityId": "User",
-  "tableName": "users",
+  "id": "User",
+  "table": "users",
   "title": "User",
-  "properties": [
-    {
-      "name": "id",
-      "type": "int",
-      "isPrimary": true
-    },
-    {
-      "name": "email",
-      "type": "varchar"
-    },
-    {
-      "name": "name",
-      "type": "varchar"
-    }
+  "props": [
+    { "name": "id", "type": "integer" },
+    { "name": "email", "type": "string" },
+    { "name": "name", "type": "string" },
+    { "name": "created_at", "type": "date", "dbDefault": "CURRENT_TIMESTAMP" }
   ],
+  "indexes": [],
   "subsets": {
     "A": ["id", "email", "name", "created_at"],
     "C": ["id", "email", "name"]
-  }
+  },
+  "enums": {}
 }
 ```
 
@@ -333,11 +326,16 @@ Let's see how Sonamu works during actual development:
 <Step title="1. Entity Definition (Sonamu UI)">
 ```json
 {
-  "entityId": "Post",
-  "properties": [
-    { "name": "id", "type": "int", "isPrimary": true },
-    { "name": "title", "type": "varchar" }
-  ]
+  "id": "Post",
+  "table": "posts",
+  "title": "Post",
+  "props": [
+    { "name": "id", "type": "integer" },
+    { "name": "title", "type": "string" }
+  ],
+  "indexes": [],
+  "subsets": { "A": ["id", "title"] },
+  "enums": {}
 }
 ```
 **Auto-generated on save:**

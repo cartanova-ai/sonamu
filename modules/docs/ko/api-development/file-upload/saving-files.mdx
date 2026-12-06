@@ -29,7 +29,7 @@ Sonamu의 Storage Manager를 사용하여 로컬, S3, GCS 등에 파일을 저�
 `@upload()` 데코레이터로 업로드된 파일은 `Sonamu.getContext().bufferedFiles`를 통해 접근합니다. `BufferedFile`의 `saveToDisk()` 메서드가 가장 간편한 파일 저장 방법입니다.
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async upload(): Promise<{ url: string }> {
     const { bufferedFiles } = Sonamu.getContext();
@@ -47,7 +47,7 @@ class FileModel extends BaseModelClass {
 ### 디스크 선택
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async uploadToS3(): Promise<{ url: string }> {
     const { bufferedFiles } = Sonamu.getContext();
@@ -72,7 +72,7 @@ class FileModel extends BaseModelClass {
 import { Sonamu } from "sonamu";
 import { resolveUploadContentType } from "sonamu/storage";
 
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async uploadBuffer(params: {
     buffer: Buffer;
@@ -103,7 +103,7 @@ class FileModel extends BaseModelClass {
 ### 특정 디스크 사용
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async uploadToS3(params: { buffer: Buffer; filename: string }): Promise<{ url: string }> {
     const { buffer, filename } = params;
@@ -240,7 +240,7 @@ const signedUrl = await disk.getSignedUrl(key, expiresIn);
 ### 날짜별 폴더 구조
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async upload(): Promise<{ url: string }> {
     const { bufferedFiles } = Sonamu.getContext();
@@ -265,7 +265,7 @@ class FileModel extends BaseModelClass {
 ### 사용자별 폴더 구조
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async upload(): Promise<{ url: string }> {
     const context = Sonamu.getContext();
@@ -291,7 +291,7 @@ class FileModel extends BaseModelClass {
 ### 카테고리별 디스크
 
 ```typescript
-class MediaModel extends BaseModelClass {
+class MediaModelClass extends BaseModelClass {
   @upload()
   async uploadMedia(params: { category: "public" | "private" }): Promise<{ url: string }> {
     const { bufferedFiles } = Sonamu.getContext();
@@ -315,7 +315,7 @@ class MediaModel extends BaseModelClass {
 ```typescript
 import sharp from "sharp";
 
-class ImageModel extends BaseModelClass {
+class ImageModelClass extends BaseModelClass {
   @upload()
   async uploadOptimized(): Promise<{
     originalUrl: string;
@@ -377,7 +377,7 @@ class ImageModel extends BaseModelClass {
 ```typescript
 import { resolveUploadContentType } from "sonamu/storage";
 
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async uploadWithBackup(): Promise<{
     primaryUrl: string;
@@ -413,7 +413,7 @@ class FileModel extends BaseModelClass {
 ### 파일 삭제
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @api({ httpMethod: "DELETE" })
   async remove(fileId: number): Promise<void> {
     const rdb = this.getPuri("r");
@@ -439,7 +439,7 @@ class FileModel extends BaseModelClass {
 ### 파일 존재 확인 후 삭제
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @api({ httpMethod: "DELETE" })
   async removeSafe(fileId: number): Promise<void> {
     const rdb = this.getPuri("r");
@@ -475,7 +475,7 @@ class FileModel extends BaseModelClass {
 대용량 파일의 경우 `@upload({ consume: "stream" })` 옵션을 사용하면 파일이 지정된 스토리지에 직접 스트리밍 저장됩니다. 이 경우 `context.uploadedFiles`를 통해 이미 업로드된 파일 정보에 접근합니다.
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload({ consume: "stream", destination: "s3" })
   async uploadLarge(): Promise<{ url: string }> {
     const { uploadedFiles } = Sonamu.getContext();
@@ -491,7 +491,7 @@ class FileModel extends BaseModelClass {
 ### 파일 메타데이터 저장
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async uploadWithMetadata(params: {
     title?: string;

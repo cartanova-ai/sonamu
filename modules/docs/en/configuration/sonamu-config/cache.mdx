@@ -202,7 +202,7 @@ export default defineConfig({
 ```typescript
 import { cache } from "sonamu";
 
-export class ProductModel {
+export class ProductModelClass {
   @cache({ ttl: "10m" }) // 10 minute cache
   @api()
   static async list() {
@@ -429,7 +429,7 @@ export default defineConfig({
 ```typescript
 import { cache } from "sonamu";
 
-export class DataModel {
+export class DataModelClass {
   // Short cache (default store)
   @cache({ ttl: "1m" })
   @api()
@@ -453,7 +453,7 @@ After configuration, use the `@cache` decorator in APIs.
 ```typescript
 import { api, cache } from "sonamu";
 
-export class ProductModel {
+export class ProductModelClass {
   @cache({ ttl: "10m" })
   @api()
   static async list() {

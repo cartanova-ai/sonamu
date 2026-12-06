@@ -29,7 +29,7 @@ BufferedFile 클래스는 업로드된 파일의 정보를 제공하고, `saveTo
 ```typescript
 import type { BufferedFile } from "sonamu/storage";
 
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async upload(): Promise<any> {
     const { bufferedFiles } = Sonamu.getContext();
@@ -68,7 +68,7 @@ class FileModel extends BaseModelClass {
 ### 기본 사용법
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async upload(): Promise<{ url: string }> {
     const { bufferedFiles } = Sonamu.getContext();
@@ -90,7 +90,7 @@ class FileModel extends BaseModelClass {
 ### 특정 디스크에 저장
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async uploadToS3(): Promise<{ url: string }> {
     const { bufferedFiles } = Sonamu.getContext();
@@ -122,7 +122,7 @@ class FileModel extends BaseModelClass {
 ### buffer 속성
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async processImage(): Promise<{ url: string }> {
     const { bufferedFiles } = Sonamu.getContext();
@@ -162,7 +162,7 @@ class FileModel extends BaseModelClass {
 ### md5() 메서드
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async uploadWithHash(): Promise<{
     url: string;
@@ -220,7 +220,7 @@ class FileValidator {
 }
 
 // 사용
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async upload(): Promise<{ url: string }> {
     const { bufferedFiles } = Sonamu.getContext();
@@ -251,7 +251,7 @@ class FileValidator {
 }
 
 // 사용
-class ImageModel extends BaseModelClass {
+class ImageModelClass extends BaseModelClass {
   @upload()
   async uploadImage(): Promise<{ url: string }> {
     const { bufferedFiles } = Sonamu.getContext();
@@ -284,7 +284,7 @@ class FileValidator {
 }
 
 // 사용
-class DocumentModel extends BaseModelClass {
+class DocumentModelClass extends BaseModelClass {
   @upload()
   async uploadDocument(): Promise<{ url: string }> {
     const { bufferedFiles } = Sonamu.getContext();
@@ -359,7 +359,7 @@ class FileValidator {
 }
 
 // 사용
-class MediaModel extends BaseModelClass {
+class MediaModelClass extends BaseModelClass {
   @upload()
   async uploadImage(): Promise<{ url: string }> {
     const { bufferedFiles } = Sonamu.getContext();
@@ -380,7 +380,7 @@ class MediaModel extends BaseModelClass {
 ### 프로필 이미지 업로드
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @upload()
   async uploadProfileImage(): Promise<{
     imageId: number;
@@ -449,7 +449,7 @@ class UserModel extends BaseModelClass {
 ### 여러 파일 일괄 처리
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async uploadMultiple(params: { category?: string }): Promise<{
     uploadedFiles: Array<{
@@ -533,7 +533,7 @@ class FileModel extends BaseModelClass {
 ### raw 속성
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async uploadAdvanced(): Promise<any> {
     const { bufferedFiles } = Sonamu.getContext();

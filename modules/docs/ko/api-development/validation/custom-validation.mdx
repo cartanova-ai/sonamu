@@ -27,7 +27,7 @@ Zod 외에 커스텀 검증 로직을 구현하여 비즈니스 규칙을 적용
 ### 검증 메서드
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: CreateUserParams): Promise<{ userId: number }> {
     // 검증 실행
@@ -155,7 +155,7 @@ export class UserValidator {
 }
 
 // 사용
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: CreateUserParams): Promise<{ userId: number }> {
     const rdb = this.getPuri("r");
@@ -180,7 +180,7 @@ class UserModel extends BaseModelClass {
 ### 중복 확인
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   private async checkDuplicate(field: string, value: any, excludeId?: number): Promise<void> {
     const rdb = this.getPuri("r");
 
@@ -223,7 +223,7 @@ class UserModel extends BaseModelClass {
 ### 참조 무결성
 
 ```typescript
-class PostModel extends BaseModelClass {
+class PostModelClass extends BaseModelClass {
   private async validateReferences(params: CreatePostParams): Promise<void> {
     const rdb = this.getPuri("r");
 
@@ -265,7 +265,7 @@ class PostModel extends BaseModelClass {
 ### 상태 전환 검증
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   private readonly STATE_TRANSITIONS: Record<string, string[]> = {
     pending: ["confirmed", "cancelled"],
     confirmed: ["processing", "cancelled"],
@@ -307,7 +307,7 @@ class OrderModel extends BaseModelClass {
 ### 날짜/시간 검증
 
 ```typescript
-class EventModel extends BaseModelClass {
+class EventModelClass extends BaseModelClass {
   private validateEventDates(startDate: Date, endDate: Date): void {
     const now = new Date();
 
@@ -346,7 +346,7 @@ class EventModel extends BaseModelClass {
 ### 수량/금액 검증
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   private async validateOrderItems(items: OrderItem[]): Promise<void> {
     if (items.length === 0) {
       throw new Error("Order must contain at least one item");
@@ -413,7 +413,7 @@ class OrderModel extends BaseModelClass {
 ### 권한 검증
 
 ```typescript
-class DocumentModel extends BaseModelClass {
+class DocumentModelClass extends BaseModelClass {
   private async validateAccess(
     documentId: number,
     requiredPermission: "read" | "write" | "delete",
@@ -557,7 +557,7 @@ class AddressValidator {
 ### 여러 검증 함께 실행
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: CreateUserParams): Promise<{ userId: number }> {
     // 1. Zod 스키마 검증

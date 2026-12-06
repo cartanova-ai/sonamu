@@ -29,7 +29,7 @@ HTTP 메서드는 API의 의도를 명확하게 표현하고 RESTful 원칙을 �
 ### 단일 리소스 조회
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async get(id: number): Promise<User> {
     const rdb = this.getPuri("r");
@@ -59,7 +59,7 @@ interface UserListParams {
   sortOrder?: "asc" | "desc";
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async list(params: UserListParams): Promise<{
     users: User[];
@@ -121,7 +121,7 @@ class UserModel extends BaseModelClass {
 ### 관계 데이터 조회
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async getWithProfile(id: number): Promise<{
     user: User;
@@ -176,7 +176,7 @@ interface CreateUserParams {
   role: UserRole;
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   @transactional()
   async create(params: CreateUserParams): Promise<{
@@ -223,7 +223,7 @@ interface RegisterParams {
   };
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   @transactional()
   async register(params: RegisterParams): Promise<{
@@ -259,7 +259,7 @@ class UserModel extends BaseModelClass {
 ### 배치 생성
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   @transactional()
   async createBatch(users: CreateUserParams[]): Promise<{
@@ -314,7 +314,7 @@ interface UpdateUserParams {
   bio: string | null;
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "PUT" })
   @transactional()
   async update(id: number, params: UpdateUserParams): Promise<void> {
@@ -344,7 +344,7 @@ class UserModel extends BaseModelClass {
 ### 부분 수정 (PATCH 스타일)
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "PUT" })
   @transactional()
   async updatePartial(id: number, params: Partial<UpdateUserParams>): Promise<void> {
@@ -378,7 +378,7 @@ class UserModel extends BaseModelClass {
 ### 상태 변경
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   @api({ httpMethod: "PUT" })
   @transactional()
   async updateStatus(
@@ -428,7 +428,7 @@ class OrderModel extends BaseModelClass {
 ### 단일 삭제
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "DELETE" })
   @transactional()
   async remove(id: number): Promise<void> {
@@ -452,7 +452,7 @@ class UserModel extends BaseModelClass {
 ### 소프트 삭제
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "DELETE" })
   @transactional()
   async softDelete(id: number): Promise<void> {
@@ -492,7 +492,7 @@ class UserModel extends BaseModelClass {
 ### 관련 데이터와 함께 삭제
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "DELETE" })
   @transactional()
   async removeWithRelations(id: number): Promise<void> {
@@ -519,7 +519,7 @@ class UserModel extends BaseModelClass {
 ### 배치 삭제
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "DELETE" })
   @transactional()
   async removeBatch(ids: number[]): Promise<{
@@ -589,7 +589,7 @@ flowchart TD
 ### 좋은 예
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   // ✅ GET: 조회
   @api({ httpMethod: "GET" })
   async list(): Promise<User[]> {
@@ -619,7 +619,7 @@ class UserModel extends BaseModelClass {
 ### 나쁜 예
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   // ❌ GET으로 데이터 변경
   @api({ httpMethod: "GET" })
   async deleteUser(id: number): Promise<void> {

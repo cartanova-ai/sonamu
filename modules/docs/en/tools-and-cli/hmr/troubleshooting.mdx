@@ -13,7 +13,7 @@ Problems that may occur during HMR usage and practical solutions.
 
 ```typescript
 // Modified user.model.ts
-export class UserModel extends BaseModelClass {
+export class UserModelClass extends BaseModelClass {
   isActive(): boolean {
     return this.status === "active"; // Added this logic but...
   }
@@ -338,7 +338,7 @@ Circular reference between Models:
 // user.model.ts
 import { PostModel } from "../post/post.model";
 
-export class UserModel extends BaseModelClass {
+export class UserModelClass extends BaseModelClass {
   async getPosts(userId: number) {
     return PostModel.findMany("A", { sonamuFilter: { user_id: userId } });
   }
@@ -347,7 +347,7 @@ export class UserModel extends BaseModelClass {
 // post.model.ts
 import { UserModel } from "../user/user.model"; // ← 🚨 Circular reference!
 
-export class PostModel extends BaseModelClass {
+export class PostModelClass extends BaseModelClass {
   async getAuthor(userId: number) {
     return UserModel.findById("A", userId);
   }
@@ -362,7 +362,7 @@ export class PostModel extends BaseModelClass {
 // user.model.ts
 import type { PostSaved } from "../post/post.types"; // ✅ Types only
 
-export class UserModel extends BaseModelClass {
+export class UserModelClass extends BaseModelClass {
   async getPosts(userId: number): Promise<PostSaved[]> {
     // Load actual class via dynamic import
     const { PostModel } = await import("../post/post.model");
@@ -374,7 +374,7 @@ export class UserModel extends BaseModelClass {
 // post.model.ts
 import type { UserSaved } from "../user/user.types"; // ✅ Types only
 
-export class PostModel extends BaseModelClass {
+export class PostModelClass extends BaseModelClass {
   async getAuthor(userId: number): Promise<UserSaved> {
     const { UserModel } = await import("../user/user.model");
     return UserModel.findById("A", userId);
@@ -406,7 +406,7 @@ import type { UserSaved } from "./shared-types";
 // Reference user.model.ts only from post.model.ts
 import { UserModel } from "../user/user.model"; // ✅ Unidirectional
 
-export class PostModel extends BaseModelClass {
+export class PostModelClass extends BaseModelClass {
   async getAuthor(userId: number) {
     return UserModel.findById("A", userId);
   }

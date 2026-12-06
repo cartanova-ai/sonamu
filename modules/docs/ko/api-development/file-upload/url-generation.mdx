@@ -29,7 +29,7 @@ description: "Public URL과 Signed URL"
 `saveToDisk()` 호출 후 자동으로 Public URL이 생성됩니다.
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async upload(): Promise<{
     url: string;
@@ -63,7 +63,7 @@ class FileModel extends BaseModelClass {
 ```typescript
 import { Sonamu } from "sonamu";
 
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async getFileUrl(fileId: number): Promise<{ url: string }> {
     const rdb = this.getPuri("r");
@@ -86,7 +86,7 @@ class FileModel extends BaseModelClass {
 ### getSignedUrl() - Signed URL
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async getDownloadUrl(
     fileId: number,
@@ -162,7 +162,7 @@ class FileModel extends BaseModelClass {
 ### 파일 다운로드 URL
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async getDownloadUrl(fileId: number): Promise<{
     url: string;
@@ -205,7 +205,7 @@ class FileModel extends BaseModelClass {
 ### 이미지 크기별 URL
 
 ```typescript
-class ImageModel extends BaseModelClass {
+class ImageModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async getImageUrls(imageId: number): Promise<{
     original: string;
@@ -234,7 +234,7 @@ class ImageModel extends BaseModelClass {
 ### 권한 기반 URL 생성
 
 ```typescript
-class DocumentModel extends BaseModelClass {
+class DocumentModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async getDocumentUrl(documentId: number): Promise<{
     url: string;
@@ -283,7 +283,7 @@ class DocumentModel extends BaseModelClass {
 ### 일괄 URL 생성
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async getBatchUrls(params: { fileIds: number[] }): Promise<{
     urls: Record<
@@ -333,7 +333,7 @@ class FileModel extends BaseModelClass {
 ```typescript
 import Redis from "ioredis";
 
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   private redis = new Redis(process.env.REDIS_URL);
 
   @api({ httpMethod: "GET" })
@@ -383,7 +383,7 @@ class FileModel extends BaseModelClass {
 ### CloudFront (AWS)
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async getCDNUrl(fileId: number): Promise<{ url: string }> {
     const rdb = this.getPuri("r");
@@ -414,7 +414,7 @@ class FileModel extends BaseModelClass {
 ### Cloud CDN (GCP)
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async getCDNUrl(fileId: number): Promise<{ url: string }> {
     const rdb = this.getPuri("r");
@@ -447,7 +447,7 @@ class FileModel extends BaseModelClass {
 ### 클라이언트 직접 업로드
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async getUploadUrl(params: { filename: string; contentType: string }): Promise<{
     uploadUrl: string;
@@ -515,7 +515,7 @@ class FileModel extends BaseModelClass {
 ### URL 만료 시간 확인
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async checkUrlValidity(url: string): Promise<{
     valid: boolean;

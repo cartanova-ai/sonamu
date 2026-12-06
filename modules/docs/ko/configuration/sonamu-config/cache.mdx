@@ -200,7 +200,7 @@ export default defineConfig({
 ```typescript
 import { cache } from "sonamu";
 
-export class ProductModel {
+export class ProductModelClass {
   @cache({ ttl: "10m" }) // 10분 캐시
   @api()
   static async list() {
@@ -427,7 +427,7 @@ export default defineConfig({
 ```typescript
 import { cache } from "sonamu";
 
-export class DataModel {
+export class DataModelClass {
   // 짧은 캐시 (기본 스토어)
   @cache({ ttl: "1m" })
   @api()
@@ -451,7 +451,7 @@ export class DataModel {
 ```typescript
 import { api, cache } from "sonamu";
 
-export class ProductModel {
+export class ProductModelClass {
   @cache({ ttl: "10m" })
   @api()
   static async list() {

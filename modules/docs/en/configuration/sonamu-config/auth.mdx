@@ -320,7 +320,7 @@ In authenticated requests, you can access user information through Context.
 ```typescript
 import { api, Sonamu } from "sonamu";
 
-export class MyModel {
+export class MyModelClass {
   @api()
   static async myApi() {
     const ctx = Sonamu.getContext();
@@ -374,7 +374,7 @@ type Session = {
 ```typescript
 import { api } from "sonamu";
 
-export class AdminModel {
+export class AdminModelClass {
   @api({ guards: ["admin"] })
   static async adminOnly() {
     // Executes only if admin guard passes

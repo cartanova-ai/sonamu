@@ -30,7 +30,7 @@ Frame을 활용한 실전 사용 사례를 알아봅니다.
 // health.frame.ts
 import { BaseFrameClass, api } from "sonamu";
 
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health";
 
   @api({ httpMethod: "GET" })
@@ -52,7 +52,7 @@ class HealthFrame extends BaseFrameClass {
   }
 }
 
-export const HealthFrameInstance = new HealthFrame();
+export const HealthFrame = new HealthFrameClass();
 ```
 
 **사용**:
@@ -97,7 +97,7 @@ interface HealthDetailResponse {
   };
 }
 
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health";
 
   // OS·메모리·DB 상태를 노출하므로 관리자만 조회
@@ -198,7 +198,7 @@ interface HashParams {
   algorithm: "md5" | "sha256" | "sha512" | "bcrypt";
 }
 
-class CryptoFrame extends BaseFrameClass {
+class CryptoFrameClass extends BaseFrameClass {
   frameName = "Crypto";
 
   // 해시 생성
@@ -338,7 +338,7 @@ class CryptoFrame extends BaseFrameClass {
   }
 }
 
-export const CryptoFrameInstance = new CryptoFrame();
+export const CryptoFrame = new CryptoFrameClass();
 ```
 
 ## 3. 외부 API 프록시
@@ -350,7 +350,7 @@ export const CryptoFrameInstance = new CryptoFrame();
 import { BaseFrameClass, api } from "sonamu";
 import axios from "axios";
 
-class WeatherFrame extends BaseFrameClass {
+class WeatherFrameClass extends BaseFrameClass {
   frameName = "Weather";
 
   private apiKey = process.env.OPENWEATHER_API_KEY || "";
@@ -479,7 +479,7 @@ class WeatherFrame extends BaseFrameClass {
   }
 }
 
-export const WeatherFrameInstance = new WeatherFrame();
+export const WeatherFrame = new WeatherFrameClass();
 ```
 
 ### 결제 게이트웨이 프록시
@@ -489,7 +489,7 @@ export const WeatherFrameInstance = new WeatherFrame();
 import { BadRequestException, BaseFrameClass, NotFoundException, Sonamu, api } from "sonamu";
 import axios from "axios";
 
-class PaymentFrame extends BaseFrameClass {
+class PaymentFrameClass extends BaseFrameClass {
   frameName = "Payment";
 
   private stripeApiKey = process.env.STRIPE_SECRET_KEY || "";
@@ -572,7 +572,7 @@ class PaymentFrame extends BaseFrameClass {
   }
 }
 
-export const PaymentFrameInstance = new PaymentFrame();
+export const PaymentFrame = new PaymentFrameClass();
 ```
 
 ## 4. 통계 & 대시보드
@@ -618,7 +618,7 @@ interface DashboardStats {
   };
 }
 
-class AdminStatsFrame extends BaseFrameClass {
+class AdminStatsFrameClass extends BaseFrameClass {
   frameName = "AdminStats";
 
   @api({ httpMethod: "GET", guards: ["admin"] })
@@ -747,7 +747,7 @@ class AdminStatsFrame extends BaseFrameClass {
   }
 }
 
-export const AdminStatsFrameInstance = new AdminStatsFrame();
+export const AdminStatsFrame = new AdminStatsFrameClass();
 ```
 
 ## 5. 검증 & 유효성 체크
@@ -829,7 +829,7 @@ const publicOnlyHttp = axios.create({
   timeout: 5000,
 });
 
-class ValidationFrame extends BaseFrameClass {
+class ValidationFrameClass extends BaseFrameClass {
   frameName = "Validation";
 
   // 이메일 검증
@@ -983,7 +983,7 @@ class ValidationFrame extends BaseFrameClass {
   }
 }
 
-export const ValidationFrameInstance = new ValidationFrame();
+export const ValidationFrame = new ValidationFrameClass();
 ```
 
 ## 사용 패턴 요약

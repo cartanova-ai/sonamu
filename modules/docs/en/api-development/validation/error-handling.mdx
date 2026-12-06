@@ -31,7 +31,7 @@ Sonamu provides error classes based on `SoException`. When you throw a `SoExcept
 ```typescript
 import { NotFoundException } from "sonamu";
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async get(id: number): Promise<User> {
     const rdb = this.getPuri("r");
@@ -85,7 +85,7 @@ import {
   DuplicateRowException,
 } from "sonamu";
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async get(id: number): Promise<User> {
     const rdb = this.getPuri("r");
@@ -135,7 +135,7 @@ class UserModel extends BaseModelClass {
 ```typescript
 import { BadRequestException } from "sonamu";
 
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: CreateOrderParams): Promise<{ orderId: number }> {
     // Pass error details via payload
@@ -157,7 +157,7 @@ class OrderModel extends BaseModelClass {
 ```typescript
 import { isSoException, AlreadyProcessedException } from "sonamu";
 
-class PaymentModel extends BaseModelClass {
+class PaymentModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async process(paymentId: number): Promise<void> {
     try {
@@ -189,7 +189,7 @@ const CreateUserSchema = z.object({
   password: z.string().min(8),
 });
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: unknown): Promise<{ userId: number }> {
     const result = CreateUserSchema.safeParse(params);
@@ -301,7 +301,7 @@ import {
   DuplicateRowException,
 } from "sonamu";
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: unknown): Promise<{ userId: number }> {
     const context = Sonamu.getContext();

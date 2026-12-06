@@ -13,7 +13,7 @@ Frame을 생성하는 방법과 구조를 알아봅니다.
 // api/src/frames/health/health.frame.ts
 import { BaseFrameClass, api } from "sonamu";
 
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   // Frame 이름 (URL 경로에 사용됨)
   frameName = "Health";
 
@@ -29,7 +29,7 @@ class HealthFrame extends BaseFrameClass {
   }
 }
 
-export const HealthFrameInstance = new HealthFrame();
+export const HealthFrame = new HealthFrameClass();
 ```
 
 **생성되는 엔드포인트**:
@@ -48,7 +48,7 @@ export const HealthFrameInstance = new HealthFrame();
 ```typescript
 import { BaseFrameClass } from "sonamu";
 
-class MyFrame extends BaseFrameClass {
+class MyFrameClass extends BaseFrameClass {
   // Frame 구현
 }
 ```
@@ -56,7 +56,7 @@ class MyFrame extends BaseFrameClass {
 ### 2. frameName 정의
 
 ```typescript
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health"; // ← 필수!
 }
 
@@ -66,7 +66,7 @@ class HealthFrame extends BaseFrameClass {
 ### 3. @api 데코레이터
 
 ```typescript
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health";
 
   // @api 데코레이터 필수
@@ -80,7 +80,7 @@ class HealthFrame extends BaseFrameClass {
 ### 4. 인스턴스 export
 
 ```typescript
-export const HealthFrameInstance = new HealthFrame();
+export const HealthFrame = new HealthFrameClass();
 ```
 
 ## 실전 예제
@@ -103,7 +103,7 @@ interface HealthCheckResponse {
   database: "connected" | "disconnected";
 }
 
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health";
 
   @api({ httpMethod: "GET", guards: ["admin"] })
@@ -157,7 +157,7 @@ class HealthFrame extends BaseFrameClass {
   }
 }
 
-export const HealthFrameInstance = new HealthFrame();
+export const HealthFrame = new HealthFrameClass();
 ```
 
 ### 유틸리티 Frame
@@ -172,7 +172,7 @@ interface HashParams {
   algorithm: "md5" | "sha256" | "sha512";
 }
 
-class UtilsFrame extends BaseFrameClass {
+class UtilsFrameClass extends BaseFrameClass {
   frameName = "Utils";
 
   @api({ httpMethod: "POST" })
@@ -225,7 +225,7 @@ class UtilsFrame extends BaseFrameClass {
   }
 }
 
-export const UtilsFrameInstance = new UtilsFrame();
+export const UtilsFrame = new UtilsFrameClass();
 ```
 
 `HealthFrame.check`처럼 메모리·DB 상태를 반환하는 API는 `admin` 가드로 보호하세요. 암호화 API는 키를 요청으로 받지 않고 서버에 두는 [사용 사례](/ko/api-development/frames/use-cases)의 예제를 참고하세요.
@@ -251,7 +251,7 @@ interface WeatherResponse {
   timestamp: Date;
 }
 
-class WeatherFrame extends BaseFrameClass {
+class WeatherFrameClass extends BaseFrameClass {
   frameName = "Weather";
 
   private apiKey = process.env.WEATHER_API_KEY || "";
@@ -322,7 +322,7 @@ class WeatherFrame extends BaseFrameClass {
   }
 }
 
-export const WeatherFrameInstance = new WeatherFrame();
+export const WeatherFrame = new WeatherFrameClass();
 ```
 
 ## DB 접근
@@ -339,7 +339,7 @@ Frame에서도 DB에 접근할 수 있습니다. Frame 클래스도 Model과 동
 ### 읽기 작업
 
 ```typescript
-class StatsFrame extends BaseFrameClass {
+class StatsFrameClass extends BaseFrameClass {
   frameName = "Stats";
 
   @api({ httpMethod: "GET" })
@@ -377,7 +377,7 @@ class StatsFrame extends BaseFrameClass {
 ### 쓰기 작업 (@transactional)
 
 ```typescript
-class AdminFrame extends BaseFrameClass {
+class AdminFrameClass extends BaseFrameClass {
   frameName = "Admin";
 
   @api({ httpMethod: "POST" })
@@ -409,7 +409,7 @@ import axios from "axios";
 // 클라우드 메타데이터(169.254.169.254) 같은 내부 주소의 응답이 그대로 노출됩니다(SSRF).
 const ALLOWED_HOSTS = new Set(["api.example.com"]);
 
-class ExternalApiFrame extends BaseFrameClass {
+class ExternalApiFrameClass extends BaseFrameClass {
   frameName = "External";
 
   @api({ httpMethod: "GET", guards: ["user"] })
@@ -449,7 +449,7 @@ class ExternalApiFrame extends BaseFrameClass {
 ### 검증 로직
 
 ```typescript
-class ValidationFrame extends BaseFrameClass {
+class ValidationFrameClass extends BaseFrameClass {
   frameName = "Validation";
 
   @api({ httpMethod: "POST" })
@@ -524,7 +524,7 @@ export interface HashResponse {
 // utils.frame.ts
 import { HashParams, HashResponse } from "./utils.types";
 
-class UtilsFrame extends BaseFrameClass {
+class UtilsFrameClass extends BaseFrameClass {
   @api({ httpMethod: "POST" })
   async hash(params: HashParams): Promise<HashResponse> {
     // ...
@@ -543,7 +543,7 @@ class UtilsFrame extends BaseFrameClass {
 
 ```typescript
 // ❌ 잘못됨: frameName 없음
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   // frameName = "Health"; // ← 필수!
 
   @api({ httpMethod: "GET" })
@@ -553,14 +553,14 @@ class HealthFrame extends BaseFrameClass {
 }
 
 // ❌ 잘못됨: 인스턴스 export 없음
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health";
   // ...
 }
-// export const HealthFrameInstance = new HealthFrame(); // ← 필수!
+// export const HealthFrame = new HealthFrameClass(); // ← 필수!
 
 // ❌ 잘못됨: async 아님
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health";
 
   @api({ httpMethod: "GET" })
@@ -571,7 +571,7 @@ class HealthFrame extends BaseFrameClass {
 }
 
 // ✅ 올바름
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health";
 
   @api({ httpMethod: "GET" })
@@ -580,7 +580,7 @@ class HealthFrame extends BaseFrameClass {
   }
 }
 
-export const HealthFrameInstance = new HealthFrame();
+export const HealthFrame = new HealthFrameClass();
 ```
 
 ## 다음 단계

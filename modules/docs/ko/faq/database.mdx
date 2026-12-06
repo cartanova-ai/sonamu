@@ -479,7 +479,7 @@ const posts = await PostModel.getPuri("r")
 **방법 1: 수동 트랜잭션 (`getPuri("w").transaction()`)**
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   async createWithProfile(data: { name: string; bio: string }) {
     const wdb = this.getPuri("w");
 
@@ -501,7 +501,7 @@ class UserModel extends BaseModelClass {
 ```typescript
 import { transactional } from "sonamu";
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @transactional()
   async createWithProfile(data: { name: string; bio: string }) {
     // 메서드 본문 전체가 자동으로 트랜잭션 안에서 실행됩니다.

@@ -52,19 +52,21 @@ const recentUsers = await UserModel.getPuri("r").table("users")
 ```typescript
 // Add index in Entity definition
 {
-  "name": "User",
-  "properties": [
-    {
-      "name": "email",
-      "type": "varchar",
-      "index": true  // Create index
-    },
-    {
-      "name": "status",
-      "type": "varchar",
-      "index": true
-    }
-  ]
+  "id": "User",
+  "table": "users",
+  "title": "User",
+  "props": [
+    { "name": "id", "type": "integer" },
+    { "name": "name", "type": "string" },
+    { "name": "email", "type": "string" },
+    { "name": "status", "type": "string" }
+  ],
+  "indexes": [
+    { "name": "users_email_idx", "type": "index", "columns": [{ "name": "email" }] }, // Index on email
+    { "name": "users_status_idx", "type": "index", "columns": [{ "name": "status" }] }
+  ],
+  "subsets": { "A": ["id", "name", "email", "status"] },
+  "enums": {}
 }
 ```
 
@@ -81,23 +83,24 @@ const user = await UserModel.getPuri("r").table("users")
 ```typescript
 // Entity definition
 {
-  "name": "Order",
-  "properties": [
-    {
-      "name": "user_id",
-      "type": "int"
-    },
-    {
-      "name": "status",
-      "type": "varchar"
-    }
+  "id": "Order",
+  "table": "orders",
+  "title": "Order",
+  "props": [
+    { "name": "id", "type": "integer" },
+    { "type": "relation", "name": "user", "with": "User", "relationType": "BelongsToOne" }, // user_id
+    { "name": "status", "type": "string" },
+    { "name": "total", "type": "integer" }
   ],
   "indexes": [
     {
-      "fields": ["user_id", "status"],  // Composite index
-      "unique": false
+      "name": "orders_user_id_status_idx",
+      "type": "index",
+      "columns": [{ "name": "user_id" }, { "name": "status" }] // Composite index
     }
-  ]
+  ],
+  "subsets": { "A": ["id", "user.id", "status", "total"] },
+  "enums": {}
 }
 ```
 

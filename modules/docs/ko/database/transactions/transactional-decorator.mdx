@@ -27,7 +27,7 @@ description: "메서드를 자동으로 트랜잭션으로 감싸기"
 ### Before: 수동 트랜잭션
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   async createUser(data: UserSaveParams): Promise<number> {
     const wdb = this.getPuri("w");
 
@@ -44,7 +44,7 @@ class UserModel extends BaseModelClass {
 ### After: @transactional 데코레이터
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @transactional()
   async createUser(data: UserSaveParams): Promise<number> {
     const wdb = this.getPuri("w");
@@ -85,7 +85,7 @@ flowchart TD
 ### dbPreset 설정
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   // 기본값: dbPreset = "w" (write DB)
   @transactional()
   async method1() {
@@ -105,7 +105,7 @@ class UserModel extends BaseModelClass {
 ### Isolation Level 설정
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   // READ UNCOMMITTED
   @transactional({ isolation: "read uncommitted" })
   async readUncommitted() {
@@ -146,7 +146,7 @@ class UserModel extends BaseModelClass {
 ### 예제 1: 단순 트랜잭션
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @transactional()
   async createMultipleUsers(
     users: UserSaveParams[]
@@ -174,7 +174,7 @@ const ids = await UserModel.createMultipleUsers([
 ### 예제 2: 자동 롤백
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @transactional()
   async createUserWithValidation(data: UserSaveParams): Promise<number> {
     const wdb = this.getPuri("w");
@@ -199,7 +199,7 @@ class UserModel extends BaseModelClass {
 ### 예제 3: 복잡한 트랜잭션 (Company → Dept → Employee)
 
 ```typescript
-class CompanyModel extends BaseModelClass {
+class CompanyModelClass extends BaseModelClass {
   @transactional({ isolation: "serializable" })
   async createOrganization(data: {
     companyName: string;
@@ -258,7 +258,7 @@ class CompanyModel extends BaseModelClass {
 ### 예제 4: 동시성 제어
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @transactional({ isolation: "repeatable read" })
   async updateLastLogin(userId: number): Promise<void> {
     const wdb = this.getPuri("w");
@@ -292,7 +292,7 @@ class UserModel extends BaseModelClass {
 바깥 호출이 커밋과 롤백을 담당합니다.
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @transactional()
   async createUserWithProfile(userData: UserSaveParams, bio: string): Promise<number> {
     const wdb = this.getPuri("w");
@@ -499,7 +499,7 @@ async createUserComplex(data: UserSaveParams): Promise<number> {
 ### 흔한 실수
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   // ❌ 잘못된 사용
   @transactional()
   async wrongUsage1(data: UserSaveParams): Promise<number> {

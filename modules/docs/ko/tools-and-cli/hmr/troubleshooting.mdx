@@ -13,7 +13,7 @@ HMR 사용 중 발생할 수 있는 문제와 실전 해결 방법입니다.
 
 ```typescript
 // user.model.ts 수정
-export class UserModel extends BaseModelClass {
+export class UserModelClass extends BaseModelClass {
   isActive(): boolean {
     return this.status === "active"; // 이 로직을 추가했는데...
   }
@@ -337,7 +337,7 @@ Model 간 순환 참조:
 // user.model.ts
 import { PostModel } from "../post/post.model";
 
-export class UserModel extends BaseModelClass {
+export class UserModelClass extends BaseModelClass {
   async getPosts(userId: number) {
     return PostModel.findMany("A", { sonamuFilter: { user_id: userId } });
   }
@@ -346,7 +346,7 @@ export class UserModel extends BaseModelClass {
 // post.model.ts
 import { UserModel } from "../user/user.model"; // ← 🚨 순환 참조!
 
-export class PostModel extends BaseModelClass {
+export class PostModelClass extends BaseModelClass {
   async getAuthor(userId: number) {
     return UserModel.findById("A", userId);
   }
@@ -361,7 +361,7 @@ export class PostModel extends BaseModelClass {
 // user.model.ts
 import type { PostSaved } from "../post/post.types"; // ✅ 타입만
 
-export class UserModel extends BaseModelClass {
+export class UserModelClass extends BaseModelClass {
   async getPosts(userId: number): Promise<PostSaved[]> {
     // 동적 import로 실제 클래스 로드
     const { PostModel } = await import("../post/post.model");
@@ -373,7 +373,7 @@ export class UserModel extends BaseModelClass {
 // post.model.ts
 import type { UserSaved } from "../user/user.types"; // ✅ 타입만
 
-export class PostModel extends BaseModelClass {
+export class PostModelClass extends BaseModelClass {
   async getAuthor(userId: number): Promise<UserSaved> {
     const { UserModel } = await import("../user/user.model");
     return UserModel.findById("A", userId);
@@ -405,7 +405,7 @@ import type { UserSaved } from "./shared-types";
 // post.model.ts에서만 user.model.ts를 참조
 import { UserModel } from "../user/user.model"; // ✅ 단방향
 
-export class PostModel extends BaseModelClass {
+export class PostModelClass extends BaseModelClass {
   async getAuthor(userId: number) {
     return UserModel.findById("A", userId);
   }

@@ -67,7 +67,7 @@ class UserModelClass extends BaseModelClass<
 
 ```typescript
 // Independent API without Entity
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health"; // ← Independent of Entity
 
   @api({ httpMethod: "GET" })
@@ -221,7 +221,7 @@ api/src/frames/
 ### Health Check Frame
 
 ```typescript
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health";
 
   @api({ httpMethod: "GET" })
@@ -264,7 +264,7 @@ class HealthFrame extends BaseFrameClass {
 ```typescript
 import crypto from "crypto";
 
-class UtilsFrame extends BaseFrameClass {
+class UtilsFrameClass extends BaseFrameClass {
   frameName = "Utils";
 
   @api({ httpMethod: "POST" })
@@ -324,7 +324,7 @@ class UtilsFrame extends BaseFrameClass {
 
 ```typescript
 // ✅ Good: Simple logic
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   @api({ httpMethod: "GET" })
   async check(): Promise<{ status: string }> {
     return { status: "ok" };
@@ -332,7 +332,7 @@ class HealthFrame extends BaseFrameClass {
 }
 
 // ❌ Bad: Complex business logic
-class OrderFrame extends BaseFrameClass {
+class OrderFrameClass extends BaseFrameClass {
   @api({ httpMethod: "POST" })
   async process(params: ComplexOrderParams): Promise<OrderResult> {
     // 100 lines of complex logic...
@@ -345,16 +345,16 @@ class OrderFrame extends BaseFrameClass {
 
 ```typescript
 // ✅ Good: Clear names
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health";
 }
 
-class UtilsFrame extends BaseFrameClass {
+class UtilsFrameClass extends BaseFrameClass {
   frameName = "Utils";
 }
 
 // ❌ Bad: Vague names
-class MiscFrame extends BaseFrameClass {
+class MiscFrameClass extends BaseFrameClass {
   frameName = "Misc";
 }
 ```
@@ -363,7 +363,7 @@ class MiscFrame extends BaseFrameClass {
 
 ```typescript
 // ✅ Good: Related features in one Frame
-class CryptoUtilsFrame extends BaseFrameClass {
+class CryptoUtilsFrameClass extends BaseFrameClass {
   frameName = "CryptoUtils";
 
   @api({ httpMethod: "POST" })

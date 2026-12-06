@@ -201,7 +201,7 @@ user.profile.images; // Image[] (nested relationship)
     import { UserModel } from "./user/user.model";
     import { api } from "sonamu";
 
-    class ProfileFrame {
+    class ProfileFrameClass {
       @api({ httpMethod: "GET" })
       async getProfile(userId: number) {
         // Fetch user by ID (with profile info)
@@ -226,7 +226,7 @@ user.profile.images; // Image[] (nested relationship)
     import { OrderModel } from "./order/order.model";
     import { api } from "sonamu";
 
-    class OrderFrame {
+    class OrderFrameClass {
       @api({ httpMethod: "GET" })
       async getOrderDetail(orderId: number) {
         // Fetch order details (with products, shipping info)
@@ -262,7 +262,7 @@ user.profile.images; // Image[] (nested relationship)
     import { UserModel } from "./user/user.model";
     import { Sonamu, api, UnauthorizedException } from "sonamu";
 
-    class PostFrame {
+    class PostFrameClass {
       @api({ httpMethod: "POST" })
       async deletePost(postId: number) {
         const { user } = Sonamu.getContext();
@@ -288,7 +288,7 @@ user.profile.images; // Image[] (nested relationship)
     import { UserModel } from "./user/user.model";
     import { NotFoundException, api } from "sonamu";
 
-    class UserFrame {
+    class UserFrameClass {
       @api({ httpMethod: "GET" })
       async getUserSafely(userId: number) {
         try {

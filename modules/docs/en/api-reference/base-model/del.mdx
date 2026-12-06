@@ -157,7 +157,7 @@ async del(ids: number[]): Promise<number> {
 ```typescript
 import { api, transactional } from "sonamu";
 
-class UserFrame {
+class UserFrameClass {
   @api({ httpMethod: "POST" })
   @transactional()
   async deleteUserAndRelated(userId: number) {
@@ -200,7 +200,7 @@ async del(ids: number[]): Promise<number> {
 ```typescript
 import { Sonamu, api, UnauthorizedException } from "sonamu";
 
-class PostFrame {
+class PostFrameClass {
   @api({ httpMethod: "POST" })
   async deleteMyPost(postId: number) {
     const { user } = Sonamu.getContext();
@@ -227,7 +227,7 @@ class PostFrame {
     import { UserModel, PostModel, CommentModel } from "./models";
     import { Sonamu, api, transactional } from "sonamu";
 
-    class UserFrame {
+    class UserFrameClass {
       @api({ httpMethod: "POST" })
       @transactional()
       async deleteAccount() {
@@ -267,7 +267,7 @@ class PostFrame {
     import { PostModel, CommentModel, LikeModel } from "./models";
     import { Sonamu, api, transactional, UnauthorizedException } from "sonamu";
 
-    class PostFrame {
+    class PostFrameClass {
       @api({ httpMethod: "POST" })
       @transactional()
       async deletePost(postId: number) {
@@ -313,7 +313,7 @@ class PostFrame {
     import { UserModel } from "./user/user.model";
     import { api, transactional } from "sonamu";
 
-    class AdminFrame {
+    class AdminFrameClass {
       @api({ httpMethod: "POST", guards: ["admin"] })
       @transactional()
       async bulkDeleteUsers(params: {
@@ -368,7 +368,7 @@ class PostFrame {
     import { UserModel } from "./user/user.model";
     import { api } from "sonamu";
 
-    class UserFrame {
+    class UserFrameClass {
       // Soft delete by changing status instead of del
       @api({ httpMethod: "POST" })
       async softDeleteUser(userId: number) {

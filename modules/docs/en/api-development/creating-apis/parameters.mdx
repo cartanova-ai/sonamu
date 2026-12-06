@@ -27,7 +27,7 @@ Properly defining API parameters provides type safety and clear API documentatio
 ### Primitive Types
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   // Number
   @api({ httpMethod: "GET" })
   async getUser(id: number): Promise<User> {
@@ -61,7 +61,7 @@ class UserModel extends BaseModelClass {
 ### Array Types
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   // Number array
   @api({ httpMethod: "GET" })
   async getMultiple(ids: number[]): Promise<User[]> {
@@ -92,7 +92,7 @@ interface CreateUserParams {
   role: "admin" | "manager" | "normal";
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   @transactional()
   async create(params: CreateUserParams): Promise<{ userId: number }> {
@@ -138,7 +138,7 @@ interface UserListParams {
   sortOrder?: "asc" | "desc";
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async list(params: UserListParams): Promise<{
     users: User[];
@@ -210,7 +210,7 @@ interface RegisterParams {
   };
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   @transactional()
   async register(params: RegisterParams): Promise<{ userId: number }> {
@@ -274,7 +274,7 @@ interface UpdateUserParams {
   bio?: string;
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "PUT" })
   @transactional()
   async update(id: number, params: UpdateUserParams): Promise<void> {
@@ -311,7 +311,7 @@ interface SearchParams {
   order: "asc" | "desc";
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async search(params: SearchParams): Promise<User[]> {
     const rdb = this.getPuri("r");
@@ -369,7 +369,7 @@ interface ProductListParams extends ListParams<Product> {
   maxPrice?: number;
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async list(params: UserListParams): Promise<User[]> {
     // sortBy can only be User keys (type safe)
@@ -390,7 +390,7 @@ interface CreateUserParams {
   age?: number;
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   @transactional()
   async create(params: CreateUserParams): Promise<{ userId: number }> {
@@ -443,7 +443,7 @@ const CreateUserSchema = z.object({
 
 type CreateUserParams = z.infer<typeof CreateUserSchema>;
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   @transactional()
   async create(params: CreateUserParams): Promise<{ userId: number }> {
@@ -533,7 +533,7 @@ interface UserListParams extends PaginationParams {
   role?: UserRole;
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async list(params: UserListParams): Promise<{
     data: User[];
@@ -579,7 +579,7 @@ interface ProductFilterParams {
   search?: string;
 }
 
-class ProductModel extends BaseModelClass {
+class ProductModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async search(params: ProductFilterParams & PaginationParams): Promise<Product[]> {
     const rdb = this.getPuri("r");

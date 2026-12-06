@@ -57,7 +57,7 @@ interface SonamuContext {
 HTTP 요청과 관련된 모든 정보를 담고 있습니다.
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async list(): Promise<User[]> {
     const context = Sonamu.getContext();
@@ -96,7 +96,7 @@ class UserModel extends BaseModelClass {
 HTTP 응답을 제어할 수 있습니다.
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: CreateUserParams): Promise<{ userId: number }> {
     const context = Sonamu.getContext();
@@ -144,7 +144,7 @@ interface ContextUser {
   // 프로젝트별 추가 필드
 }
 
-class PostModel extends BaseModelClass {
+class PostModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: PostSaveParams): Promise<{ postId: number }> {
     const context = Sonamu.getContext();
@@ -186,7 +186,7 @@ class PostModel extends BaseModelClass {
 ### 인증 확인
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "PUT" })
   async updateProfile(params: ProfileParams): Promise<void> {
     const context = Sonamu.getContext();
@@ -209,7 +209,7 @@ class UserModel extends BaseModelClass {
 ### 권한 확인
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "DELETE" })
   async remove(userId: number): Promise<void> {
     const context = Sonamu.getContext();
@@ -241,7 +241,7 @@ class UserModel extends BaseModelClass {
 ### 로깅
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: OrderParams): Promise<{ orderId: number }> {
     const context = Sonamu.getContext();
@@ -275,7 +275,7 @@ class OrderModel extends BaseModelClass {
 ### 커스텀 헤더
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async download(fileId: number): Promise<Buffer> {
     const context = Sonamu.getContext();
@@ -301,7 +301,7 @@ class FileModel extends BaseModelClass {
 ### 쿠키 처리
 
 ```typescript
-class AuthModel extends BaseModelClass {
+class AuthModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async login(params: LoginParams): Promise<{ token: string }> {
     const context = Sonamu.getContext();
@@ -347,7 +347,7 @@ class AuthModel extends BaseModelClass {
 ### IP 기반 제한
 
 ```typescript
-class ApiModel extends BaseModelClass {
+class ApiModelClass extends BaseModelClass {
   private readonly ALLOWED_IPS = [
     "127.0.0.1",
     "192.168.1.0/24",
@@ -380,7 +380,7 @@ class ApiModel extends BaseModelClass {
 ### Rate Limiting 정보
 
 ```typescript
-class ApiModel extends BaseModelClass {
+class ApiModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async list(): Promise<any[]> {
     const context = Sonamu.getContext();
@@ -441,7 +441,7 @@ flowchart TD
 
 ```typescript
 // ❌ 잘못됨: Context 없이 user 접근 시도
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   private currentUserId?: number;
 
   @api({ httpMethod: "POST" })
@@ -455,7 +455,7 @@ class UserModel extends BaseModelClass {
 }
 
 // ❌ 잘못됨: user 존재 확인 없이 사용
-class PostModel extends BaseModelClass {
+class PostModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: PostParams): Promise<void> {
     const context = Sonamu.getContext();
@@ -466,7 +466,7 @@ class PostModel extends BaseModelClass {
 }
 
 // ✅ 올바름: Context 가져오고 user 확인
-class PostModel extends BaseModelClass {
+class PostModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: PostParams): Promise<void> {
     const context = Sonamu.getContext();

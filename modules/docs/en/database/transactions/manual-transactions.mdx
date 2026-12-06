@@ -27,7 +27,7 @@ Using the `transaction()` method allows fine-grained control over transactions.
 ### Simple Transaction
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   async createUser(data: UserSaveParams): Promise<number> {
     const wdb = this.getPuri("w");
 
@@ -72,7 +72,7 @@ flowchart TD
 ### Example 1: Basic Transaction
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   async registerUser(userData: UserSaveParams, profileData: { bio: string }): Promise<number> {
     const wdb = this.getPuri("w");
 
@@ -93,7 +93,7 @@ class UserModel extends BaseModelClass {
 ### Example 2: Conditional Rollback
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   async createOrder(userId: number, items: OrderItem[]): Promise<number> {
     const wdb = this.getPuri("w");
 
@@ -128,7 +128,7 @@ class OrderModel extends BaseModelClass {
 ### Example 3: With UpsertBuilder
 
 ```typescript
-class CompanyModel extends BaseModelClass {
+class CompanyModelClass extends BaseModelClass {
   async createOrganization(data: {
     companyName: string;
     departments: string[];
@@ -164,7 +164,7 @@ class CompanyModel extends BaseModelClass {
 ### Basic Nesting
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   async complexOperation(userId: number): Promise<void> {
     const wdb = this.getPuri("w");
 
@@ -212,7 +212,7 @@ flowchart TD
 ### Partial Rollback
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   async updateWithPartialRollback(userId: number): Promise<void> {
     const wdb = this.getPuri("w");
 
@@ -250,7 +250,7 @@ class UserModel extends BaseModelClass {
 ### Calling rollback()
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   async createOrderWithValidation(userId: number, items: OrderItem[]): Promise<number | null> {
     const wdb = this.getPuri("w");
 
@@ -300,7 +300,7 @@ class OrderModel extends BaseModelClass {
 ### Setting Isolation Level
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   async updateWithIsolation(userId: number): Promise<void> {
     const wdb = this.getPuri("w");
 
@@ -340,7 +340,7 @@ class UserModel extends BaseModelClass {
 ### Try-Catch Pattern
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   async createUserSafely(data: UserSaveParams): Promise<{
     success: boolean;
     userId?: number;
@@ -377,7 +377,7 @@ class UserModel extends BaseModelClass {
 ### Error Handling Within Transactions
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   async processOrder(orderId: number): Promise<void> {
     const wdb = this.getPuri("w");
 
@@ -421,7 +421,7 @@ class OrderModel extends BaseModelClass {
 ### Logging
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   async createUserWithLogging(data: UserSaveParams): Promise<number> {
     const wdb = this.getPuri("w");
 
@@ -519,7 +519,7 @@ async goodPattern(userId: number): Promise<void> {
 ### Selection Guide
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   // ✅ @transactional - Simple cases
   @transactional()
   async simpleCreate(data: UserSaveParams): Promise<number> {

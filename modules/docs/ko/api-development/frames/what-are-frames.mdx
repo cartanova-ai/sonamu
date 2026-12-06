@@ -67,7 +67,7 @@ class UserModelClass extends BaseModelClass<
 
 ```typescript
 // Entity 없는 독립적 API
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health"; // ← Entity와 무관
 
   @api({ httpMethod: "GET" })
@@ -221,7 +221,7 @@ api/src/frames/
 ### 헬스체크 Frame
 
 ```typescript
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health";
 
   @api({ httpMethod: "GET" })
@@ -264,7 +264,7 @@ class HealthFrame extends BaseFrameClass {
 ```typescript
 import crypto from "crypto";
 
-class UtilsFrame extends BaseFrameClass {
+class UtilsFrameClass extends BaseFrameClass {
   frameName = "Utils";
 
   @api({ httpMethod: "POST" })
@@ -324,7 +324,7 @@ class UtilsFrame extends BaseFrameClass {
 
 ```typescript
 // ✅ 좋음: 단순한 로직
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   @api({ httpMethod: "GET" })
   async check(): Promise<{ status: string }> {
     return { status: "ok" };
@@ -332,7 +332,7 @@ class HealthFrame extends BaseFrameClass {
 }
 
 // ❌ 나쁨: 복잡한 비즈니스 로직
-class OrderFrame extends BaseFrameClass {
+class OrderFrameClass extends BaseFrameClass {
   @api({ httpMethod: "POST" })
   async process(params: ComplexOrderParams): Promise<OrderResult> {
     // 100줄의 복잡한 로직...
@@ -345,16 +345,16 @@ class OrderFrame extends BaseFrameClass {
 
 ```typescript
 // ✅ 좋음: 명확한 이름
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health";
 }
 
-class UtilsFrame extends BaseFrameClass {
+class UtilsFrameClass extends BaseFrameClass {
   frameName = "Utils";
 }
 
 // ❌ 나쁨: 모호한 이름
-class MiscFrame extends BaseFrameClass {
+class MiscFrameClass extends BaseFrameClass {
   frameName = "Misc";
 }
 ```
@@ -363,7 +363,7 @@ class MiscFrame extends BaseFrameClass {
 
 ```typescript
 // ✅ 좋음: 관련된 기능을 하나의 Frame에
-class CryptoUtilsFrame extends BaseFrameClass {
+class CryptoUtilsFrameClass extends BaseFrameClass {
   frameName = "CryptoUtils";
 
   @api({ httpMethod: "POST" })

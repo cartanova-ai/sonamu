@@ -202,7 +202,7 @@ If you set `global: false`, you can control compression per API with the `compre
 ```typescript
 import { api } from "sonamu";
 
-export class DataModel {
+export class DataModelClass {
   // Apply compression (reuses the global compress options)
   @api({ compress: true })
   static async getLargeData() {
@@ -244,7 +244,7 @@ export default defineConfig({
 **Usage**:
 
 ```typescript
-export class ArticleModel {
+export class ArticleModelClass {
   @api({ compress: true }) // Large list response
   static async list() {
     return this.getPuri("r").table("articles").selectAll();

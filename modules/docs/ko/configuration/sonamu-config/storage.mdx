@@ -390,7 +390,7 @@ AWS_SECRET_ACCESS_KEY=your_secret_key_here
 import { BaseModelClass, Sonamu, upload } from "sonamu";
 import { type DriverKey } from "sonamu/storage";
 
-export class FileModel extends BaseModelClass {
+export class FileModelClass extends BaseModelClass {
   @upload()
   static async upload() {
     const ctx = Sonamu.getContext();

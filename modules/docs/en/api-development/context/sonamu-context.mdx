@@ -57,7 +57,7 @@ interface SonamuContext {
 Contains all information related to the HTTP request.
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async list(): Promise<User[]> {
     const context = Sonamu.getContext();
@@ -96,7 +96,7 @@ class UserModel extends BaseModelClass {
 Controls the HTTP response.
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: CreateUserParams): Promise<{ userId: number }> {
     const context = Sonamu.getContext();
@@ -144,7 +144,7 @@ interface ContextUser {
   // Project-specific additional fields
 }
 
-class PostModel extends BaseModelClass {
+class PostModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: PostSaveParams): Promise<{ postId: number }> {
     const context = Sonamu.getContext();
@@ -186,7 +186,7 @@ class PostModel extends BaseModelClass {
 ### Authentication Check
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "PUT" })
   async updateProfile(params: ProfileParams): Promise<void> {
     const context = Sonamu.getContext();
@@ -209,7 +209,7 @@ class UserModel extends BaseModelClass {
 ### Permission Check
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "DELETE" })
   async remove(userId: number): Promise<void> {
     const context = Sonamu.getContext();
@@ -241,7 +241,7 @@ class UserModel extends BaseModelClass {
 ### Logging
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: OrderParams): Promise<{ orderId: number }> {
     const context = Sonamu.getContext();
@@ -275,7 +275,7 @@ class OrderModel extends BaseModelClass {
 ### Custom Headers
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async download(fileId: number): Promise<Buffer> {
     const context = Sonamu.getContext();
@@ -301,7 +301,7 @@ class FileModel extends BaseModelClass {
 ### Cookie Handling
 
 ```typescript
-class AuthModel extends BaseModelClass {
+class AuthModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async login(params: LoginParams): Promise<{ token: string }> {
     const context = Sonamu.getContext();
@@ -347,7 +347,7 @@ class AuthModel extends BaseModelClass {
 ### IP-based Restriction
 
 ```typescript
-class ApiModel extends BaseModelClass {
+class ApiModelClass extends BaseModelClass {
   private readonly ALLOWED_IPS = [
     "127.0.0.1",
     "192.168.1.0/24",
@@ -380,7 +380,7 @@ class ApiModel extends BaseModelClass {
 ### Rate Limiting Info
 
 ```typescript
-class ApiModel extends BaseModelClass {
+class ApiModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async list(): Promise<any[]> {
     const context = Sonamu.getContext();
@@ -441,7 +441,7 @@ flowchart TD
 
 ```typescript
 // ❌ Wrong: Accessing user without Context
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   private currentUserId?: number;
 
   @api({ httpMethod: "POST" })
@@ -455,7 +455,7 @@ class UserModel extends BaseModelClass {
 }
 
 // ❌ Wrong: Using user without existence check
-class PostModel extends BaseModelClass {
+class PostModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: PostParams): Promise<void> {
     const context = Sonamu.getContext();
@@ -466,7 +466,7 @@ class PostModel extends BaseModelClass {
 }
 
 // ✅ Correct: Get Context and check user
-class PostModel extends BaseModelClass {
+class PostModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: PostParams): Promise<void> {
     const context = Sonamu.getContext();

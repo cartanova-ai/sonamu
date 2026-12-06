@@ -437,21 +437,17 @@ When you create a User entity, the following structure is created:
 <CodeGroup>
 ```json title="user.entity.json"
 {
-  "properties": [
-    {
-      "name": "id",
-      "type": "int",
-      "isPrimary": true
-    },
-    {
-      "name": "email",
-      "type": "varchar"
-    },
-    {
-      "name": "name",
-      "type": "varchar"
-    }
-  ]
+  "id": "User",
+  "table": "users",
+  "title": "User",
+  "props": [
+    { "name": "id", "type": "integer" },
+    { "name": "email", "type": "string" },
+    { "name": "name", "type": "string" }
+  ],
+  "indexes": [],
+  "subsets": { "A": ["id", "email", "name"] },
+  "enums": {}
 }
 ```
 

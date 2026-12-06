@@ -72,7 +72,7 @@ Sonamu has three Guard types (`user`, `admin`, `query`) defined. These are type-
 **`user` Guard** allows only logged-in users to access. It's the most basic authentication Guard.
 
 ```typescript
-class PostModel extends BaseModelClass {
+class PostModelClass extends BaseModelClass {
   /**
    * Get my posts list
    *
@@ -132,7 +132,7 @@ class PostModel extends BaseModelClass {
 **`admin` Guard** allows only administrators to access. Used for sensitive administrative functions.
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   /**
    * All users list (admin only)
    */
@@ -189,7 +189,7 @@ class UserModel extends BaseModelClass {
 **`query` Guard** implements simple authentication via query string parameters. Mainly used for public APIs or temporary links.
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   /**
    * File download (query token authentication)
    *
@@ -247,7 +247,7 @@ class FileModel extends BaseModelClass {
 You can apply multiple Guards to a single API. All Guards must pass for the API to execute.
 
 ```typescript
-class ReportModel extends BaseModelClass {
+class ReportModelClass extends BaseModelClass {
   /**
    * Generate sensitive report (admin + additional verification)
    */
@@ -566,7 +566,7 @@ export default {
 ### Using Permission Guard
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   /**
    * Update user info (admin or self)
    */
@@ -604,7 +604,7 @@ class UserModel extends BaseModelClass {
 Pattern for verifying ownership of specific resources.
 
 ```typescript
-class PostModel extends BaseModelClass {
+class PostModelClass extends BaseModelClass {
   /**
    * Update post (author or admin only)
    */

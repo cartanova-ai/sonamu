@@ -480,7 +480,7 @@ const posts = await PostModel.getPuri("r")
 **Method 1: Manual transaction (`getPuri("w").transaction()`)**
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   async createWithProfile(data: { name: string; bio: string }) {
     const wdb = this.getPuri("w");
 
@@ -502,7 +502,7 @@ class UserModel extends BaseModelClass {
 ```typescript
 import { transactional } from "sonamu";
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @transactional()
   async createWithProfile(data: { name: string; bio: string }) {
     // The entire method body runs inside a transaction automatically.

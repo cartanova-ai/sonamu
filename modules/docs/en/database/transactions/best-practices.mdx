@@ -27,7 +27,7 @@ Using transactions correctly ensures data integrity while optimizing performance
 ### ✅ Good Pattern: Short and Clear Scope
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   @transactional()
   async createOrder(userId: number, items: OrderItem[]): Promise<number> {
     const wdb = this.getPuri("w");
@@ -73,7 +73,7 @@ class OrderModel extends BaseModelClass {
 ### ❌ Bad Pattern: Long Transaction
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   @transactional()
   async placeOrderBad(userId: number, items: OrderItem[]): Promise<number> {
     const wdb = this.getPuri("w");
@@ -105,7 +105,7 @@ class OrderModel extends BaseModelClass {
 ### Recommended Isolation Levels by Use Case
 
 ```typescript
-class ExampleModel extends BaseModelClass {
+class ExampleModelClass extends BaseModelClass {
   // General read/write - READ COMMITTED
   @transactional({ isolation: "read committed" })
   async updateProfile(userId: number, bio: string): Promise<void> {
@@ -167,7 +167,7 @@ flowchart LR
 ### Pattern 1: Clear Handling with Try-Catch
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   async createUserSafe(data: UserSaveParams): Promise<Result<number>> {
     try {
       const userId = await this.createUserTransaction(data);
@@ -214,7 +214,7 @@ type Result<T> = { success: true; data: T } | { success: false; error: string };
 ### Pattern 2: Recovery with Partial Rollback
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   @transactional()
   async createOrderWithRetry(userId: number, items: OrderItem[]): Promise<number> {
     const wdb = this.getPuri("w");
@@ -263,7 +263,7 @@ class OrderModel extends BaseModelClass {
 ### Optimistic Lock
 
 ```typescript
-class ProductModel extends BaseModelClass {
+class ProductModelClass extends BaseModelClass {
   @transactional({ isolation: "repeatable read" })
   async updateStockOptimistic(productId: number, quantity: number): Promise<void> {
     const wdb = this.getPuri("w");
@@ -304,7 +304,7 @@ class ProductModel extends BaseModelClass {
 ### Pessimistic Lock
 
 ```typescript
-class AccountModel extends BaseModelClass {
+class AccountModelClass extends BaseModelClass {
   @transactional({ isolation: "serializable" })
   async transferMoney(fromAccountId: number, toAccountId: number, amount: number): Promise<void> {
     const wdb = this.getPuri("w");
@@ -364,7 +364,7 @@ flowchart TD
 ### Acquire Locks in Consistent Order
 
 ```typescript
-class TransferModel extends BaseModelClass {
+class TransferModelClass extends BaseModelClass {
   @transactional()
   async transferBetweenAccounts(
     accountId1: number,
@@ -390,7 +390,7 @@ class TransferModel extends BaseModelClass {
 ### Set Timeouts
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   async processOrderWithTimeout(orderId: number): Promise<void> {
     const wdb = this.getPuri("w");
 
@@ -420,7 +420,7 @@ class OrderModel extends BaseModelClass {
 ### Batch Processing
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   // ❌ Bad: Transaction per User
   async createUsersBad(users: UserSaveParams[]): Promise<number[]> {
     const ids: number[] = [];
@@ -451,7 +451,7 @@ class UserModel extends BaseModelClass {
 ### Read/Write Separation
 
 ```typescript
-class ProductModel extends BaseModelClass {
+class ProductModelClass extends BaseModelClass {
   async updateProductWithReadReplica(productId: number, data: Partial<Product>): Promise<void> {
     // 1. Query from READ DB (no transaction needed)
     const rdb = this.getPuri("r");

@@ -51,32 +51,20 @@ Entity에서 Subset을 정의합니다:
 ```json
 // user.entity.json
 {
-  "name": "User",
-  "properties": [
-    {
-      "name": "id",
-      "type": "int",
-      "isPrimary": true
-    },
-    {
-      "name": "name",
-      "type": "varchar"
-    }
+  "id": "User",
+  "table": "users",
+  "title": "User",
+  "props": [
+    { "name": "id", "type": "integer" },
+    { "name": "name", "type": "string" },
+    { "type": "relation", "name": "orders", "with": "Order", "relationType": "HasMany", "joinColumn": "user_id" }
   ],
+  "indexes": [],
   "subsets": {
-    "A": {
-      "fields": ["id", "name"]
-    },
-    "WithOrders": {
-      "fields": ["id", "name"],
-      "relations": [
-        {
-          "name": "orders",
-          "subset": "A"
-        }
-      ]
-    }
-  }
+    "A": ["id", "name"],
+    "WithOrders": ["id", "name", "orders.id", "orders.total", "orders.status"]
+  },
+  "enums": {}
 }
 ```
 
@@ -117,17 +105,8 @@ async function getUsersWithOrders() {
 ```json
 // post.entity.json
 {
-  "name": "Post",
   "subsets": {
-    "WithAuthor": {
-      "fields": ["id", "title", "content"],
-      "relations": [
-        {
-          "name": "author",
-          "subset": "A"
-        }
-      ]
-    }
+    "WithAuthor": ["id", "title", "content", "author.id", "author.name"]
   }
 }
 ```
@@ -151,25 +130,18 @@ result.rows.forEach((post) => {
 ```json
 // order.entity.json
 {
-  "name": "Order",
   "subsets": {
-    "Detail": {
-      "fields": ["id", "total", "status"],
-      "relations": [
-        {
-          "name": "user",
-          "subset": "A"
-        },
-        {
-          "name": "items",
-          "subset": "A"
-        },
-        {
-          "name": "payment",
-          "subset": "A"
-        }
-      ]
-    }
+    "Detail": [
+      "id",
+      "total",
+      "status",
+      "user.id",
+      "user.name",
+      "items.id",
+      "items.quantity",
+      "payment.id",
+      "payment.method"
+    ]
   }
 }
 ```
@@ -197,21 +169,17 @@ result.rows.forEach((order) => {
 ```json
 // comment.entity.json
 {
-  "name": "Comment",
   "subsets": {
-    "WithAll": {
-      "fields": ["id", "content", "created_at"],
-      "relations": [
-        {
-          "name": "author",
-          "subset": "A"
-        },
-        {
-          "name": "post",
-          "subset": "WithAuthor" // 중첩: 게시글 + 게시글 작성자
-        }
-      ]
-    }
+    "WithAll": [
+      "id",
+      "content",
+      "created_at",
+      "author.id",
+      "author.name",
+      "post.id",
+      "post.title",
+      "post.author.name" // 중첩: 게시글 + 게시글 작성자
+    ]
   }
 }
 ```
@@ -503,17 +471,8 @@ for (const post of posts) {
 
 ```json
 {
-  "name": "User",
   "subsets": {
-    "ForAPI": {
-      "fields": ["id", "name", "email"],
-      "relations": [
-        {
-          "name": "profile",
-          "subset": "Public"
-        }
-      ]
-    }
+    "ForAPI": ["id", "name", "email", "profile.id", "profile.nickname"]
   }
 }
 ```

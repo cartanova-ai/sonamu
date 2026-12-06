@@ -436,21 +436,17 @@ User 엔티티를 생성하면 다음과 같은 구조가 만들어집니다:
 <CodeGroup>
 ```json title="user.entity.json"
 {
-  "properties": [
-    {
-      "name": "id",
-      "type": "int",
-      "isPrimary": true
-    },
-    {
-      "name": "email",
-      "type": "varchar"
-    },
-    {
-      "name": "name",
-      "type": "varchar"
-    }
-  ]
+  "id": "User",
+  "table": "users",
+  "title": "User",
+  "props": [
+    { "name": "id", "type": "integer" },
+    { "name": "email", "type": "string" },
+    { "name": "name", "type": "string" }
+  ],
+  "indexes": [],
+  "subsets": { "A": ["id", "email", "name"] },
+  "enums": {}
 }
 ```
 

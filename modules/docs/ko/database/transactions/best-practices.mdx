@@ -27,7 +27,7 @@ description: "트랜잭션을 효과적으로 사용하는 방법"
 ### ✅ 좋은 패턴: 짧고 명확한 범위
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   @transactional()
   async createOrder(userId: number, items: OrderItem[]): Promise<number> {
     const wdb = this.getPuri("w");
@@ -73,7 +73,7 @@ class OrderModel extends BaseModelClass {
 ### ❌ 나쁜 패턴: 긴 트랜잭션
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   @transactional()
   async placeOrderBad(userId: number, items: OrderItem[]): Promise<number> {
     const wdb = this.getPuri("w");
@@ -105,7 +105,7 @@ class OrderModel extends BaseModelClass {
 ### 용도별 권장 격리 수준
 
 ```typescript
-class ExampleModel extends BaseModelClass {
+class ExampleModelClass extends BaseModelClass {
   // 일반 조회/수정 - READ COMMITTED
   @transactional({ isolation: "read committed" })
   async updateProfile(userId: number, bio: string): Promise<void> {
@@ -167,7 +167,7 @@ flowchart LR
 ### 패턴 1: Try-Catch로 명확한 처리
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   async createUserSafe(data: UserSaveParams): Promise<Result<number>> {
     try {
       const userId = await this.createUserTransaction(data);
@@ -214,7 +214,7 @@ type Result<T> = { success: true; data: T } | { success: false; error: string };
 ### 패턴 2: 부분 롤백으로 복구
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   @transactional()
   async createOrderWithRetry(userId: number, items: OrderItem[]): Promise<number> {
     const wdb = this.getPuri("w");
@@ -263,7 +263,7 @@ class OrderModel extends BaseModelClass {
 ### 낙관적 락 (Optimistic Lock)
 
 ```typescript
-class ProductModel extends BaseModelClass {
+class ProductModelClass extends BaseModelClass {
   @transactional({ isolation: "repeatable read" })
   async updateStockOptimistic(productId: number, quantity: number): Promise<void> {
     const wdb = this.getPuri("w");
@@ -304,7 +304,7 @@ class ProductModel extends BaseModelClass {
 ### 비관적 락 (Pessimistic Lock)
 
 ```typescript
-class AccountModel extends BaseModelClass {
+class AccountModelClass extends BaseModelClass {
   @transactional({ isolation: "serializable" })
   async transferMoney(fromAccountId: number, toAccountId: number, amount: number): Promise<void> {
     const wdb = this.getPuri("w");
@@ -364,7 +364,7 @@ flowchart TD
 ### 일관된 순서로 락 획득
 
 ```typescript
-class TransferModel extends BaseModelClass {
+class TransferModelClass extends BaseModelClass {
   @transactional()
   async transferBetweenAccounts(
     accountId1: number,
@@ -390,7 +390,7 @@ class TransferModel extends BaseModelClass {
 ### 타임아웃 설정
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   async processOrderWithTimeout(orderId: number): Promise<void> {
     const wdb = this.getPuri("w");
 
@@ -420,7 +420,7 @@ class OrderModel extends BaseModelClass {
 ### 배치 처리
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   // ❌ 나쁨: 각 User마다 트랜잭션
   async createUsersBad(users: UserSaveParams[]): Promise<number[]> {
     const ids: number[] = [];
@@ -451,7 +451,7 @@ class UserModel extends BaseModelClass {
 ### 읽기/쓰기 분리
 
 ```typescript
-class ProductModel extends BaseModelClass {
+class ProductModelClass extends BaseModelClass {
   async updateProductWithReadReplica(productId: number, data: Partial<Product>): Promise<void> {
     // 1. 조회는 READ DB (트랜잭션 불필요)
     const rdb = this.getPuri("r");

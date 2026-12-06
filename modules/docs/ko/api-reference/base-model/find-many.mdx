@@ -514,7 +514,7 @@ async searchUsers(keyword: string) {
     import { UserModel } from "./user/user.model";
     import { api } from "sonamu";
 
-    class UserFrame {
+    class UserFrameClass {
       @api({ httpMethod: "GET" })
       async getUsersInfinite(page: number = 1) {
         // 리스트만 조회 (COUNT 생략으로 성능 향상)
@@ -573,7 +573,7 @@ async searchUsers(keyword: string) {
     import { UserModel } from "./user/user.model";
     import { api } from "sonamu";
 
-    class UserFrame {
+    class UserFrameClass {
       @api({ httpMethod: "GET" })
       async getUserTable(params: {
         page: number;
@@ -671,7 +671,7 @@ async searchUsers(keyword: string) {
     import { UserModel, OrderModel } from "./models";
     import { api } from "sonamu";
 
-    class DashboardFrame {
+    class DashboardFrameClass {
       @api({ httpMethod: "GET" })
       async getDashboardStats() {
         // COUNT만 조회 (빠른 통계)
@@ -716,7 +716,7 @@ async searchUsers(keyword: string) {
     import { api } from "sonamu";
     import { Workbook } from "@sheetkit/node";
 
-    class ExportFrame {
+    class ExportFrameClass {
       @api({ httpMethod: "GET" })
       async exportUsers(filters: {
         status?: string;

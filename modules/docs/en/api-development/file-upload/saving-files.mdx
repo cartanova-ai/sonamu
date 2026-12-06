@@ -29,7 +29,7 @@ Learn how to save files to local, S3, GCS, and other storage using Sonamu's Stor
 The `saveToDisk()` method of `BufferedFile` is the simplest way to save files.
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async upload(): Promise<{ url: string }> {
     const { bufferedFiles } = Sonamu.getContext();
@@ -47,7 +47,7 @@ class FileModel extends BaseModelClass {
 ### Disk Selection
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async uploadToS3(): Promise<{ url: string }> {
     const { bufferedFiles } = Sonamu.getContext();
@@ -72,7 +72,7 @@ You can use Storage Manager directly when `saveToDisk()` cannot be used.
 import { Sonamu } from "sonamu";
 import { resolveUploadContentType } from "sonamu/storage";
 
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async uploadBuffer(params: {
     buffer: Buffer;
@@ -103,7 +103,7 @@ class FileModel extends BaseModelClass {
 ### Using Specific Disk
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async uploadToS3(params: { buffer: Buffer; filename: string }): Promise<{ url: string }> {
     const { buffer, filename } = params;
@@ -240,7 +240,7 @@ const signedUrl = await disk.getSignedUrl(key, expiresIn);
 ### Date-based Folder Structure
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async upload(): Promise<{ url: string }> {
     const { bufferedFiles } = Sonamu.getContext();
@@ -265,7 +265,7 @@ class FileModel extends BaseModelClass {
 ### User-based Folder Structure
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async upload(): Promise<{ url: string }> {
     const context = Sonamu.getContext();
@@ -291,7 +291,7 @@ class FileModel extends BaseModelClass {
 ### Category-based Disk Selection
 
 ```typescript
-class MediaModel extends BaseModelClass {
+class MediaModelClass extends BaseModelClass {
   @upload()
   async uploadMedia(params: { category: "public" | "private" }): Promise<{ url: string }> {
     const { bufferedFiles } = Sonamu.getContext();
@@ -315,7 +315,7 @@ class MediaModel extends BaseModelClass {
 ```typescript
 import sharp from "sharp";
 
-class ImageModel extends BaseModelClass {
+class ImageModelClass extends BaseModelClass {
   @upload()
   async uploadOptimized(): Promise<{
     originalUrl: string;
@@ -377,7 +377,7 @@ class ImageModel extends BaseModelClass {
 ```typescript
 import { resolveUploadContentType } from "sonamu/storage";
 
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async uploadWithBackup(): Promise<{
     primaryUrl: string;
@@ -413,7 +413,7 @@ class FileModel extends BaseModelClass {
 ### Delete File
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @api({ httpMethod: "DELETE" })
   async remove(fileId: number): Promise<void> {
     const rdb = this.getPuri("r");
@@ -439,7 +439,7 @@ class FileModel extends BaseModelClass {
 ### Check Existence Before Deletion
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @api({ httpMethod: "DELETE" })
   async removeSafe(fileId: number): Promise<void> {
     const rdb = this.getPuri("r");
@@ -475,7 +475,7 @@ class FileModel extends BaseModelClass {
 For large files, use `@upload({ consume: "stream" })`. Files are streamed directly to the specified storage destination. Access the already-uploaded file info via `context.uploadedFiles`.
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload({ consume: "stream", destination: "s3" })
   async uploadLarge(): Promise<{ url: string }> {
     const { uploadedFiles } = Sonamu.getContext();
@@ -491,7 +491,7 @@ class FileModel extends BaseModelClass {
 ### Saving File Metadata
 
 ```typescript
-class FileModel extends BaseModelClass {
+class FileModelClass extends BaseModelClass {
   @upload()
   async uploadWithMetadata(params: {
     title?: string;

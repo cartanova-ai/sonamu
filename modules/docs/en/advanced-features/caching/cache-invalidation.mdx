@@ -687,7 +687,7 @@ await Sonamu.cache.deleteByTag({ tags: ["post"] }); // All posts
 
    ```typescript
    // ❌ Dangerous: Circular invalidation
-   class AModel {
+   class AModelClass {
      @api()
      async update() {
        // ...
@@ -695,7 +695,7 @@ await Sonamu.cache.deleteByTag({ tags: ["post"] }); // All posts
      }
    }
 
-   class BModel {
+   class BModelClass {
      @api()
      async update() {
        // ...

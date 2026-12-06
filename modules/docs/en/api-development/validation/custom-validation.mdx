@@ -27,7 +27,7 @@ In addition to Zod, you can implement custom validation logic to apply business 
 ### Validation Methods
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: CreateUserParams): Promise<{ userId: number }> {
     // Run validation
@@ -155,7 +155,7 @@ export class UserValidator {
 }
 
 // Usage
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: CreateUserParams): Promise<{ userId: number }> {
     const rdb = this.getPuri("r");
@@ -180,7 +180,7 @@ class UserModel extends BaseModelClass {
 ### Duplicate Check
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   private async checkDuplicate(field: string, value: any, excludeId?: number): Promise<void> {
     const rdb = this.getPuri("r");
 
@@ -223,7 +223,7 @@ class UserModel extends BaseModelClass {
 ### Referential Integrity
 
 ```typescript
-class PostModel extends BaseModelClass {
+class PostModelClass extends BaseModelClass {
   private async validateReferences(params: CreatePostParams): Promise<void> {
     const rdb = this.getPuri("r");
 
@@ -265,7 +265,7 @@ class PostModel extends BaseModelClass {
 ### State Transition Validation
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   private readonly STATE_TRANSITIONS: Record<string, string[]> = {
     pending: ["confirmed", "cancelled"],
     confirmed: ["processing", "cancelled"],
@@ -307,7 +307,7 @@ class OrderModel extends BaseModelClass {
 ### Date/Time Validation
 
 ```typescript
-class EventModel extends BaseModelClass {
+class EventModelClass extends BaseModelClass {
   private validateEventDates(startDate: Date, endDate: Date): void {
     const now = new Date();
 
@@ -346,7 +346,7 @@ class EventModel extends BaseModelClass {
 ### Quantity/Amount Validation
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   private async validateOrderItems(items: OrderItem[]): Promise<void> {
     if (items.length === 0) {
       throw new Error("Order must contain at least one item");
@@ -413,7 +413,7 @@ class OrderModel extends BaseModelClass {
 ### Permission Validation
 
 ```typescript
-class DocumentModel extends BaseModelClass {
+class DocumentModelClass extends BaseModelClass {
   private async validateAccess(
     documentId: number,
     requiredPermission: "read" | "write" | "delete",
@@ -557,7 +557,7 @@ class AddressValidator {
 ### Running Multiple Validations Together
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   async create(params: CreateUserParams): Promise<{ userId: number }> {
     // 1. Zod schema validation

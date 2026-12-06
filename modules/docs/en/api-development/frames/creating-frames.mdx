@@ -13,7 +13,7 @@ Learn how to create Frames and their structure.
 // api/src/frames/health/health.frame.ts
 import { BaseFrameClass, api } from "sonamu";
 
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   // Frame name (used in URL path)
   frameName = "Health";
 
@@ -29,7 +29,7 @@ class HealthFrame extends BaseFrameClass {
   }
 }
 
-export const HealthFrameInstance = new HealthFrame();
+export const HealthFrame = new HealthFrameClass();
 ```
 
 **Generated endpoint**:
@@ -48,7 +48,7 @@ export const HealthFrameInstance = new HealthFrame();
 ```typescript
 import { BaseFrameClass } from "sonamu";
 
-class MyFrame extends BaseFrameClass {
+class MyFrameClass extends BaseFrameClass {
   // Frame implementation
 }
 ```
@@ -56,7 +56,7 @@ class MyFrame extends BaseFrameClass {
 ### 2. Define frameName
 
 ```typescript
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health"; // ← Required!
 }
 
@@ -66,7 +66,7 @@ class HealthFrame extends BaseFrameClass {
 ### 3. @api Decorator
 
 ```typescript
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health";
 
   // @api decorator required
@@ -80,7 +80,7 @@ class HealthFrame extends BaseFrameClass {
 ### 4. Export Instance
 
 ```typescript
-export const HealthFrameInstance = new HealthFrame();
+export const HealthFrame = new HealthFrameClass();
 ```
 
 ## Practical Examples
@@ -103,7 +103,7 @@ interface HealthCheckResponse {
   database: "connected" | "disconnected";
 }
 
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health";
 
   @api({ httpMethod: "GET", guards: ["admin"] })
@@ -157,7 +157,7 @@ class HealthFrame extends BaseFrameClass {
   }
 }
 
-export const HealthFrameInstance = new HealthFrame();
+export const HealthFrame = new HealthFrameClass();
 ```
 
 ### Utility Frame
@@ -172,7 +172,7 @@ interface HashParams {
   algorithm: "md5" | "sha256" | "sha512";
 }
 
-class UtilsFrame extends BaseFrameClass {
+class UtilsFrameClass extends BaseFrameClass {
   frameName = "Utils";
 
   @api({ httpMethod: "POST" })
@@ -225,7 +225,7 @@ class UtilsFrame extends BaseFrameClass {
   }
 }
 
-export const UtilsFrameInstance = new UtilsFrame();
+export const UtilsFrame = new UtilsFrameClass();
 ```
 
 Protect APIs that return memory or database state, such as `HealthFrame.check`, with the `admin` guard. For encryption APIs, see the example in [Use Cases](/en/api-development/frames/use-cases), which keeps the key on the server instead of taking it from the request.
@@ -251,7 +251,7 @@ interface WeatherResponse {
   timestamp: Date;
 }
 
-class WeatherFrame extends BaseFrameClass {
+class WeatherFrameClass extends BaseFrameClass {
   frameName = "Weather";
 
   private apiKey = process.env.WEATHER_API_KEY || "";
@@ -322,7 +322,7 @@ class WeatherFrame extends BaseFrameClass {
   }
 }
 
-export const WeatherFrameInstance = new WeatherFrame();
+export const WeatherFrame = new WeatherFrameClass();
 ```
 
 ## DB Access
@@ -339,7 +339,7 @@ query builder with `this.getPuri()`.
 ### Read Operations
 
 ```typescript
-class StatsFrame extends BaseFrameClass {
+class StatsFrameClass extends BaseFrameClass {
   frameName = "Stats";
 
   @api({ httpMethod: "GET" })
@@ -377,7 +377,7 @@ class StatsFrame extends BaseFrameClass {
 ### Write Operations (@transactional)
 
 ```typescript
-class AdminFrame extends BaseFrameClass {
+class AdminFrameClass extends BaseFrameClass {
   frameName = "Admin";
 
   @api({ httpMethod: "POST" })
@@ -409,7 +409,7 @@ import axios from "axios";
 // internal addresses such as localhost, the intranet, or cloud metadata (169.254.169.254) (SSRF).
 const ALLOWED_HOSTS = new Set(["api.example.com"]);
 
-class ExternalApiFrame extends BaseFrameClass {
+class ExternalApiFrameClass extends BaseFrameClass {
   frameName = "External";
 
   @api({ httpMethod: "GET", guards: ["user"] })
@@ -449,7 +449,7 @@ class ExternalApiFrame extends BaseFrameClass {
 ### Validation Logic
 
 ```typescript
-class ValidationFrame extends BaseFrameClass {
+class ValidationFrameClass extends BaseFrameClass {
   frameName = "Validation";
 
   @api({ httpMethod: "POST" })
@@ -524,7 +524,7 @@ export interface HashResponse {
 // utils.frame.ts
 import { HashParams, HashResponse } from "./utils.types";
 
-class UtilsFrame extends BaseFrameClass {
+class UtilsFrameClass extends BaseFrameClass {
   @api({ httpMethod: "POST" })
   async hash(params: HashParams): Promise<HashResponse> {
     // ...
@@ -544,7 +544,7 @@ class UtilsFrame extends BaseFrameClass {
 
 ```typescript
 // ❌ Wrong: No frameName
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   // frameName = "Health"; // ← Required!
 
   @api({ httpMethod: "GET" })
@@ -554,14 +554,14 @@ class HealthFrame extends BaseFrameClass {
 }
 
 // ❌ Wrong: No instance export
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health";
   // ...
 }
-// export const HealthFrameInstance = new HealthFrame(); // ← Required!
+// export const HealthFrame = new HealthFrameClass(); // ← Required!
 
 // ❌ Wrong: Not async
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health";
 
   @api({ httpMethod: "GET" })
@@ -572,7 +572,7 @@ class HealthFrame extends BaseFrameClass {
 }
 
 // ✅ Correct
-class HealthFrame extends BaseFrameClass {
+class HealthFrameClass extends BaseFrameClass {
   frameName = "Health";
 
   @api({ httpMethod: "GET" })
@@ -581,7 +581,7 @@ class HealthFrame extends BaseFrameClass {
   }
 }
 
-export const HealthFrameInstance = new HealthFrame();
+export const HealthFrame = new HealthFrameClass();
 ```
 
 ## Next Steps

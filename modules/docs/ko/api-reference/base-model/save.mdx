@@ -284,7 +284,7 @@ await UserRoleModel.save([
     import { api, BadRequestException } from "sonamu";
     import bcrypt from "bcrypt";
 
-    class AuthFrame {
+    class AuthFrameClass {
       @api({ httpMethod: "POST" })
       async signup(params: {
         email: string;
@@ -331,7 +331,7 @@ await UserRoleModel.save([
     import { UserModel } from "./user/user.model";
     import { Sonamu, api, UnauthorizedException } from "sonamu";
 
-    class UserFrame {
+    class UserFrameClass {
       @api({ httpMethod: "POST" })
       async updateProfile(params: {
         name?: string;
@@ -368,7 +368,7 @@ await UserRoleModel.save([
     import { PostModel } from "./post/post.model";
     import { Sonamu, api } from "sonamu";
 
-    class PostFrame {
+    class PostFrameClass {
       @api({ httpMethod: "POST" })
       async createPost(params: {
         title: string;
@@ -413,7 +413,7 @@ await UserRoleModel.save([
     import { OrderModel, OrderItemModel } from "./models";
     import { Sonamu, api, transactional } from "sonamu";
 
-    class OrderFrame {
+    class OrderFrameClass {
       @api({ httpMethod: "POST" })
       @transactional()
       async createOrder(params: {
@@ -511,7 +511,7 @@ return wdb.transaction(async (trx) => {
 ```typescript
 import { api, transactional } from "sonamu";
 
-class UserFrame {
+class UserFrameClass {
   @api({ httpMethod: "POST" })
   @transactional()
   async createUserWithProfile(params: { email: string; name: string; bio: string }) {

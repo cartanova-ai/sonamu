@@ -35,7 +35,7 @@ interface User {
   createdAt: Date;
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async get(id: number): Promise<User> {
     const rdb = this.getPuri("r");
@@ -63,7 +63,7 @@ class UserModel extends BaseModelClass {
 ### Array
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async list(): Promise<User[]> {
     const rdb = this.getPuri("r");
@@ -81,7 +81,7 @@ class UserModel extends BaseModelClass {
 ### void (No Response)
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "DELETE" })
   @transactional()
   async remove(id: number): Promise<void> {
@@ -103,7 +103,7 @@ class UserModel extends BaseModelClass {
 ### Primitive Types
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   // Return number
   @api({ httpMethod: "GET" })
   async count(): Promise<number> {
@@ -136,7 +136,7 @@ class UserModel extends BaseModelClass {
 ### Creation Result
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   @transactional()
   async create(params: CreateUserParams): Promise<{
@@ -174,7 +174,7 @@ interface PaginatedResponse<T> {
   };
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async list(params: UserListParams): Promise<PaginatedResponse<User>> {
     const rdb = this.getPuri("r");
@@ -234,7 +234,7 @@ interface UserDetailResponse {
   };
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async getDetail(userId: number, currentUserId?: number): Promise<UserDetailResponse> {
     const rdb = this.getPuri("r");
@@ -298,7 +298,7 @@ class UserModel extends BaseModelClass {
 ```typescript
 type UserResponse = { success: true; user: User } | { success: false; error: string };
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async findByEmail(email: string): Promise<UserResponse> {
     const rdb = this.getPuri("r");
@@ -329,7 +329,7 @@ class UserModel extends BaseModelClass {
 ### Nullable Response
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async findByUsername(username: string): Promise<User | null> {
     const rdb = this.getPuri("r");
@@ -368,7 +368,7 @@ interface ErrorResponse {
 
 type ApiResponse<T> = SuccessResponse<T> | ErrorResponse;
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async get(id: number): Promise<ApiResponse<User>> {
     try {
@@ -417,7 +417,7 @@ interface ListResponse<T> {
   hasMore: boolean;
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async list(params: UserListParams): Promise<ListResponse<User>> {
     const rdb = this.getPuri("r");
@@ -449,7 +449,7 @@ class UserModel extends BaseModelClass {
 ### Update Response
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "PUT" })
   @transactional()
   async update(
@@ -496,7 +496,7 @@ interface UserWithRelations {
   }>;
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async getWithRelations(id: number): Promise<UserWithRelations> {
     const rdb = this.getPuri("r");
@@ -546,7 +546,7 @@ interface BatchCreateResponse {
   };
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   @transactional()
   async createBatch(users: CreateUserParams[]): Promise<BatchCreateResponse> {
@@ -595,7 +595,7 @@ interface UserListSubset {
   // Excludes sensitive info like password
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async list(): Promise<UserListSubset[]> {
     const rdb = this.getPuri("r");
@@ -636,7 +636,7 @@ interface ErrorResponse extends BaseResponse {
   };
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async get(id: number): Promise<DataResponse<User>> {
     const rdb = this.getPuri("r");
@@ -658,7 +658,7 @@ class UserModel extends BaseModelClass {
 ### CRUD Response Patterns
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   // Create - Return created ID
   @api({ httpMethod: "POST" })
   @transactional()
@@ -720,7 +720,7 @@ interface UserStatsResponse {
   }>;
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async getStats(): Promise<UserStatsResponse> {
     const rdb = this.getPuri("r");
@@ -775,7 +775,7 @@ class UserModel extends BaseModelClass {
 ### Common Mistakes
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   // ❌ Bad: any type
   @api({ httpMethod: "GET" })
   async get(id: number): Promise<any> {

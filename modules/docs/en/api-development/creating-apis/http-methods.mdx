@@ -29,7 +29,7 @@ Used to retrieve data. Does not modify server state.
 ### Single Resource Retrieval
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async get(id: number): Promise<User> {
     const rdb = this.getPuri("r");
@@ -59,7 +59,7 @@ interface UserListParams {
   sortOrder?: "asc" | "desc";
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async list(params: UserListParams): Promise<{
     users: User[];
@@ -121,7 +121,7 @@ class UserModel extends BaseModelClass {
 ### Retrieving Related Data
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "GET" })
   async getWithProfile(id: number): Promise<{
     user: User;
@@ -176,7 +176,7 @@ interface CreateUserParams {
   role: UserRole;
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   @transactional()
   async create(params: CreateUserParams): Promise<{
@@ -223,7 +223,7 @@ interface RegisterParams {
   };
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   @transactional()
   async register(params: RegisterParams): Promise<{
@@ -259,7 +259,7 @@ class UserModel extends BaseModelClass {
 ### Batch Creation
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "POST" })
   @transactional()
   async createBatch(users: CreateUserParams[]): Promise<{
@@ -315,7 +315,7 @@ interface UpdateUserParams {
   bio: string | null;
 }
 
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "PUT" })
   @transactional()
   async update(id: number, params: UpdateUserParams): Promise<void> {
@@ -345,7 +345,7 @@ class UserModel extends BaseModelClass {
 ### Partial Update (PATCH Style)
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "PUT" })
   @transactional()
   async updatePartial(id: number, params: Partial<UpdateUserParams>): Promise<void> {
@@ -379,7 +379,7 @@ class UserModel extends BaseModelClass {
 ### Status Change
 
 ```typescript
-class OrderModel extends BaseModelClass {
+class OrderModelClass extends BaseModelClass {
   @api({ httpMethod: "PUT" })
   @transactional()
   async updateStatus(
@@ -429,7 +429,7 @@ Used to delete resources.
 ### Single Deletion
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "DELETE" })
   @transactional()
   async remove(id: number): Promise<void> {
@@ -453,7 +453,7 @@ class UserModel extends BaseModelClass {
 ### Soft Delete
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "DELETE" })
   @transactional()
   async softDelete(id: number): Promise<void> {
@@ -493,7 +493,7 @@ class UserModel extends BaseModelClass {
 ### Delete With Related Data
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "DELETE" })
   @transactional()
   async removeWithRelations(id: number): Promise<void> {
@@ -520,7 +520,7 @@ class UserModel extends BaseModelClass {
 ### Batch Deletion
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   @api({ httpMethod: "DELETE" })
   @transactional()
   async removeBatch(ids: number[]): Promise<{
@@ -590,7 +590,7 @@ flowchart TD
 ### Good Examples
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   // ✅ GET: Retrieval
   @api({ httpMethod: "GET" })
   async list(): Promise<User[]> {
@@ -620,7 +620,7 @@ class UserModel extends BaseModelClass {
 ### Bad Examples
 
 ```typescript
-class UserModel extends BaseModelClass {
+class UserModelClass extends BaseModelClass {
   // ❌ Using GET to modify data
   @api({ httpMethod: "GET" })
   async deleteUser(id: number): Promise<void> {

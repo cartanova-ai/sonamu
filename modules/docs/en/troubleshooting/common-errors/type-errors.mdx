@@ -201,11 +201,17 @@ BaseModel's auto-generated method types are not properly applied.
 
 ```json
 {
-  "properties": {
-    "id": { "type": "id" },
-    "email": { "type": "string" },
-    "name": { "type": "string" }
-  }
+  "id": "User",
+  "table": "users",
+  "title": "User",
+  "props": [
+    { "name": "id", "type": "integer" },
+    { "name": "email", "type": "string" },
+    { "name": "name", "type": "string" }
+  ],
+  "indexes": [],
+  "subsets": { "A": ["id", "email", "name"] },
+  "enums": {}
 }
 ```
 
