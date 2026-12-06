@@ -332,7 +332,8 @@ export const UserAsyncIdConfig: AsyncIdConfig<
   UserListParams // TListParams - 검색 파라미터 타입
 > = {
   placeholderKey: "user.placeholder",
-  useList: UserService.useList,
+  listQueryOptions: UserService.getUsersQueryOptions,
+  listInfiniteQueryOptions: UserService.getUsersInfiniteQueryOptions,
 };
 ```
 

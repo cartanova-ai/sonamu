@@ -289,7 +289,7 @@ export const use${inflection.camelize(hookName)} = ${typeParamsDef}(${paramsDef}
           `.trim(),
           );
 
-          // infiniteQueryOptions + useInfiniteQuery (AsyncIdConfig.useListInfinite 대상 조건)
+          // infiniteQueryOptions + useInfiniteQuery (AsyncIdConfig.listInfiniteQueryOptions 대상 조건)
           // 조건: resourceName이 복수형이고 methodName === "findMany"
           const resourceName = api.options.resourceName;
           const isInfiniteTarget =
@@ -425,10 +425,8 @@ ${functions.join("\n\n")}
       });
 
       if (listApi) {
-        // resourceName에서 hook 이름 생성 (기존 로직과 동일)
-        const hookName = inflection.camelize(assertDefined(listApi.options.resourceName), true);
-        const useHookName = `use${inflection.camelize(hookName)}`;
-        const useHookInfiniteName = `${useHookName}Infinite`;
+        // 위 1.에서 만든 함수 이름(get + resourceName)과 같아야 함
+        const methodName = `get${inflection.camelize(assertDefined(listApi.options.resourceName))}`;
 
         // ListParams 타입명 구성
         const listParamsType = `${names.capital}ListParams`;
@@ -438,8 +436,8 @@ ${functions.join("\n\n")}
 // AsyncIdConfig: ${names.capital}
 export const ${names.capital}AsyncIdConfig: AsyncIdConfig<${names.capital}SubsetKey, ${names.capital}SubsetMapping, ${listParamsType}> = {
   placeholderKey: "entity.${names.capital}",
-  useList: ${names.capital}Service.${useHookName},
-  useListInfinite: ${names.capital}Service.${useHookInfiniteName},
+  listQueryOptions: ${names.capital}Service.${methodName}QueryOptions,
+  listInfiniteQueryOptions: ${names.capital}Service.${methodName}InfiniteQueryOptions,
 };
           `.trim(),
         );

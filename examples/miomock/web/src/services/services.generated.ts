@@ -2097,8 +2097,8 @@ export const AuditEventAsyncIdConfig: AsyncIdConfig<
   AuditEventListParams
 > = {
   placeholderKey: "entity.AuditEvent",
-  useList: AuditEventService.useAuditEvents,
-  useListInfinite: AuditEventService.useAuditEventsInfinite,
+  listQueryOptions: AuditEventService.getAuditEventsQueryOptions,
+  listInfiniteQueryOptions: AuditEventService.getAuditEventsInfiniteQueryOptions,
 };
 
 // AsyncIdConfig: AuditLog
@@ -2108,8 +2108,8 @@ export const AuditLogAsyncIdConfig: AsyncIdConfig<
   AuditLogListParams
 > = {
   placeholderKey: "entity.AuditLog",
-  useList: AuditLogService.useAuditLogs,
-  useListInfinite: AuditLogService.useAuditLogsInfinite,
+  listQueryOptions: AuditLogService.getAuditLogsQueryOptions,
+  listInfiniteQueryOptions: AuditLogService.getAuditLogsInfiniteQueryOptions,
 };
 
 // AsyncIdConfig: Company
@@ -2119,8 +2119,8 @@ export const CompanyAsyncIdConfig: AsyncIdConfig<
   CompanyListParams
 > = {
   placeholderKey: "entity.Company",
-  useList: CompanyService.useCompanies,
-  useListInfinite: CompanyService.useCompaniesInfinite,
+  listQueryOptions: CompanyService.getCompaniesQueryOptions,
+  listInfiniteQueryOptions: CompanyService.getCompaniesInfiniteQueryOptions,
 };
 
 // AsyncIdConfig: Department
@@ -2130,8 +2130,8 @@ export const DepartmentAsyncIdConfig: AsyncIdConfig<
   DepartmentListParams
 > = {
   placeholderKey: "entity.Department",
-  useList: DepartmentService.useDepartments,
-  useListInfinite: DepartmentService.useDepartmentsInfinite,
+  listQueryOptions: DepartmentService.getDepartmentsQueryOptions,
+  listInfiniteQueryOptions: DepartmentService.getDepartmentsInfiniteQueryOptions,
 };
 
 // AsyncIdConfig: Employee
@@ -2141,15 +2141,15 @@ export const EmployeeAsyncIdConfig: AsyncIdConfig<
   EmployeeListParams
 > = {
   placeholderKey: "entity.Employee",
-  useList: EmployeeService.useEmployees,
-  useListInfinite: EmployeeService.useEmployeesInfinite,
+  listQueryOptions: EmployeeService.getEmployeesQueryOptions,
+  listInfiniteQueryOptions: EmployeeService.getEmployeesInfiniteQueryOptions,
 };
 
 // AsyncIdConfig: File
 export const FileAsyncIdConfig: AsyncIdConfig<FileSubsetKey, FileSubsetMapping, FileListParams> = {
   placeholderKey: "entity.File",
-  useList: FileService.useFiles,
-  useListInfinite: FileService.useFilesInfinite,
+  listQueryOptions: FileService.getFilesQueryOptions,
+  listInfiniteQueryOptions: FileService.getFilesInfiniteQueryOptions,
 };
 
 // AsyncIdConfig: Milestone
@@ -2159,8 +2159,8 @@ export const MilestoneAsyncIdConfig: AsyncIdConfig<
   MilestoneListParams
 > = {
   placeholderKey: "entity.Milestone",
-  useList: MilestoneService.useMilestones,
-  useListInfinite: MilestoneService.useMilestonesInfinite,
+  listQueryOptions: MilestoneService.getMilestonesQueryOptions,
+  listInfiniteQueryOptions: MilestoneService.getMilestonesInfiniteQueryOptions,
 };
 
 // AsyncIdConfig: Project
@@ -2170,8 +2170,8 @@ export const ProjectAsyncIdConfig: AsyncIdConfig<
   ProjectListParams
 > = {
   placeholderKey: "entity.Project",
-  useList: ProjectService.useProjects,
-  useListInfinite: ProjectService.useProjectsInfinite,
+  listQueryOptions: ProjectService.getProjectsQueryOptions,
+  listInfiniteQueryOptions: ProjectService.getProjectsInfiniteQueryOptions,
 };
 
 // AsyncIdConfig: SyncFixture
@@ -2181,20 +2181,20 @@ export const SyncFixtureAsyncIdConfig: AsyncIdConfig<
   SyncFixtureListParams
 > = {
   placeholderKey: "entity.SyncFixture",
-  useList: SyncFixtureService.useSyncFixtures,
-  useListInfinite: SyncFixtureService.useSyncFixturesInfinite,
+  listQueryOptions: SyncFixtureService.getSyncFixturesQueryOptions,
+  listInfiniteQueryOptions: SyncFixtureService.getSyncFixturesInfiniteQueryOptions,
 };
 
 // AsyncIdConfig: Tag
 export const TagAsyncIdConfig: AsyncIdConfig<TagSubsetKey, TagSubsetMapping, TagListParams> = {
   placeholderKey: "entity.Tag",
-  useList: TagService.useTags,
-  useListInfinite: TagService.useTagsInfinite,
+  listQueryOptions: TagService.getTagsQueryOptions,
+  listInfiniteQueryOptions: TagService.getTagsInfiniteQueryOptions,
 };
 
 // AsyncIdConfig: User
 export const UserAsyncIdConfig: AsyncIdConfig<UserSubsetKey, UserSubsetMapping, UserListParams> = {
   placeholderKey: "entity.User",
-  useList: UserService.useUsers,
-  useListInfinite: UserService.useUsersInfinite,
+  listQueryOptions: UserService.getUsersQueryOptions,
+  listInfiniteQueryOptions: UserService.getUsersInfiniteQueryOptions,
 };

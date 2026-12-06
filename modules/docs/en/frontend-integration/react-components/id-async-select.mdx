@@ -332,7 +332,8 @@ export const UserAsyncIdConfig: AsyncIdConfig<
   UserListParams // TListParams - Search parameter types
 > = {
   placeholderKey: "user.placeholder",
-  useList: UserService.useList,
+  listQueryOptions: UserService.getUsersQueryOptions,
+  listInfiniteQueryOptions: UserService.getUsersInfiniteQueryOptions,
 };
 ```
 
