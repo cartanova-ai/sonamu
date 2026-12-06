@@ -255,6 +255,7 @@ function useSelectCommon<Item>(
   const selectedValues = props.multiple ? props.value : undefined;
   const selectedValue = props.multiple ? undefined : props.value;
   const renderItem = props.renderItem;
+  const asyncLoading = isAsync && "loading" in props && props.loading === true;
 
   // native select 연결
   const selectRef = useRef<HTMLSelectElement>(null);
@@ -356,10 +357,22 @@ function useSelectCommon<Item>(
         }
       }
 
+      // async 모드에서 라벨을 아직 불러오는 중이면 값(id)을 그대로 비추지 않고 흐린 자리만 둡니다.
+      // 다 불러왔는데도 라벨이 없을 때(지워진 행 등)만 아래 폴백으로 값을 보입니다.
+      if (asyncLoading) {
+        return (
+          <span
+            aria-busy="true"
+            data-label-pending=""
+            className="inline-block h-4 w-16 animate-pulse rounded-md bg-muted align-middle"
+          />
+        );
+      }
+
       // 마지막 폴백: String 변환
       return String(value);
     },
-    [renderItem, normalizedItems, isAsync, cachedLabels, getKeyForValue],
+    [renderItem, normalizedItems, isAsync, asyncLoading, cachedLabels, getKeyForValue],
   );
 
   // 검색어 변경
