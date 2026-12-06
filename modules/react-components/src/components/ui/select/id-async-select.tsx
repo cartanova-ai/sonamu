@@ -44,8 +44,8 @@ type ConfigRow<TSubsetKey extends string, TSubsetMapping> = TSubsetMapping[TSubs
   object;
 
 // 생성된 queryOptions 중 이 컴포넌트가 쓰는 칸만 적습니다.
-// 생성된 queryKey는 모델마다 모양이 달라 UseQueryOptions<…, QueryKey>에 그대로 대입되지 않으므로,
-// queryFn을 메서드 꼴로 적어 문맥(queryKey) 타입을 느슨하게 받습니다.
+// 생성된 queryKey는 모델마다 모양이 달라 UseQueryOptions<…, QueryKey>에 그대로 대입되지 않고,
+// 엔티티별 config를 기본 AsyncIdConfig로도 받아야 하므로, 함수 칸은 메서드 꼴로 적어 느슨하게(양방향) 받습니다.
 type ListQueryOptions<Row> = {
   queryKey: QueryKey;
   queryFn?(context: QueryFunctionContext): ListData<Row> | Promise<ListData<Row>>;
@@ -54,7 +54,9 @@ type ListInfiniteQueryOptions<Row> = {
   queryKey: QueryKey;
   queryFn?(context: QueryFunctionContext<QueryKey, number>): ListData<Row> | Promise<ListData<Row>>;
   initialPageParam: number;
-  getNextPageParam: GetNextPageParamFunction<number, ListData<Row>>;
+  getNextPageParam(
+    ...args: Parameters<GetNextPageParamFunction<number, ListData<Row>>>
+  ): ReturnType<GetNextPageParamFunction<number, ListData<Row>>>;
   // select로 rows/total이 평탄화되어 내려옵니다.
   select?(data: InfiniteData<ListData<Row>, number>): ListData<Row>;
 };
