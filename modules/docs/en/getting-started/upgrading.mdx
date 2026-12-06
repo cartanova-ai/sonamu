@@ -3,6 +3,48 @@ title: "Upgrading"
 description: "Changes required when upgrading Sonamu"
 ---
 
+## 0.15.1
+
+Upgrade `sonamu` to `^0.15.1` and, on the web side, `@sonamu-kit/react-components` to `^0.6.1` together. `@sonamu-kit/cli` stays at 0.5.0.
+
+### Breaking: `AsyncIdConfig` takes queryOptions instead of hooks
+
+Closing one `IdAsyncSelect` used to reset every infinite list query with the same subset name, whatever its entity or params, so other fields on the same screen refetched their lists. To touch only the query key of the field being closed, the two hook fields of `AsyncIdConfig`, `useList` and `useListInfinite`, are replaced by `listQueryOptions` and `listInfiniteQueryOptions`, two functions that return TanStack Query queryOptions.
+
+After upgrading both packages, run `sonamu sync --force`. When only the version changes and entity.json stays the same, `sonamu sync` does not regenerate code, so `--force` is required. In `services.generated.ts`, the two fields of each `{Entity}AsyncIdConfig` change. Service hooks such as `useUsers` and `useUsersInfinite` are still generated.
+
+```ts
+// Before
+export const UserAsyncIdConfig: AsyncIdConfig<UserSubsetKey, UserSubsetMapping, UserListParams> = {
+  placeholderKey: "entity.User",
+  useList: UserService.useUsers,
+  useListInfinite: UserService.useUsersInfinite,
+};
+// After
+export const UserAsyncIdConfig: AsyncIdConfig<UserSubsetKey, UserSubsetMapping, UserListParams> = {
+  placeholderKey: "entity.User",
+  listQueryOptions: UserService.getUsersQueryOptions,
+  listInfiniteQueryOptions: UserService.getUsersInfiniteQueryOptions,
+};
+```
+
+The generated configs must match the installed `@sonamu-kit/react-components`. If old configs remain because you upgraded only react-components or upgraded both without running `--force`, or if you regenerated the configs but left react-components at 0.6.0, each `{Entity}AsyncIdConfig` in `services.generated.ts` fails type checking, and `IdAsyncSelect` throws on render because it calls a field the config does not have.
+
+Since the type has changed, replace any remaining references to the old shape (`useList`, `useListInfinite`) with the new fields.
+
+- If your code called the hook fields of a config directly, pass the result of the new fields to `useQuery` or `useInfiniteQuery` instead. `enabled`, formerly the hook's third argument, goes into the options. `data.rows` and `data.total` from `useInfiniteQuery` stay the same.
+
+  ```ts
+  // Before
+  const { data } = config.useList("A", params, { enabled });
+  // After
+  const { data } = useQuery({ ...config.listQueryOptions("A", params), enabled });
+  ```
+
+- If you wrote an `AsyncIdConfig` by hand, pass `get{Resource}QueryOptions` and `get{Resource}InfiniteQueryOptions` instead of the hooks.
+
+Closing an `IdAsyncSelect` now keeps only the first page of that field's list and leaves other fields' lists alone. On open, the field's list refetches only when it is stale, with the current list kept on screen.
+
 ## 0.15.0
 
 Upgrade `sonamu` to `^0.15.0` and, on the web side, `@sonamu-kit/react-components` to `^0.6.0` together. Also upgrade `@sonamu-kit/cli` in the API package to 0.5.0, whose peer range is `sonamu` `^0.15.0`.

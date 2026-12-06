@@ -3,6 +3,48 @@ title: "업그레이드 안내"
 description: "Sonamu 버전을 올릴 때 필요한 변경 사항"
 ---
 
+## 0.15.1
+
+`sonamu`를 `^0.15.1`로, 웹의 `@sonamu-kit/react-components`를 `^0.6.1`로 함께 올리세요. `@sonamu-kit/cli`는 0.5.0 그대로 씁니다.
+
+### 깨지는 변경: `AsyncIdConfig`가 훅 대신 queryOptions를 받음
+
+`IdAsyncSelect` 하나를 닫으면 subset 이름이 같은 무한 목록 쿼리를 엔티티와 조건을 가리지 않고 모두 초기화해서, 같은 화면의 다른 칸까지 목록을 다시 불러왔습니다. 닫은 칸의 쿼리 키만 다루도록 `AsyncIdConfig`의 `useList`·`useListInfinite`(훅) 두 칸을 `listQueryOptions`·`listInfiniteQueryOptions`(TanStack Query의 queryOptions를 돌려주는 함수) 두 칸으로 바꿨습니다.
+
+두 패키지를 올린 뒤 `sonamu sync --force`를 실행하세요. 버전만 올리면 entity.json이 그대로인 프로젝트는 `sonamu sync`가 생성 코드를 다시 만들지 않으므로 `--force`가 필요합니다. `services.generated.ts`에서 `{Entity}AsyncIdConfig`의 두 칸이 바뀝니다. `useUsers`·`useUsersInfinite` 같은 서비스 훅은 그대로 생성됩니다.
+
+```ts
+// 전
+export const UserAsyncIdConfig: AsyncIdConfig<UserSubsetKey, UserSubsetMapping, UserListParams> = {
+  placeholderKey: "entity.User",
+  useList: UserService.useUsers,
+  useListInfinite: UserService.useUsersInfinite,
+};
+// 후
+export const UserAsyncIdConfig: AsyncIdConfig<UserSubsetKey, UserSubsetMapping, UserListParams> = {
+  placeholderKey: "entity.User",
+  listQueryOptions: UserService.getUsersQueryOptions,
+  listInfiniteQueryOptions: UserService.getUsersInfiniteQueryOptions,
+};
+```
+
+생성된 config와 설치된 `@sonamu-kit/react-components`가 맞아야 합니다. react-components만 올렸거나 둘 다 올리고 `--force`를 실행하지 않아 옛 config가 남은 경우, 반대로 새 config를 만들고 react-components를 0.6.0에 둔 경우에는 `services.generated.ts`의 `{Entity}AsyncIdConfig`가 타입 검사에서 오류가 나고, `IdAsyncSelect`는 config에 없는 칸을 함수로 부르므로 렌더링 때 오류가 납니다.
+
+타입이 바뀌었으니, 옛 모양(`useList`·`useListInfinite`)을 참조하는 곳이 남아 있으면 새 칸으로 바꾸세요.
+
+- config의 훅 칸을 직접 부르던 코드는 `useQuery`·`useInfiniteQuery`에 새 칸의 결과를 넘기세요. 훅의 세 번째 인자로 주던 `enabled`는 옵션에 함께 넣습니다. `useInfiniteQuery` 결과의 `data.rows`·`data.total`은 그대로입니다.
+
+  ```ts
+  // 전
+  const { data } = config.useList("A", params, { enabled });
+  // 후
+  const { data } = useQuery({ ...config.listQueryOptions("A", params), enabled });
+  ```
+
+- `AsyncIdConfig`를 손으로 만든 곳이 있다면 훅 대신 `get{Resource}QueryOptions`·`get{Resource}InfiniteQueryOptions`를 넣으세요.
+
+이제 `IdAsyncSelect`를 닫으면 그 칸의 목록만 첫 페이지까지 남기고, 다른 칸의 목록은 건드리지 않습니다. 열 때는 그 칸의 목록이 오래된(stale) 경우에만, 보이던 목록을 둔 채 다시 불러옵니다.
+
 ## 0.15.0
 
 `sonamu`를 `^0.15.0`으로, 웹의 `@sonamu-kit/react-components`를 `^0.6.0`으로 함께 올리세요. API 패키지의 `@sonamu-kit/cli`도 `sonamu` `^0.15.0`을 peer로 받는 0.5.0으로 올리세요.
