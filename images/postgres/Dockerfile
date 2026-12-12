@@ -1,4 +1,4 @@
-FROM pgvector/pgvector:pg18
+FROM pgvector/pgvector:0.8.7-pg18-bookworm
 
 # PGroonga + TokenMecab 설치
 RUN apt-get update && \
