@@ -45,6 +45,7 @@ export const operatorsByPropType = {
   boolean: ["eq", "ne", "isNull", "isNotNull"],
   date: ["eq", "ne", "before", "after", "between", "isNull", "isNotNull"],
   datetime: ["eq", "ne", "before", "after", "between", "isNull", "isNotNull"],
+  plainDate: ["eq", "ne", "before", "after", "between", "isNull", "isNotNull"],
   enum: ["eq", "ne", "in", "notIn", "isNull", "isNotNull"],
   json: ["isNull", "isNotNull"],
 } as const;
@@ -57,6 +58,7 @@ export const defaultOperatorByPropType = {
   boolean: "eq",
   date: "eq",
   datetime: "eq",
+  plainDate: "eq",
   enum: "eq",
   json: "isNull",
 } as const;

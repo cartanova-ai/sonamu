@@ -1035,6 +1035,11 @@ class PostgreSQLSchemaReaderClass {
       }; // DateProp → timestamptz
     }
 
+    // 시간 없는 날짜
+    if (udt_name === "date" && singleOrArray === "") {
+      return { type: "plainDate" };
+    }
+
     // JSON
     if (udt_name === "json" || udt_name === "jsonb") {
       return { type: "json" };

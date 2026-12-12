@@ -104,6 +104,7 @@ export function EntityPropModal({
     "boolean[]",
     "date",
     "date[]",
+    "plainDate",
     "uuid",
     "uuid[]",
     "json",

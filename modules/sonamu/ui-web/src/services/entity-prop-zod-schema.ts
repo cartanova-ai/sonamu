@@ -119,6 +119,9 @@ export namespace EntityPropZodSchema {
   export const DateProp = CommonProp.extend({
     type: z.literal("date"),
   });
+  export const PlainDateProp = CommonProp.extend({
+    type: z.literal("plainDate"),
+  });
   export const JsonProp = CommonProp.extend({
     type: z.literal("json"),
     id: z.string(),
@@ -208,6 +211,8 @@ export namespace EntityPropZodSchema {
           return EntityPropZodSchema.NumericProp;
         case "date":
           return EntityPropZodSchema.DateProp;
+        case "plainDate":
+          return EntityPropZodSchema.PlainDateProp;
         case "json":
           return EntityPropZodSchema.JsonProp;
         case "boolean":

@@ -1764,7 +1764,8 @@ describe("zod-converter", () => {
         ["Date type", z.date(), "createdAt", "datetime"], // z.date() → "datetime"
 
         // String 타입 - 키 이름에 따라 다른 renderType
-        ["String ending with date", z.string(), "birthdate", "string-date"], // "date"로 끝남 → 날짜
+        ["ISO date string", z.iso.date(), "birthday", "string-date"], // 형식이 ISO 날짜 → 날짜
+        ["String ending with date", z.string(), "update", "string-plain"], // 이름이 아니라 형식으로 판정
         ["String plain", z.string(), "name", "string-plain"], // 일반 문자열
 
         // Number 타입 - 키 이름에 따라 다른 renderType

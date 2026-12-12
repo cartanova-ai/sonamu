@@ -453,6 +453,7 @@ export const projectSubsetQueries = {
       status: "projects.status",
       description: "projects.description",
       budget: "projects.budget",
+      start_date: "projects.start_date",
       deadline: "projects.deadline",
       image_urls: "projects.image_urls",
     });

@@ -250,6 +250,7 @@ export function projectParams(
     description: null,
     budget: null,
     deadline: null,
+    start_date: null,
     image_urls: null,
     employee_ids: options.employeeIds ?? [],
     tag_ids: options.tagIds ?? [],

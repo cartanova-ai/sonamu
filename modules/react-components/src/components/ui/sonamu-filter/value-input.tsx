@@ -2,6 +2,7 @@ import { useSonamuBaseContext } from "../../../contexts/sonamu-context";
 import { DateInput } from "../date-input";
 import { DatePicker } from "../date-picker";
 import { Input } from "../input";
+import { PlainDateInput } from "../plain-date-input";
 import { RangeNumberInput } from "../range-number-input";
 import { EnumSelect } from "../select/enum-select";
 import { TagInput } from "../tag-input";
@@ -29,6 +30,15 @@ function numberRange(value: ValueInputProps["value"]): [number | undefined, numb
   return [
     parsedStart.success ? parsedStart.data : undefined,
     parsedEnd.success ? parsedEnd.data : undefined,
+  ];
+}
+
+function plainDateRange(value: ValueInputProps["value"]): [string | null, string | null] {
+  if (!Array.isArray(value)) return [null, null];
+  const [start, end] = value;
+  return [
+    stringValueSchema.safeParse(start).data ?? null,
+    stringValueSchema.safeParse(end).data ?? null,
   ];
 }
 
@@ -106,6 +116,26 @@ export function ValueInput({ propType, operator, value, onChange, fieldMeta }: V
         </div>
       );
     }
+    if (propType === "plainDate") {
+      const [start, end] = plainDateRange(value);
+      return (
+        <div className="flex items-center gap-2">
+          <PlainDateInput
+            value={start}
+            onValueChange={(v) => onChange([v ?? undefined, end ?? undefined])}
+            placeholder={SD("rc.sonamuFilter.startDate")}
+            className="flex-1"
+          />
+          <span className="text-muted-foreground">~</span>
+          <PlainDateInput
+            value={end}
+            onValueChange={(v) => onChange([start ?? undefined, v ?? undefined])}
+            placeholder={SD("rc.sonamuFilter.endDate")}
+            className="flex-1"
+          />
+        </div>
+      );
+    }
   }
 
   // enum: EnumSelect (단일)
@@ -124,6 +154,16 @@ export function ValueInput({ propType, operator, value, onChange, fieldMeta }: V
   if (propType === "date" || propType === "datetime") {
     return (
       <DatePicker value={value instanceof Date ? value : undefined} onValueChange={onChange} />
+    );
+  }
+
+  // plainDate: "YYYY-MM-DD" 문자열 그대로
+  if (propType === "plainDate") {
+    return (
+      <PlainDateInput
+        value={stringValueSchema.safeParse(value).data ?? null}
+        onValueChange={(v) => onChange(v ?? undefined)}
+      />
     );
   }
 

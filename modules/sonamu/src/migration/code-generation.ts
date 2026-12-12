@@ -957,6 +957,8 @@ function genNormalColumnDefinition(column: MigrationColumn): string {
   } else if (column.type === "date") {
     // date
     chains.push(`timestamp(${columnName}, { useTz: true, precision: ${column.precision ?? 3} })`);
+  } else if (column.type === "plainDate") {
+    chains.push(`date(${columnName})`);
   } else if (column.type === "json") {
     // json
     chains.push(`jsonb(${columnName})`);
@@ -1029,6 +1031,8 @@ function getPgTypeForColumn(column: MigrationColumn): string {
       return `numeric(${column.precision}, ${column.scale})`;
     case "date":
       return "timestamptz";
+    case "plainDate":
+      return "date";
     case "json":
       return "jsonb";
     case "vector":

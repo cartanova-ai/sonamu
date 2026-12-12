@@ -188,6 +188,7 @@ export const operatorsByPropType = {
   boolean: ["eq", "ne", "isNull", "isNotNull"],
   date: ["eq", "ne", "before", "after", "between", "isNull", "isNotNull"],
   datetime: ["eq", "ne", "before", "after", "between", "isNull", "isNotNull"],
+  plainDate: ["eq", "ne", "before", "after", "between", "isNull", "isNotNull"],
   enum: ["eq", "ne", "in", "notIn", "isNull", "isNotNull"],
   json: ["isNull", "isNotNull"],
 } as const;
@@ -200,6 +201,7 @@ export const defaultOperatorByPropType = {
   boolean: "eq",
   date: "eq",
   datetime: "eq",
+  plainDate: "eq",
   enum: "eq",
   json: "isNull",
 } as const;
@@ -245,21 +247,28 @@ export type FilterCondition<T> =
  * 필터 쿼리
  * 엔티티의 각 필드에 대한 필터 조건 정의
  */
-export type FilterQuery<TEntity, TNumericKeys extends keyof TEntity = never> = {
+export type FilterQuery<
+  TEntity,
+  TNumericKeys extends keyof TEntity = never,
+  TPlainDateKeys extends keyof TEntity = never,
+> = {
   [K in keyof TEntity]?: K extends TNumericKeys
     ? ConditionForOperators<NonNullable<TEntity[K]>, OperatorForPropType<"numeric">>
-    : FilterCondition<TEntity[K]>;
+    : K extends TPlainDateKeys
+      ? ConditionForOperators<NonNullable<TEntity[K]>, OperatorForPropType<"plainDate">>
+      : FilterCondition<TEntity[K]>;
 };
 
 /**
  * Sonamu 필터 적용 타입
- * Entity에서 제외할 필드와 numeric 필드를 받아서 최종 FilterQuery 타입을 생성
+ * Entity에서 제외할 필드와, 문자열로 오가는 numeric·plainDate 필드를 받아서 최종 FilterQuery 타입을 생성
  */
 export type ApplySonamuFilter<
   TEntity,
   TOmitKeys extends keyof TEntity = never,
   TNumericKeys extends Exclude<keyof TEntity, TOmitKeys> = never,
-> = FilterQuery<Omit<TEntity, TOmitKeys>, TNumericKeys>;
+  TPlainDateKeys extends Exclude<keyof TEntity, TOmitKeys> = never,
+> = FilterQuery<Omit<TEntity, TOmitKeys>, TNumericKeys, TPlainDateKeys>;
 
 /**
  * 필드명과 값을 기반으로 FilterPropType을 추론

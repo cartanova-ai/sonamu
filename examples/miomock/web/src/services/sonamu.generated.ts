@@ -467,6 +467,7 @@ export const ProjectBaseSchema = z.object({
   description: z.string().nullable(),
   budget: z.string().nullable().meta({ SonamuPropType: "numeric" }),
   deadline: z.date().nullable(),
+  start_date: z.iso.date().nullable().meta({ SonamuPropType: "plainDate" }),
   // tags: ManyToMany Tag
   image_urls: SonamuFileArraySchema.nullable(),
   virtual_test: NumberType.nullable(),
@@ -481,6 +482,7 @@ export type ProjectBaseSchema = z.infer<typeof ProjectBaseSchema> & {
     "description",
     "budget",
     "deadline",
+    "start_date",
     "tags_id",
     "image_urls",
     "virtual_test",
@@ -901,10 +903,12 @@ export const ProjectBaseListParams = z
             | "status"
             | "description"
             | "budget"
+            | "start_date"
             | "image_urls"
             | "textsearchable_index_col"
           >,
-          "budget"
+          "budget",
+          "start_date"
         >
       >(),
     created_at: z.date(),
@@ -912,6 +916,7 @@ export const ProjectBaseListParams = z
     status: ProjectStatus,
     description: z.string().nullable(),
     budget: z.string().nullable().meta({ SonamuPropType: "numeric" }),
+    start_date: z.iso.date().nullable().meta({ SonamuPropType: "plainDate" }),
     image_urls: SonamuFileArraySchema.nullable(),
     textsearchable_index_col: z.string(),
   })
@@ -1367,6 +1372,7 @@ export const ProjectSubsetA = z.object({
   status: ProjectStatus.meta({ title: "상태" }),
   description: z.string().nullable().meta({ title: "설명" }),
   budget: z.string().nullable().meta({ title: "예산", SonamuPropType: "numeric" }),
+  start_date: z.iso.date().nullable().meta({ title: "시작일", SonamuPropType: "plainDate" }),
   deadline: z.date().nullable().meta({ title: "마감일시" }),
   image_urls: SonamuFileArraySchema.nullable().meta({ title: "이미지URLS" }),
   virtual_test: NumberType.nullable().meta({ title: "virtual prop test" }),

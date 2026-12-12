@@ -129,7 +129,7 @@
   },
   {
     "path": "api/src/application/project/project.entity.json",
-    "checksum": "086b820329831880902da36169e2bae4a7d5ae79"
+    "checksum": "6a43ec113d4f64a23ead196dd3e4108dcb281f4f"
   },
   {
     "path": "api/src/application/project/project.model.ts",
@@ -157,11 +157,11 @@
   },
   {
     "path": "api/src/application/sonamu.generated.sso.ts",
-    "checksum": "6efb990db4b6a5c8fc3b75751b766a936d4fb8f0"
+    "checksum": "c39215c45bca403c0471536a859458c3c38eb4bf"
   },
   {
     "path": "api/src/application/sonamu.generated.ts",
-    "checksum": "1b373dcb304b2d5df28258f55055e5de8d2df3b1"
+    "checksum": "4b58b52b5092530f2ace590aabe973bc22ed86cd"
   },
   {
     "path": "api/src/application/sonamu.validators.generated.ts",
@@ -253,7 +253,7 @@
   },
   {
     "path": "api/src/i18n/sd.generated.ts",
-    "checksum": "0fb2eccb25a3e760ca760a27fa28eb015587e6b9"
+    "checksum": "1c7f096d2d211f30f3c5656dc7a39ad58c82ca72"
   },
   {
     "path": "api/src/sonamu.config.ts",
@@ -273,7 +273,7 @@
   },
   {
     "path": "web/src/i18n/sd.generated.ts",
-    "checksum": "04bcd34328c41708951c8e684213de0c0bf0d545"
+    "checksum": "54beda73575d1945bea3bdf352df67d6f9b71a02"
   },
   {
     "path": "web/src/services/account/account.types.ts",
@@ -337,7 +337,7 @@
   },
   {
     "path": "web/src/services/sonamu.generated.ts",
-    "checksum": "d0acf8427e44385570aa3432e0e94e4d480c737c"
+    "checksum": "f587043aa9486e39807fe802163d329f5d26badd"
   },
   {
     "path": "web/src/services/sync-fixture/sync-fixture.types.ts",

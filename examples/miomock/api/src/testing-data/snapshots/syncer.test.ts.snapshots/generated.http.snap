@@ -241,6 +241,7 @@ GET {{baseUrl}}/api/project/findMany
 	&rawParams[status]=planning
 	&rawParams[description]=
 	&rawParams[budget]=
+	&rawParams[start_date]=
 	&rawParams[image_urls]=
 	&rawParams[textsearchable_index_col]=TEXTSEARCHABLE_INDEX_COL
 Content-Type: application/json
@@ -260,6 +261,7 @@ Content-Type: application/json
       "description": null,
       "budget": null,
       "deadline": null,
+      "start_date": null,
       "image_urls": null,
       "employee_ids": [
         0

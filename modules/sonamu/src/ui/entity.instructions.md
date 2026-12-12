@@ -125,14 +125,17 @@
 { "name": "flags", "type": "boolean[]", "title": "플래그 목록" }
 ```
 
-### 5. Date / Date[]
+### 5. Date / Date[] / PlainDate
 
 ```json
 { "name": "created_at", "type": "date", "title": "등록일시", "dbDefault": "CURRENT_TIMESTAMP" }
-{ "name": "holidays", "type": "date[]", "title": "휴일 목록" }
+{ "name": "alarm_times", "type": "date[]", "title": "알림 시각 목록" }
+{ "name": "order_date", "type": "plainDate", "title": "주문일" }
 ```
 
-- PostgreSQL의 `timestamptz` 타입으로 매핑됨
+- `date`, `date[]`: 시각. PostgreSQL의 `timestamptz` 타입으로 매핑되고 TS에서는 `Date`
+- `plainDate`: 시간 없는 날짜(주문일·전표일·생일처럼 문서에 적힌 날짜). PostgreSQL의 `date` 타입으로 매핑되고 TS·JSON에서는 `"2026-12-31"` 같은 문자열
+  - 날짜만 뜻 있는 값을 `date`에 담으면 보는 시간대에 따라 하루가 밀립니다. 이런 값은 `plainDate`를 씁니다.
 
 ### 6. Number / Number[]
 
@@ -358,7 +361,7 @@
 | integer, integer[], bigInteger, bigInteger[] | -                                                 |
 | string, string[]                             | - (length는 optional)                             |
 | boolean, boolean[]                           | -                                                 |
-| date, date[]                                 | -                                                 |
+| date, date[], plainDate                      | -                                                 |
 | number, number[]                             | - (precision, scale, numberType는 optional)       |
 | numeric, numeric[]                           | - (precision, scale는 optional)                   |
 | uuid, uuid[]                                 | -                                                 |

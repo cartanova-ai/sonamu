@@ -27,6 +27,7 @@ describe("검색 비활성화", () => {
           description: null,
           budget: null,
           deadline: null,
+          start_date: null,
           image_urls: null,
           employee_ids: [],
           tag_ids: [],

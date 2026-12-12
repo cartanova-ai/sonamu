@@ -514,6 +514,27 @@ Type for storing date and time.
   date (time 00:00:00)
 </Tip>
 
+### plainDate
+
+Type for storing a date without time. Use it for dates written on documents, such as order dates, posting dates, and birthdays. It is the same concept as JS Temporal `PlainDate` and Java `LocalDate`.
+
+```json
+{
+  "name": "order_date",
+  "type": "plainDate",
+  "title": "Order date"
+}
+```
+
+**Mapping**:
+- PostgreSQL: `date`
+- TypeScript: `string` (`"2026-12-31"`)
+- JSON: `string` (`"2026-12-31"`)
+
+<Warning>
+  Storing a date-only value in `date` (a point in time) shifts it by a day depending on the viewer's time zone. For the same reason, keep `plainDate` values as strings instead of converting them to JS `Date`. Range filters work as plain string comparisons (`"2026-01-01"` to `"2026-01-31"`).
+</Warning>
+
 ## UUID Type
 
 ### uuid / uuid[]
@@ -858,7 +879,7 @@ Type for defining relationships with other Entities.
 | ---------- | ------ | -------------------------------- |
 | Created at | `date` | `dbDefault: "CURRENT_TIMESTAMP"` |
 | Updated at | `date` | Update trigger needed            |
-| Date only  | `date` | Time is 00:00:00                 |
+| Date only  | `plainDate` | `"2026-12-31"` string      |
 
 ### Complex Data
 

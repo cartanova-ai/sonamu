@@ -86,6 +86,7 @@ export {
   ContextMenuTrigger,
 } from "./ui/context-menu";
 export { DateInput, type DateInputProps } from "./ui/date-input";
+export { PlainDateInput, type PlainDateInputProps } from "./ui/plain-date-input";
 export { DatePicker, DatePickerWithDropdown, DatePickerWithRange } from "./ui/date-picker";
 export type { DatePickerProps, DatePickerWithRangeProps, DateRange } from "./ui/date-picker";
 // Feedback & Overlay

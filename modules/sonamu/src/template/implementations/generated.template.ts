@@ -395,11 +395,17 @@ export class Template__generated extends Template {
     // sonamuFilter 타입은 런타임 허용 목록(getFilterableProps)과 같은 필드만 남긴다
     const filterableProps = entity.getFilterableProps();
     const numericProps = filterableProps.filter((p) => p.type === "numeric");
+    const plainDateProps = filterableProps.filter((p) => p.type === "plainDate");
 
     // ApplySonamuFilter 타입 인자 생성
     const entityType = `${entity.id}BaseSchema`;
     const numericKeysUnion =
       numericProps.length > 0 ? numericProps.map((prop) => `"${prop.name}"`).join(" | ") : "never";
+    // plainDate 칸이 없으면 인자를 내지 않아, 3인자 ApplySonamuFilter만 아는 앱의 sonamu.shared.ts 사본도 그대로 컴파일된다
+    const plainDateKeysArg =
+      plainDateProps.length > 0
+        ? `, ${plainDateProps.map((prop) => `"${prop.name}"`).join(" | ")}`
+        : "";
     const omitKeysUnion =
       filterableProps.length > 0
         ? `Exclude<keyof ${entityType}, ${filterableProps.map((prop) => `"${prop.name}"`).join(" | ")}>`
@@ -421,7 +427,7 @@ z.object({
   orderBy: ${entity.id}OrderBy,
   queryMode: SonamuQueryMode,
   id: ${idZodType},
-  sonamuFilter: z.custom<ApplySonamuFilter<${entityType}, ${omitKeysUnion}, ${numericKeysUnion}>>(),${filterBody}
+  sonamuFilter: z.custom<ApplySonamuFilter<${entityType}, ${omitKeysUnion}, ${numericKeysUnion}${plainDateKeysArg}>>(),${filterBody}
 }).partial();
 `.trim();
 

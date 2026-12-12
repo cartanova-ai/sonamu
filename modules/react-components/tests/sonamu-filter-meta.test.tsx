@@ -47,4 +47,12 @@ describe("필터 메타 읽기", () => {
 
     expect(extractFieldMetaFromSchema(schema, SD).price?.propType).toBe("numeric");
   });
+
+  it("SonamuPropType 메타가 plainDate인 칸은 plainDate로 봅니다", () => {
+    const schema = z.object({
+      order_date: z.iso.date().nullable().meta({ title: "주문일", SonamuPropType: "plainDate" }),
+    });
+
+    expect(extractFieldMetaFromSchema(schema, SD).order_date?.propType).toBe("plainDate");
+  });
 });

@@ -13,8 +13,8 @@ declare module "zod" {
   interface GlobalMeta {
     /** 생성된 enum의 ID. `enum.{EnumId}.{값}` 라벨 키를 만들 때 씁니다. */
     SonamuEnumId?: string;
-    /** numeric 칸 표시 */
-    SonamuPropType?: "numeric";
+    /** 문자열로 오가는 칸 중 numeric·plainDate 칸 표시 */
+    SonamuPropType?: "numeric" | "plainDate";
   }
 }
 
@@ -125,15 +125,9 @@ export function extractFieldMetaFromSchema(
     // nullable/optional 벗겨내기
     const { innerType, nullable } = unwrapZodType(zodSchema);
 
-    // 메타 SonamuPropType 체크 (numeric 등)
-    const metadata = zodSchema.meta();
-    const sonamuPropType = metadata?.SonamuPropType;
-    const isNumeric = sonamuPropType === "numeric";
-
-    // propType 결정
-    const propType: FilterPropType = isNumeric
-      ? "numeric"
-      : zodTypeNameToPropType(getZodType(innerType));
+    // 메타 SonamuPropType 체크 (numeric·plainDate는 zod 타입이 문자열이라 메타로 가림)
+    const propType: FilterPropType =
+      zodSchema.meta()?.SonamuPropType ?? zodTypeNameToPropType(getZodType(innerType));
 
     // enum 타입인 경우 추가 정보 추출
     const enumData = propType === "enum" ? extractEnumData(innerType, SD) : undefined;

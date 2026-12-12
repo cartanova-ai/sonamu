@@ -283,6 +283,8 @@ function resolveEntityPropTypeToMigrationColumnType(prop: EntityProp): Migration
       return "date";
     case "date[]":
       return "date[]";
+    case "plainDate":
+      return "plainDate";
     case "uuid":
       return "uuid";
     case "uuid[]":

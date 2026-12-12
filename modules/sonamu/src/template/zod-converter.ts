@@ -43,6 +43,7 @@ import {
   isNumericArrayProp,
   isNumericSingleProp,
   isOneToOneRelationProp,
+  isPlainDateProp,
   isRelationProp,
   isSearchTextProp,
   isStringArrayProp,
@@ -297,6 +298,8 @@ export async function propToZodType(prop: EntityProp): Promise<z.ZodTypeAny> {
     zodType = z.date();
   } else if (isDateArrayProp(prop)) {
     zodType = z.date().array();
+  } else if (isPlainDateProp(prop)) {
+    zodType = z.iso.date();
   } else if (isUuidSingleProp(prop)) {
     zodType = z.uuid();
   } else if (isUuidArrayProp(prop)) {
@@ -364,8 +367,8 @@ type PropMeta = {
   title?: string;
   /** 칸의 뜻 */
   description?: string;
-  /** numeric 칸 표시. 필터 UI가 읽습니다. */
-  SonamuPropType?: "numeric";
+  /** 문자열로 오가는 칸 중 numeric·plainDate 칸 표시. 필터 UI가 읽습니다. */
+  SonamuPropType?: "numeric" | "plainDate";
 };
 
 /**
@@ -456,6 +459,8 @@ export function propToZodTypeDef(
     stmt = `${prop.name}: z.date()`;
   } else if (isDateArrayProp(prop)) {
     stmt = `${prop.name}: z.date().array()`;
+  } else if (isPlainDateProp(prop)) {
+    stmt = `${prop.name}: z.iso.date()`;
   } else if (isBooleanSingleProp(prop)) {
     stmt = `${prop.name}: z.boolean()`;
   } else if (isBooleanArrayProp(prop)) {
@@ -518,10 +523,14 @@ export function propToZodTypeDef(
     stmt += ".nullable()";
   }
 
-  // numeric 타입의 경우 nullable 이후에 meta 추가 (메타데이터가 최상위 레벨에 있어야 함)
-  const numericMeta: PropMeta =
-    isNumericSingleProp(prop) || isNumericArrayProp(prop) ? { SonamuPropType: "numeric" } : {};
-  stmt += propMetaCode(prop, options, numericMeta);
+  // numeric·plainDate 타입의 경우 nullable 이후에 meta 추가 (메타데이터가 최상위 레벨에 있어야 함)
+  const propTypeMeta: PropMeta =
+    isNumericSingleProp(prop) || isNumericArrayProp(prop)
+      ? { SonamuPropType: "numeric" }
+      : isPlainDateProp(prop)
+        ? { SonamuPropType: "plainDate" }
+        : {};
+  stmt += propMetaCode(prop, options, propTypeMeta);
 
   return `${stmt},`;
 }
@@ -956,7 +965,7 @@ function resolveRenderType(key: string, zodType: z.ZodTypeAny): RenderingNode["r
   } else if (zodType instanceof z.core.$ZodString) {
     // NOTE: z.ZodString으로 비교하면 z.url(), z.email() 등의 타입에서 문제가 생기므로 z.core.$ZodString으로 비교함
     // FIXME: email이나 url 타입 등에 대한 처리가 필요함
-    if (key.endsWith("date")) {
+    if (zodType instanceof z.ZodISODate) {
       return "string-date";
     } else if (key === "id") {
       return "string-id";

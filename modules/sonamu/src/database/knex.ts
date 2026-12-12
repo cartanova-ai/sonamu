@@ -1,9 +1,11 @@
 import { type Knex } from "knex";
 import knex from "knex";
+import { types } from "pg";
 
 import { isObjectValue } from "../utils/runtime-value";
 
 type KnexClientWithConnection = Knex.Client & {
+  setTypeParser: (oid: number, parseFn: (value: string) => string) => void;
   connection?: {
     stream?: {
       setKeepAlive?: (enable: boolean, initialDelay: number) => void;
@@ -53,6 +55,10 @@ export function createKnexInstance(config: Knex.Config): Knex {
       if (conn.connection?.stream?.setKeepAlive) {
         conn.connection.stream.setKeepAlive(true, 10000);
       }
+
+      // PG date(시간 없는 날짜, Sonamu plainDate 칸)를 JS Date로 바꾸면 시간대에 따라 하루가 밀리므로
+      // "YYYY-MM-DD" 문자열 그대로 받습니다. 전역 pg.types는 건드리지 않고 이 연결에만 적용합니다.
+      conn.setTypeParser(types.builtins.DATE, (value) => value);
 
       done(null, conn);
     }) satisfies Knex.PoolConfig["afterCreate"],

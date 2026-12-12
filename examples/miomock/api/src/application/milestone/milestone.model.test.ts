@@ -20,6 +20,7 @@ const createProject = async (overrides?: { status?: string; deadline?: Date | nu
       description: null,
       budget: null,
       deadline,
+      start_date: null,
       image_urls: null,
       employee_ids: [],
       tag_ids: [],

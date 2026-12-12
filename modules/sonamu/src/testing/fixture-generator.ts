@@ -709,6 +709,8 @@ export class FixtureGenerator {
       case "date":
       case "date[]":
         return faker.date.past();
+      case "plainDate":
+        return faker.date.past().toISOString().slice(0, 10);
       case "json":
         return {};
       case "uuid":
@@ -1155,6 +1157,8 @@ Rules:
         return false;
       case "date":
         return new Date();
+      case "plainDate":
+        return new Date().toISOString().slice(0, 10);
       case "json":
         return {};
       case "uuid":
@@ -1330,6 +1334,8 @@ Rules:
         return "booleans (true or false)";
       case "date":
         return "ISO 8601 date strings";
+      case "plainDate":
+        return "dates without time (YYYY-MM-DD)";
       case "json":
         return "valid JSON object or array";
       case "uuid":
@@ -1366,6 +1372,7 @@ Rules:
       case "boolean":
         return "true";
       case "date":
+      case "plainDate":
         return "2024-01-01";
       case "json":
         return '{"key": "value"}';

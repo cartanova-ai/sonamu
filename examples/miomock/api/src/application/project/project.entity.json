@@ -41,6 +41,13 @@
     },
     { "name": "deadline", "nullable": true, "title": "마감일시", "type": "date" },
     {
+      "name": "start_date",
+      "nullable": true,
+      "title": "시작일",
+      "type": "plainDate",
+      "toFilter": true
+    },
+    {
       "type": "relation",
       "name": "tags",
       "with": "Tag",
@@ -113,6 +120,7 @@
       "status",
       "description",
       "budget",
+      "start_date",
       "deadline",
       "tags.id",
       "tags.name",

@@ -9,6 +9,7 @@ import {
   FileInput,
   IdAsyncSelect,
   Input,
+  PlainDateInput,
 } from "@sonamu-kit/react-components/components";
 import { useTypeForm } from "@sonamu-kit/react-components/lib";
 import { useQueryClient } from "@tanstack/react-query";
@@ -54,6 +55,7 @@ export function ProjectsForm({ id, mode }: ProjectsFormProps) {
     description: null,
     budget: null,
     deadline: null,
+    start_date: null,
     image_urls: null,
     employee_ids: [],
     tag_ids: [],
@@ -181,6 +183,14 @@ export function ProjectsForm({ id, mode }: ProjectsFormProps) {
                     {SD("entity.Project.deadline")}
                   </label>
                   <DateInput className="h-8 text-xs bg-white" {...register("deadline")} />
+                </div>
+
+                {/* 시작일 */}
+                <div className="space-y-2">
+                  <label className="block text-xs mb-1 text-gray-600">
+                    {SD("entity.Project.start_date")}
+                  </label>
+                  <PlainDateInput className="h-8 text-xs bg-white" {...register("start_date")} />
                 </div>
 
                 {/* 이미지URLS */}

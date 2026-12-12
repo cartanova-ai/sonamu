@@ -366,6 +366,7 @@ const entityLabels = {
   "entity.Project.description": "설명",
   "entity.Project.budget": "예산",
   "entity.Project.deadline": "마감일시",
+  "entity.Project.start_date": "시작일",
   "entity.Project.tags": "TAG리스트",
   "entity.Project.image_urls": "이미지URLS",
   "entity.Project.virtual_test": "virtual prop test",

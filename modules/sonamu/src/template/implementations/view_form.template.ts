@@ -91,6 +91,11 @@ export class Template__view_form extends Template {
                     className="h-8 text-xs bg-white"
                     ${regExpr}
                   />`;
+      case "string-date":
+        return `<PlainDateInput
+                    className="h-8 text-xs bg-white"
+                    ${regExpr}
+                  />`;
       case "number-id":
       case "string-id":
         return `<input type="hidden" ${regExpr} />`;
@@ -283,7 +288,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  Input,${columns.some((col) => col.renderType === "string-plain" && col.zodType instanceof z.ZodString && (col.zodType.maxLength ?? 0) > 256) ? "\n  Textarea," : ""}${columns.some((col) => col.renderType === "enums") ? "\n  EnumSelect," : ""}${columns.some((col) => col.renderType === "number-fk_id" || col.renderType === "string-fk_id" || (col.renderType === "array" && col.name.endsWith("_ids"))) ? "\n  IdAsyncSelect," : ""}${columns.some((col) => col.renderType === "boolean") ? "\n  Switch," : ""}${columns.some((col) => ["json-sonamufile", "json-sonamufile-array"].includes(col.renderType)) ? "\n  FileInput," : ""}${columns.some((col) => ["string-datetime", "string-date", "datetime"].includes(col.renderType)) ? "\n  DateInput," : ""}
+  Input,${columns.some((col) => col.renderType === "string-plain" && col.zodType instanceof z.ZodString && (col.zodType.maxLength ?? 0) > 256) ? "\n  Textarea," : ""}${columns.some((col) => col.renderType === "enums") ? "\n  EnumSelect," : ""}${columns.some((col) => col.renderType === "number-fk_id" || col.renderType === "string-fk_id" || (col.renderType === "array" && col.name.endsWith("_ids"))) ? "\n  IdAsyncSelect," : ""}${columns.some((col) => col.renderType === "boolean") ? "\n  Switch," : ""}${columns.some((col) => ["json-sonamufile", "json-sonamufile-array"].includes(col.renderType)) ? "\n  FileInput," : ""}${columns.some((col) => ["string-datetime", "datetime"].includes(col.renderType)) ? "\n  DateInput," : ""}${columns.some((col) => col.renderType === "string-date") ? "\n  PlainDateInput," : ""}
 } from "@sonamu-kit/react-components/components";
 import { useTypeForm } from "@sonamu-kit/react-components/lib";
 import { useQueryClient } from "@tanstack/react-query";
@@ -351,13 +356,10 @@ export function ${names.capitalPlural}Form({ id, mode }: ${names.capitalPlural}F
   const { form, setForm, register${columns.some((col) => ["json-sonamufile", "json-sonamufile-array"].includes(col.renderType)) ? ", submit" : ""} } = useTypeForm(${names.capital}SaveParams, ${JSON.stringify(defaultValue).replace(/"now\(\)"/g, '""')});
 ${showCreatedAt ? "  const [createdAt, setCreatedAt] = useState<string>();\n" : ""}
 ${(() => {
-  const hasDatetime = columns.some((col) => col.renderType === "string-datetime");
-  const hasDate = columns.some((col) => col.renderType === "string-date");
-  if (!hasDatetime && !hasDate) return "";
+  if (!columns.some((col) => col.renderType === "string-datetime")) return "";
 
-  let helpers = "\n";
-  if (hasDatetime) {
-    helpers += `  // datetime-local 형식으로 변환 (YYYY-MM-DDTHH:MM)
+  return `
+  // datetime-local 형식으로 변환 (YYYY-MM-DDTHH:MM)
   const toDatetimeLocalString = (date: Date | string | null | undefined): string => {
     if (!date) return "";
     const d = typeof date === "string" ? new Date(date) : date;
@@ -370,23 +372,6 @@ ${(() => {
     return new Date(value);
   };
 `;
-  }
-  if (hasDate) {
-    helpers += `  // date 형식으로 변환 (YYYY-MM-DD)
-  const toDateString = (date: Date | string | null | undefined): string => {
-    if (!date) return "";
-    const d = typeof date === "string" ? new Date(date) : date;
-    return d.toISOString().split("T")[0];
-  };
-
-  // date 문자열을 Date로 변환
-  const fromDateString = (value: string): Date | null => {
-    if (!value) return null;
-    return new Date(value);
-  };
-`;
-  }
-  return helpers;
 })()}
   useEffect(() => {
     if (id) {

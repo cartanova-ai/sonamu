@@ -513,6 +513,27 @@ type UserRole = z.infer<typeof UserRole>; // "admin" | "normal"
   00:00:00)
 </Tip>
 
+### plainDate
+
+시간 없는 날짜를 저장하는 타입입니다. 주문일·전표일·생일처럼 문서에 적힌 날짜에 씁니다. JS Temporal의 `PlainDate`, Java의 `LocalDate`와 같은 개념입니다.
+
+```json
+{
+  "name": "order_date",
+  "type": "plainDate",
+  "title": "주문일"
+}
+```
+
+**매핑**:
+- PostgreSQL: `date`
+- TypeScript: `string` (`"2026-12-31"`)
+- JSON: `string` (`"2026-12-31"`)
+
+<Warning>
+  날짜만 뜻 있는 값을 `date`(시각)에 담으면 보는 시간대에 따라 하루가 밀립니다. 같은 이유로 `plainDate` 값을 JS `Date`로 바꾸지 말고 문자열 그대로 다루세요. 기간 필터는 문자열 비교(`"2026-01-01"` ~ `"2026-01-31"`)로 그대로 됩니다.
+</Warning>
+
 ## UUID 타입
 
 ### uuid / uuid[]
@@ -856,7 +877,7 @@ PostgreSQL 전문 검색(Full-Text Search)을 위한 타입입니다.
 | -------- | ------ | -------------------------------- |
 | 생성일시 | `date` | `dbDefault: "CURRENT_TIMESTAMP"` |
 | 수정일시 | `date` | 업데이트 트리거 필요             |
-| 날짜만   | `date` | 시간은 00:00:00                  |
+| 날짜만   | `plainDate` | `"2026-12-31"` 문자열      |
 
 ### 복잡한 데이터
 

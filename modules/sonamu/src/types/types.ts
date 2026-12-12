@@ -209,6 +209,9 @@ export type DateArrayProp = CommonProp & {
   // 기본값은 3, microseconds를 쓰려면 6을 써야함 (0 ~ 6)
   precision?: number;
 }; // PG: timestamptz[] / TS: Date[] / JSON: string[]
+export type PlainDateProp = CommonProp & {
+  type: "plainDate";
+}; // PG: date / TS: string("YYYY-MM-DD") / JSON: string("YYYY-MM-DD")
 export type JsonProp = CommonProp & {
   type: "json";
   id: string;
@@ -314,6 +317,7 @@ export type EntityProp =
   | BooleanArrayProp
   | DateProp
   | DateArrayProp
+  | PlainDateProp
   | UuidProp
   | UuidArrayProp
   | JsonProp
@@ -362,8 +366,8 @@ declare module "zod" {
     SonamuType?: string;
     /** 생성된 enum의 ID. 필터 UI가 `enum.{EnumId}.{값}` 라벨 키를 만들 때 읽습니다. */
     SonamuEnumId?: string;
-    /** numeric 칸 표시. 필터 UI가 읽습니다. */
-    SonamuPropType?: "numeric";
+    /** 문자열로 오가는 칸 중 numeric·plainDate 칸 표시. 필터 UI가 읽습니다. */
+    SonamuPropType?: "numeric" | "plainDate";
   }
 }
 
@@ -712,6 +716,10 @@ export function isDateArrayProp<Value>(p: Value): p is Value & DateArrayProp {
 export function isDateProp<Value>(p: Value): p is Value & (DateProp | DateArrayProp) {
   return isDateSingleProp(p) || isDateArrayProp(p);
 }
+export function isPlainDateProp<Value>(p: Value): p is Value & PlainDateProp {
+  // SAFETY: 스키마 검증과 메타데이터 계약이 이 타입을 보장합니다.
+  return (p as PlainDateProp)?.type === "plainDate";
+}
 export function isUuidSingleProp<Value>(p: Value): p is Value & UuidProp {
   // SAFETY: 스키마 검증과 메타데이터 계약이 이 타입을 보장합니다.
   return (p as UuidProp)?.type === "uuid";
@@ -885,6 +893,7 @@ export type MigrationColumnType =
   | "boolean[]"
   | "date"
   | "date[]"
+  | "plainDate"
   | "uuid"
   | "uuid[]"
   | "json"
@@ -1226,6 +1235,7 @@ const BasePropFieldsWithoutAdditional = z
       z.literal("bigInteger[]"),
       z.literal("boolean"),
       z.literal("boolean[]"),
+      z.literal("plainDate"),
       z.literal("uuid"),
       z.literal("uuid[]"),
       z.literal("tsvector"),
@@ -1453,6 +1463,7 @@ const NormalPropTypes = [
   "boolean[]",
   "date",
   "date[]",
+  "plainDate",
   "uuid",
   "uuid[]",
   "json",
