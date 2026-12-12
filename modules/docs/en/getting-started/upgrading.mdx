@@ -3,6 +3,20 @@ title: "Upgrading"
 description: "Changes required when upgrading Sonamu"
 ---
 
+## 0.15.2
+
+Upgrade `sonamu` to `^0.15.2` and `@sonamu-kit/react-components` on the web to `^0.6.2` together. Keep `@sonamu-kit/cli` at 0.5.0.
+
+### New prop type: `plainDate`
+
+The new `plainDate` prop type holds a date without time (a date written on a document, such as an order date or a birthday). It is stored as PostgreSQL `date` and travels as a `"YYYY-MM-DD"` string in TypeScript. The existing `date` (`timestamptz`, JS `Date`) is unchanged. See [Field Types](/en/core-concepts/entity/field-types) for details.
+
+To filter on a `plainDate` prop, update your web copy of `src/services/sonamu.shared.ts` to match the new template (`plainDate` in the filter operators, and a fourth type argument to `FilterQuery` and `ApplySonamuFilter`). Projects without a `plainDate` filter prop need no change, because the generated code omits the fourth argument.
+
+### Behavior change: PostgreSQL `date` values come back as strings
+
+Database connections opened by Sonamu now return PostgreSQL `date` values as `"YYYY-MM-DD"` strings instead of JS `Date`. If a raw query **selects** a `date` value such as `::date` or `CURRENT_DATE`, update that code to expect a string. A `::date` used only for comparison in `WHERE` is not affected.
+
 ## 0.15.1
 
 Upgrade `sonamu` to `^0.15.1` and, on the web side, `@sonamu-kit/react-components` to `^0.6.1` together. `@sonamu-kit/cli` stays at 0.5.0.

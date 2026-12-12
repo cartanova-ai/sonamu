@@ -3,6 +3,20 @@ title: "업그레이드 안내"
 description: "Sonamu 버전을 올릴 때 필요한 변경 사항"
 ---
 
+## 0.15.2
+
+`sonamu`를 `^0.15.2`로, 웹의 `@sonamu-kit/react-components`를 `^0.6.2`로 함께 올리세요. `@sonamu-kit/cli`는 0.5.0 그대로 씁니다.
+
+### 새 칸 종류: `plainDate`
+
+시간 없는 날짜(주문일·생일처럼 문서에 적힌 날짜)를 담는 칸 종류 `plainDate`를 더했습니다. DB에는 PostgreSQL `date`로, TypeScript에서는 `"YYYY-MM-DD"` 문자열로 오갑니다. 기존 `date`(`timestamptz`, JS `Date`)는 그대로입니다. 자세한 내용은 [필드 타입](/ko/core-concepts/entity/field-types)을 보세요.
+
+`plainDate` 칸으로 필터를 쓰려면 웹의 `src/services/sonamu.shared.ts` 사본을 새 템플릿처럼 고쳐야 합니다(필터 연산자에 `plainDate`, `FilterQuery`·`ApplySonamuFilter`에 넷째 인자). `plainDate` 필터 칸이 없는 프로젝트는 생성 코드가 넷째 인자를 내지 않으므로 고치지 않아도 됩니다.
+
+### 동작이 바뀌는 곳: PostgreSQL `date` 값이 문자열로 옴
+
+Sonamu가 여는 DB 연결은 이제 PostgreSQL `date` 값을 JS `Date`로 바꾸지 않고 `"YYYY-MM-DD"` 문자열 그대로 돌려줍니다. 원시 쿼리에서 `::date`·`CURRENT_DATE` 같은 `date` 값을 **결과로 고르는** 곳이 있다면 문자열로 받도록 고치세요. `WHERE`에서 비교에만 쓰는 `::date`는 영향이 없습니다.
+
 ## 0.15.1
 
 `sonamu`를 `^0.15.1`로, 웹의 `@sonamu-kit/react-components`를 `^0.6.1`로 함께 올리세요. `@sonamu-kit/cli`는 0.5.0 그대로 씁니다.
