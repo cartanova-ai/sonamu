@@ -484,7 +484,8 @@ CREATE TABLE public.projects (
     budget numeric(12,2),
     deadline timestamp(3) with time zone,
     image_urls jsonb,
-    textsearchable_index_col tsvector GENERATED ALWAYS AS ((setweight(to_tsvector('simple'::regconfig, (COALESCE(name, ''::character varying))::text), 'A'::"char") || setweight(to_tsvector('simple'::regconfig, COALESCE(description, ''::text)), 'D'::"char"))) STORED NOT NULL
+    textsearchable_index_col tsvector GENERATED ALWAYS AS ((setweight(to_tsvector('simple'::regconfig, (COALESCE(name, ''::character varying))::text), 'A'::"char") || setweight(to_tsvector('simple'::regconfig, COALESCE(description, ''::text)), 'D'::"char"))) STORED NOT NULL,
+    start_date date
 );
 
 
@@ -1265,6 +1266,7 @@ INSERT INTO public.knex_migrations VALUES (91, '20260414130147_alter_users_add3_
 INSERT INTO public.knex_migrations VALUES (92, '20261023115028_alter_two_factors_add3.ts', 18, '2026-10-23 12:13:22.563+09');
 INSERT INTO public.knex_migrations VALUES (93, '20261112205310_install_search_schema.ts', 19, '2026-11-12 21:03:50.367+09');
 INSERT INTO public.knex_migrations VALUES (94, '20261113024500_upgrade_search_schema_v2.ts', 20, '2026-11-13 03:16:43.937+09');
+INSERT INTO public.knex_migrations VALUES (95, '20261212191855_alter_projects_add1_alter2.ts', 21, '2026-12-12 19:30:00+09');
 
 
 --
@@ -2537,7 +2539,7 @@ SELECT pg_catalog.setval('public.files_id_seq', 1, true);
 -- Name: knex_migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.knex_migrations_id_seq', 94, true);
+SELECT pg_catalog.setval('public.knex_migrations_id_seq', 95, true);
 
 
 --
