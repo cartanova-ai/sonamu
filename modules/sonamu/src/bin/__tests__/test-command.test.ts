@@ -4,7 +4,6 @@ import { testCommand } from "../test-command";
 
 const originalArgv = process.argv;
 const originalNodeEnv = process.env.NODE_ENV;
-const originalVitest = process.env.VITEST;
 
 // process.argv 파싱 로직을 검증하는 유닛 테스트
 // test-command.ts의 파싱 로직을 동일하게 구현하여 독립 검증
@@ -91,7 +90,6 @@ describe("test-command dev server endpoint resolution", () => {
     vi.restoreAllMocks();
     process.argv = [process.execPath, "sonamu", "test", "--status"];
     process.env.NODE_ENV = "development";
-    delete process.env.VITEST;
   });
 
   afterEach(() => {
@@ -103,18 +101,11 @@ describe("test-command dev server endpoint resolution", () => {
     } else {
       process.env.NODE_ENV = originalNodeEnv;
     }
-
-    if (originalVitest === undefined) {
-      delete process.env.VITEST;
-    } else {
-      process.env.VITEST = originalVitest;
-    }
   });
 
   it("status 명령은 NODE_ENV=test로 바꾸지 않고 dev server 설정의 endpoint를 호출한다", async () => {
     const loadConfig = vi.fn(async () => {
       expect(process.env.NODE_ENV).toBe("development");
-      expect(process.env.VITEST).toBe("true");
       return {
         server: {
           listen: {

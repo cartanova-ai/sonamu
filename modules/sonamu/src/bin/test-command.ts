@@ -53,23 +53,6 @@ const testCommandDependencies: TestCommandDependencies = {
   loadConfig,
 };
 
-async function loadDevServerConfig(
-  dependencies: TestCommandDependencies,
-): Promise<TestCommandConfig> {
-  const prevVitest = process.env.VITEST;
-  process.env.VITEST = "true";
-  try {
-    const apiRootPath = dependencies.findApiRootPath();
-    return await dependencies.loadConfig(apiRootPath);
-  } finally {
-    if (prevVitest === undefined) {
-      delete process.env.VITEST;
-    } else {
-      process.env.VITEST = prevVitest;
-    }
-  }
-}
-
 function resolveTestBaseUrl(config: TestCommandConfig): TestServerLocation {
   const port = config.server.listen?.port ?? 3000;
   const host = config.server.listen?.host ?? "localhost";
@@ -113,7 +96,7 @@ async function runTestCommand(
   input: LegacyTestCommandInput,
   dependencies: TestCommandDependencies,
 ): Promise<void> {
-  const config = await loadDevServerConfig(dependencies);
+  const config = await dependencies.loadConfig(dependencies.findApiRootPath());
   const files = [...(input.files ?? [])];
   const pattern = input.pattern;
   const showTraces = input.traces === true;
