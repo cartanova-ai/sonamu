@@ -1,7 +1,8 @@
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 
-const srcRoot = path.resolve(process.cwd(), "src");
+const projectRoot = process.cwd();
+const srcRoot = path.resolve(projectRoot, "src");
 const ignoredSuffixes = [".test.ts", ".test-hold.ts", ".ignore.ts", ".d.ts"];
 const ignoredDirectories = new Set(["__mocks__", "_templates", "wasted_src"]);
 interface BuildEntries {
@@ -41,6 +42,7 @@ async function collectEntries(directory: string): Promise<BuildEntries> {
 
 export default {
   clean: true,
+  cwd: projectRoot,
   deps: {
     neverBundle: [/^sonamu(?:\/.*)?$/],
   },
@@ -48,7 +50,7 @@ export default {
   entry: await collectEntries(srcRoot),
   fixedExtension: false,
   format: "esm",
-  outDir: path.resolve(process.cwd(), "dist"),
+  outDir: path.resolve(projectRoot, "dist"),
   platform: "node",
   sourcemap: "inline",
   target: "esnext",
