@@ -349,7 +349,7 @@ A package forked from [hot-hook](https://github.com/Julien-R44/hot-hook) and cus
 
 ```typescript
 // hmr-hook-register.ts
-if (process.env.HOT === "yes" && process.env.API_ROOT_PATH) {
+if (process.env.API_ROOT_PATH) {
   const { hot } = await import("@sonamu-kit/hmr-hook");
 
   await hot.init({
@@ -582,17 +582,7 @@ Waits up to 20 seconds for sync completion even when receiving Nodemon restart s
 Automatically enabled in development mode:
 
 ```bash
-pnpm dev  # HOT=yes is auto-set
-```
-
-Can also be controlled via environment variables:
-
-```bash
-# Enable HMR
-HOT=yes pnpm dev
-
-# Disable HMR (for debugging)
-HOT=no pnpm dev
+pnpm dev  # the HMR hook is registered automatically
 ```
 
 <Note>HMR is automatically disabled in production builds, and static builds are generated.</Note>

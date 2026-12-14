@@ -112,7 +112,6 @@ The development server automatically sets the following environment variables:
 | Variable        | Value         | Description                |
 | --------------- | ------------- | -------------------------- |
 | `NODE_ENV`      | `development` | Development mode indicator |
-| `HOT`           | `yes`         | HMR activation flag        |
 | `API_ROOT_PATH` | Project path  | HMR root directory         |
 
 You can check environment variables in code:
@@ -120,10 +119,6 @@ You can check environment variables in code:
 ```typescript
 if (process.env.NODE_ENV === "development") {
   console.log("Development mode");
-}
-
-if (process.env.HOT === "yes") {
-  console.log("HMR is enabled");
 }
 ```
 

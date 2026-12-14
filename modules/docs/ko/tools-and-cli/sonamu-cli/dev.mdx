@@ -112,7 +112,6 @@ f
 | 변수            | 값            | 설명              |
 | --------------- | ------------- | ----------------- |
 | `NODE_ENV`      | `development` | 개발 모드 표시    |
-| `HOT`           | `yes`         | HMR 활성화 플래그 |
 | `API_ROOT_PATH` | 프로젝트 경로 | HMR 루트 디렉토리 |
 
 코드에서 환경 변수를 확인할 수 있습니다:
@@ -120,10 +119,6 @@ f
 ```typescript
 if (process.env.NODE_ENV === "development") {
   console.log("개발 모드입니다");
-}
-
-if (process.env.HOT === "yes") {
-  console.log("HMR이 활성화되어 있습니다");
 }
 ```
 
