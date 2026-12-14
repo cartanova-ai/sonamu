@@ -20,7 +20,7 @@ import { TemplateKey } from "../types/types";
 import { type TemplateOptions } from "../types/types";
 import { mapAsync, reduceAsync } from "../utils/async-utils";
 import { centerText } from "../utils/console-util";
-import { isTest } from "../utils/controller";
+import { isHotReloadServer, isTest } from "../utils/controller";
 import { type AbsolutePath } from "../utils/path-utils";
 import { runWithGracefulShutdown } from "../utils/process-utils";
 import { isObjectValue } from "../utils/runtime-value";
@@ -516,7 +516,7 @@ export class Syncer {
   }
 
   async handleConfigChanges(): Promise<void> {
-    if (process.env.HOT === "yes") {
+    if (isHotReloadServer()) {
       const { loadConfig } = await import("../api/config");
       Sonamu.config = await loadConfig(Sonamu.apiRootPath);
     }

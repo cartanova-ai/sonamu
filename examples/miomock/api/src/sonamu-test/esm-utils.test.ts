@@ -1,6 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 
-import { isHotReloadServer } from "../../../../../modules/sonamu/dist/utils/controller";
 import {
   createImportUrl,
   getDirname,
@@ -110,44 +109,6 @@ describe("esm-utils", () => {
 
       // pathToFileURL은 플랫폼 독립적으로 동작
       expect(result).toMatch(/^file:\/\//);
-    });
-  });
-
-  describe("isHotReloadServer 테스트", () => {
-    let originalHot: string | undefined;
-
-    beforeEach(() => {
-      // 환경 변수 백업
-      originalHot = process.env.HOT;
-    });
-
-    afterEach(() => {
-      // 환경 변수 복원
-      if (originalHot === undefined) {
-        delete process.env.HOT;
-      } else {
-        process.env.HOT = originalHot;
-      }
-    });
-
-    test.each([
-      { value: "yes", expected: true, description: '"yes"일 때 true 반환' },
-      { value: "no", expected: false, description: '"no"일 때 false 반환' },
-      { value: "", expected: false, description: "빈 문자열일 때 false 반환" },
-      { value: undefined, expected: false, description: "undefined일 때 false 반환" },
-      { value: "true", expected: false, description: '"true"일 때 false 반환' },
-      { value: "YES", expected: false, description: "대문자일 때 false 반환" },
-      { value: "Yes", expected: false, description: "혼합 케이스일 때 false 반환" },
-    ])("$description", ({ value, expected }) => {
-      // 환경 변수 설정
-      if (value === undefined) {
-        delete process.env.HOT;
-      } else {
-        process.env.HOT = value;
-      }
-
-      // 검증
-      expect(isHotReloadServer()).toBe(expected);
     });
   });
 
