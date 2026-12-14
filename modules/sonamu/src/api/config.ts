@@ -18,7 +18,7 @@ import { type Knex } from "knex";
 import { type CacheConfig } from "../cache/types";
 import { type SonamuCliPlugin } from "../cli/plugin";
 import { type SonamuDBConfig } from "../database/db";
-import { applyCurrentSnapshotToProcessEnv } from "../env";
+import { applyCurrentSnapshotToProcessEnv, isSourceRuntime } from "../env";
 import { type SonamuLoggingOptions } from "../logger/configure";
 import { type StorageConfig } from "../storage/types";
 import { type WebSocketRuntimeOptions } from "../stream/ws";
@@ -392,7 +392,7 @@ export async function loadConfig(
 ): Promise<SonamuConfig> {
   applyCurrentSnapshotToProcessEnv(rootPath);
 
-  const shouldLoadSourceConfig = process.env.HOT === "yes" || process.env.VITEST === "true";
+  const shouldLoadSourceConfig = isSourceRuntime();
   const configPath = shouldLoadSourceConfig
     ? `${rootPath}/src/sonamu.config.ts`
     : `${rootPath}/dist/sonamu.config.js`;

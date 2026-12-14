@@ -87,8 +87,15 @@ export function ensureServerEnvironment(
   rootPath: string,
   env: NodeJS.ProcessEnv = process.env,
 ): SonamuEnvironment {
-  const isSourceRuntime = env.HOT === "yes" || env.VITEST === "true";
-  return ensureSonamuEnvironment(rootPath, isSourceRuntime ? "development" : "production", env);
+  return ensureSonamuEnvironment(
+    rootPath,
+    isSourceRuntime(env) ? "development" : "production",
+    env,
+  );
+}
+
+export function isSourceRuntime(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.HOT === "yes" || env.VITEST === "true";
 }
 
 function assertEnvironmentDotenvExists(rootPath: string, environment: SonamuEnvironment): void {

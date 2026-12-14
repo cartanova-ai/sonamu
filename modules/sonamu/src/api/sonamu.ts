@@ -31,7 +31,12 @@ import { DB } from "../database/db";
 import { type SonamuDBConfig } from "../database/db";
 import { SD, setSDConfig } from "../dict/sd";
 import { type LocalizedString } from "../dict/types";
-import { ensureServerEnvironment, getSonamuEnvironment, readAllEnvironmentSnapshots } from "../env";
+import {
+  ensureServerEnvironment,
+  getSonamuEnvironment,
+  isSourceRuntime,
+  readAllEnvironmentSnapshots,
+} from "../env";
 import { NotFoundException, UnauthorizedException } from "../exceptions/so-exceptions";
 import { runtimeTypeOf } from "../runtime-type";
 import { BufferedFile } from "../storage/buffered-file";
@@ -1332,7 +1337,7 @@ class SonamuClass {
     dependencies: SonamuHttpValidatorDependencies,
   ): Promise<HttpValidator> {
     const policy = normalizeZodCompilerPolicy(this.config.validation?.zodCompiler);
-    const sourceAot = process.env.HOT === "yes" || process.env.VITEST === "true";
+    const sourceAot = isSourceRuntime();
     if (policy.api === "aot" && !sourceAot) {
       const registry = this.aotHttpValidatorRegistry ?? (await this.loadAotHttpValidatorRegistry());
       return this.getAotHttpValidator(api, registry);
@@ -1402,7 +1407,7 @@ class SonamuClass {
     dependencies: SonamuHttpValidatorDependencies = defaultSonamuHttpValidatorDependencies,
   ): Promise<void> {
     const policy = normalizeZodCompilerPolicy(this.config.validation?.zodCompiler);
-    const sourceAot = process.env.HOT === "yes" || process.env.VITEST === "true";
+    const sourceAot = isSourceRuntime();
     const nextApis = [...this.syncer.apis];
     const nextModels = { ...this.syncer.models };
     const restApis = nextApis.filter((api) => api.websocketOptions === undefined);
