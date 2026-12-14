@@ -1203,10 +1203,7 @@ function unknownPluginWordError(error: Error, word: string, load: PluginLoad): E
   return new SonamuUsageError(error.code, error.message, hint);
 }
 
-const standaloneCliMarker = Symbol.for("sonamu.standalone-cli");
-
 export async function runSonamuCli(options: RunSonamuCliOptions = {}): Promise<RunSonamuCliResult> {
-  Reflect.set(globalThis, standaloneCliMarker, true);
   const args = options.args ?? process.argv.slice(2);
   const version = options.version ?? (await resolveCliVersion());
   const stdoutWrite = process.stdout.write.bind(process.stdout);

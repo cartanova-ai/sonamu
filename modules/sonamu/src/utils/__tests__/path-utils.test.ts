@@ -1,31 +1,24 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
+import { startProcessFromBuiltProject } from "../../__tests__/helpers/process-entry";
 import { runtimePath } from "../path-utils";
 
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
-
 describe("runtimePath의 기본 실행 환경 판단", () => {
-  it.each([{ HOT: "yes" }, { VITEST: "true" }])(
-    "소스 실행(%j)이면 src 경로를 돌려준다",
-    (sourceRuntimeEnv) => {
-      vi.stubEnv("HOT", undefined);
-      vi.stubEnv("VITEST", undefined);
-      for (const [name, value] of Object.entries(sourceRuntimeEnv)) {
-        vi.stubEnv(name, value);
-      }
+  let restoreProcessEntry: (() => Promise<void>) | undefined;
 
-      expect(runtimePath("dist/application/user/user.model.js")).toBe(
-        "src/application/user/user.model.ts",
-      );
-    },
-  );
+  afterEach(async () => {
+    await restoreProcessEntry?.();
+    restoreProcessEntry = undefined;
+  });
 
-  it("소스 실행이 아니면 NODE_ENV가 test여도 설정 로드와 같이 dist 경로를 돌려준다", () => {
-    vi.stubEnv("HOT", undefined);
-    vi.stubEnv("VITEST", undefined);
-    vi.stubEnv("NODE_ENV", "test");
+  it("소스 실행이면 src 경로를 돌려준다", () => {
+    expect(runtimePath("dist/application/user/user.model.js")).toBe(
+      "src/application/user/user.model.ts",
+    );
+  });
+
+  it("프로젝트의 dist에서 시작한 프로세스에는 dist 경로를 돌려준다", async () => {
+    restoreProcessEntry = await startProcessFromBuiltProject();
 
     expect(runtimePath("src/application/user/user.model.ts")).toBe(
       "dist/application/user/user.model.js",

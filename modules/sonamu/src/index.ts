@@ -27,7 +27,6 @@ export * from "./entity/entity-manager";
 export {
   getSonamuEnvironment,
   isSourceRuntime,
-  markStandaloneCli,
   resolveSonamuEnvironment,
   type SonamuEnvironment,
 } from "./env";

@@ -5,6 +5,8 @@ import path from "node:path";
 import { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { startProcessFrom } from "../../__tests__/helpers/process-entry";
+
 const tsLoaderRegisterStateKey = Symbol.for("sonamu.ts-loader-register.state");
 
 type TsLoaderRegisterState = {
@@ -137,9 +139,8 @@ export default {
 
 describe("loadConfig", () => {
   const tempRoots: string[] = [];
-  const originalHot = process.env.HOT;
-  const originalVitest = process.env.VITEST;
   const originalNodeEnv = process.env.NODE_ENV;
+  let restoreProcessEntry: (() => void) | undefined;
 
   beforeEach(() => {
     vi.resetModules();
@@ -152,17 +153,8 @@ describe("loadConfig", () => {
     vi.restoreAllMocks();
     resetRegisterState();
 
-    if (originalHot === undefined) {
-      delete process.env.HOT;
-    } else {
-      process.env.HOT = originalHot;
-    }
-
-    if (originalVitest === undefined) {
-      delete process.env.VITEST;
-    } else {
-      process.env.VITEST = originalVitest;
-    }
+    restoreProcessEntry?.();
+    restoreProcessEntry = undefined;
 
     if (originalNodeEnv === undefined) {
       delete process.env.NODE_ENV;
@@ -180,7 +172,6 @@ describe("loadConfig", () => {
     tempRoots.push(rootPath);
     await writeSourceFixture(rootPath);
 
-    process.env.VITEST = "true";
     const ensureTsLoaderRegistered = vi.fn(async () => {});
 
     const { loadConfig } = await import("../config");
@@ -196,8 +187,7 @@ describe("loadConfig", () => {
     tempRoots.push(rootPath);
     await writeDistFixture(rootPath);
 
-    delete process.env.HOT;
-    delete process.env.VITEST;
+    restoreProcessEntry = startProcessFrom(path.join(rootPath, "dist/index.js"));
     const ensureTsLoaderRegistered = vi.fn(async () => {});
 
     const { loadConfig } = await import("../config");
@@ -213,7 +203,6 @@ describe("loadConfig", () => {
     tempRoots.push(rootPath);
     await writeSourceFixture(rootPath);
 
-    process.env.VITEST = "true";
     const { loadConfig } = await import("../config");
     const firstConfig = await loadConfig(rootPath);
     const secondConfig = await loadConfig(rootPath);

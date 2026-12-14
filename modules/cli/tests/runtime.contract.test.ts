@@ -149,35 +149,6 @@ describe("전역 인터페이스와 종료 정책", () => {
     expect(harness.handlers["scaffold.model"]).not.toHaveBeenCalled();
   });
 
-  it("프레임워크와 플러그인을 불러오기 전에 독립 실행 CLI임을 표시한다", async () => {
-    const standaloneCliMarker = Symbol.for("sonamu.standalone-cli");
-    const isMarked = () => Object.hasOwn(globalThis, standaloneCliMarker);
-    Reflect.deleteProperty(globalThis, standaloneCliMarker);
-    const markedWhenPluginsLoaded = vi.fn(isMarked);
-    const markedWhenInitialized = vi.fn(isMarked);
-    const builtInCommand = createHarness({
-      lifecycle: {
-        init: async () => {
-          markedWhenInitialized();
-        },
-        destroy: async () => undefined,
-      },
-    });
-    const pluginCommand = createHarness({
-      args: ["command-that-only-a-plugin-could-provide"],
-      loadPlugins: async () => {
-        markedWhenPluginsLoaded();
-        return [];
-      },
-    });
-
-    await run(builtInCommand.options);
-    await run(pluginCommand.options);
-
-    expect(markedWhenInitialized).toHaveReturnedWith(true);
-    expect(markedWhenPluginsLoaded).toHaveReturnedWith(true);
-  });
-
   it("도메인 실패는 종료 코드 1과 오류 결과를 반환한다", async () => {
     const domainError = Object.assign(new Error("동기화 실패"), { code: "SYNC_FAILED" });
     const harness = createHarness({

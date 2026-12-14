@@ -539,7 +539,7 @@ class SonamuClass {
   /**
    * Fastify 서버를 만들어 라우트를 등록하고 기동합니다.
    * 초기화 전이면 `resolveSonamuEnvironment` 규칙으로 NODE_ENV를 정하며,
-   * `HOT=yes`(sonamu dev)·`VITEST=true`가 아니면 기본값은 production입니다.
+   * 프로젝트의 src에서 시작한 서버가 아니면 기본값은 production입니다.
    */
   async createServer(initOptions?: { enableSync?: boolean; doSilent?: boolean }) {
     if (!this.isInitialized) {

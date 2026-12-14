@@ -80,33 +80,50 @@ export function ensureSonamuEnvironment(
 /**
  * 서버 프로세스의 환경을 확정합니다.
  *
- * 소스 실행(`sonamu dev`의 `HOT=yes`, vitest)이 아닌 빌드 산출물 실행은 NODE_ENV가 없으면
- * production으로 봅니다. 미설정을 development로 보면 Sonamu UI와 dev 라우트가 프로덕션 포트에 열립니다.
+ * 프로젝트의 src에서 시작한 서버가 아니면 NODE_ENV가 없을 때 production으로 봅니다.
+ * 미설정을 development로 보면 Sonamu UI와 dev 라우트가 프로덕션 포트에 열립니다.
  */
 export function ensureServerEnvironment(
   rootPath: string,
   env: NodeJS.ProcessEnv = process.env,
+  entryPath: string | undefined = process.argv[1],
 ): SonamuEnvironment {
+  const startedFromProjectSource = locateEntry(entryPath) === "project-source";
   return ensureSonamuEnvironment(
     rootPath,
-    isSourceRuntime(env) ? "development" : "production",
+    startedFromProjectSource ? "development" : "production",
     env,
   );
 }
 
-export function isSourceRuntime(env: NodeJS.ProcessEnv = process.env): boolean {
-  const isDevServerOrTest = env.HOT === "yes" || env.VITEST === "true";
-  return isDevServerOrTest || (isStandaloneCli() && !isDeployedEnvironment(env));
+export function isSourceRuntime(
+  env: NodeJS.ProcessEnv = process.env,
+  entryPath: string | undefined = process.argv[1],
+): boolean {
+  const startedFromProjectBuild = locateEntry(entryPath) === "project-build";
+  return !startedFromProjectBuild && !isDeployedEnvironment(env);
 }
 
-const standaloneCliMarker = Symbol.for("sonamu.standalone-cli");
+type EntryLocation = "project-source" | "project-build" | "outside-project";
 
-export function markStandaloneCli(): void {
-  Reflect.set(globalThis, standaloneCliMarker, true);
-}
+function locateEntry(entryPath: string | undefined): EntryLocation {
+  if (entryPath === undefined) {
+    return "outside-project";
+  }
 
-function isStandaloneCli(): boolean {
-  return Object.hasOwn(globalThis, standaloneCliMarker);
+  let directory = path.dirname(path.resolve(entryPath));
+  while (directory !== path.dirname(directory)) {
+    const directoryName = path.basename(directory);
+    if (directoryName === "dist" && existsSync(path.join(directory, "sonamu.config.js"))) {
+      return "project-build";
+    }
+    if (directoryName === "src" && existsSync(path.join(directory, "sonamu.config.ts"))) {
+      return "project-source";
+    }
+    directory = path.dirname(directory);
+  }
+
+  return "outside-project";
 }
 
 function isDeployedEnvironment(env: NodeJS.ProcessEnv): boolean {
