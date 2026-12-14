@@ -95,7 +95,23 @@ export function ensureServerEnvironment(
 }
 
 export function isSourceRuntime(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.HOT === "yes" || env.VITEST === "true";
+  const isDevServerOrTest = env.HOT === "yes" || env.VITEST === "true";
+  return isDevServerOrTest || (isStandaloneCli() && !isDeployedEnvironment(env));
+}
+
+const standaloneCliMarker = Symbol.for("sonamu.standalone-cli");
+
+export function markStandaloneCli(): void {
+  Reflect.set(globalThis, standaloneCliMarker, true);
+}
+
+function isStandaloneCli(): boolean {
+  return Object.hasOwn(globalThis, standaloneCliMarker);
+}
+
+function isDeployedEnvironment(env: NodeJS.ProcessEnv): boolean {
+  const environment = getSonamuEnvironment(env);
+  return environment === "staging" || environment === "production";
 }
 
 function assertEnvironmentDotenvExists(rootPath: string, environment: SonamuEnvironment): void {

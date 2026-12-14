@@ -8,6 +8,8 @@ import {
   applyCurrentSnapshotToProcessEnv,
   ensureServerEnvironment,
   ensureSonamuEnvironment,
+  isSourceRuntime,
+  markStandaloneCli,
   readAllEnvironmentSnapshots,
   readEnvironmentSnapshot,
   resolveSonamuEnvironment,
@@ -243,4 +245,39 @@ describe("서버/빌드 환경 판정", () => {
       vi.unstubAllEnvs();
     }
   });
+});
+
+describe("isSourceRuntime", () => {
+  const standaloneCliMarker = Symbol.for("sonamu.standalone-cli");
+
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, standaloneCliMarker);
+  });
+
+  it.each([{ HOT: "yes" }, { VITEST: "true" }])("%j이면 소스 실행이다", (env) => {
+    expect(isSourceRuntime(env)).toBe(true);
+  });
+
+  it("dev 서버도 테스트도 독립 실행 CLI도 아니면 빌드 산출물 실행이다", () => {
+    expect(isSourceRuntime({})).toBe(false);
+    expect(isSourceRuntime({ NODE_ENV: "development" })).toBe(false);
+  });
+
+  it.each([{}, { NODE_ENV: "development" }, { NODE_ENV: "test" }])(
+    "독립 실행 CLI는 배포 환경이 아니면(%j) 소스 실행이다",
+    (env) => {
+      markStandaloneCli();
+
+      expect(isSourceRuntime(env)).toBe(true);
+    },
+  );
+
+  it.each([{ NODE_ENV: "staging" }, { NODE_ENV: "production" }])(
+    "독립 실행 CLI도 배포 환경(%j)에서는 빌드 산출물 실행이다",
+    (env) => {
+      markStandaloneCli();
+
+      expect(isSourceRuntime(env)).toBe(false);
+    },
+  );
 });
