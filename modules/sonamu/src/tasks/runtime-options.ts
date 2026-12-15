@@ -156,10 +156,6 @@ export function resolveWorkflowRuntimeOptions(
     WORKFLOW_ENV_KEYS.schedulerEnabled,
     env[WORKFLOW_ENV_KEYS.schedulerEnabled],
   );
-  const envWorkerQueues = parseQueueListEnv(
-    WORKFLOW_ENV_KEYS.workerQueues,
-    env[WORKFLOW_ENV_KEYS.workerQueues],
-  );
 
   // tasks 설정이 없는 프로젝트는 기존처럼 worker를 띄우지 않습니다.
   const configuredDefault = tasks ? context.defaultEnabled : false;
@@ -169,6 +165,11 @@ export function resolveWorkflowRuntimeOptions(
 
   let workerQueues: string[] = [];
   if (workerEnabled) {
+    // worker가 꺼진 프로세스는 큐 목록 env를 읽지 않으므로 형식이 잘못되어도 무시합니다.
+    const envWorkerQueues = parseQueueListEnv(
+      WORKFLOW_ENV_KEYS.workerQueues,
+      env[WORKFLOW_ENV_KEYS.workerQueues],
+    );
     const source = envWorkerQueues
       ? WORKFLOW_ENV_KEYS.workerQueues
       : tasks?.worker?.queues

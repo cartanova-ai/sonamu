@@ -16,6 +16,19 @@ class RecordingBackend extends BackendPostgres {
   readonly events: string[] = [];
   readonly created: CreateParams[] = [];
   readonly claimedQueues = new Set<string>();
+  claimCalls = 0;
+  claimsInFlight = 0;
+  maxClaimsInFlight = 0;
+  #claimGate: Promise<void> = Promise.resolve();
+
+  // 풀어줄 때까지 claim을 붙잡아 worker 중지를 지연시킵니다.
+  holdClaims(): () => void {
+    let release: () => void = () => {};
+    this.#claimGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return release;
+  }
 
   constructor() {
     super({}, { runMigrations: false, usePubSub: false });
@@ -33,6 +46,11 @@ class RecordingBackend extends BackendPostgres {
 
   override async claimWorkflowRun(params: ClaimParams) {
     this.claimedQueues.add(params.queue ?? "default");
+    this.claimCalls += 1;
+    this.claimsInFlight += 1;
+    this.maxClaimsInFlight = Math.max(this.maxClaimsInFlight, this.claimsInFlight);
+    await this.#claimGate;
+    this.claimsInFlight -= 1;
     return null;
   }
 
@@ -112,6 +130,13 @@ function metadata(overrides: Partial<WorkflowMetadata> = {}): WorkflowMetadata {
 
 function cronContext(date: Date): TaskContext {
   return { date, dateLocalIso: date.toISOString(), triggeredAt: new Date() };
+}
+
+async function waitFor(condition: () => boolean) {
+  for (let i = 0; i < 100 && !condition(); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  expect(condition()).toBe(true);
 }
 
 const queueTasks = {
@@ -265,6 +290,50 @@ describe("WorkflowManager", () => {
     await manager.startWorker();
     expect(manager.activeWorkerQueues).toEqual(["default"]);
     expect(backend.events.filter((event) => event === "backend.initialize")).toHaveLength(1);
+  });
+  it("중지 중에 startWorker()를 호출해도 이전 풀이 끝난 뒤에 새 풀을 시작한다", async () => {
+    const { backend, manager } = setup({
+      queues: { default: { concurrency: 1 } },
+      enableWorker: true,
+    });
+    const release = backend.holdClaims();
+    await manager.start();
+    await waitFor(() => backend.claimsInFlight === 1);
+
+    const stopping = manager.stopWorker();
+    const restarting = manager.startWorker();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    // 이전 풀의 claim이 끝나지 않았으므로 새 풀이 claim을 시작하면 안 됩니다.
+    expect(backend.claimCalls).toBe(1);
+
+    release();
+    await Promise.all([stopping, restarting]);
+    await waitFor(() => backend.claimCalls > 1);
+    expect(backend.maxClaimsInFlight).toBe(1);
+    expect(manager.activeWorkerQueues).toEqual(["default"]);
+  });
+
+  it("stopWorker()와 destroy()가 겹쳐도 worker가 끝난 뒤 backend를 닫고 다시 시작하지 않는다", async () => {
+    const { backend, manager } = setup({
+      queues: { default: { concurrency: 1 } },
+      enableWorker: true,
+    });
+    const release = backend.holdClaims();
+    await manager.start();
+    await waitFor(() => backend.claimsInFlight === 1);
+
+    const stopping = manager.stopWorker();
+    const destroying = manager.destroy();
+    const restarting = manager.startWorker().catch((error: Error) => error.message);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(backend.events).not.toContain("backend.stop");
+
+    release();
+    await Promise.all([stopping, destroying]);
+    expect(await restarting).toMatch(/destroyed/);
+    expect(backend.events.filter((event) => event === "backend.stop")).toHaveLength(1);
+    expect(manager.activeWorkerQueues).toEqual([]);
+    expect(backend.claimCalls).toBe(1);
   });
 
   it("종료 시 실행 중인 cron 콜백을 기다린 뒤 backend를 닫고, 종료 후 발화한 콜백은 등록하지 않는다", async () => {

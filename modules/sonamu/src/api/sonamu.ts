@@ -316,6 +316,8 @@ class SonamuClass {
   }
 
   private workflowsValue: WorkflowManager | null = null;
+  // startTasks()가 등록한 종료 시그널 리스너 제거 함수
+  private removeTaskSignalHandlers: (() => void) | null = null;
   get workflows(): WorkflowManager {
     if (this.workflowsValue === null) {
       throw new Error("Sonamu has not been initialized");
@@ -2396,7 +2398,8 @@ class SonamuClass {
     }
     this.workflows.configure(runtimeOptions);
 
-    if (options.handleSignals ?? true) {
+    if ((options.handleSignals ?? true) && this.removeTaskSignalHandlers === null) {
+      const { installShutdownSignalHandlers } = await import("../tasks/shutdown-signals");
       let shuttingDown = false;
       const shutdown = async () => {
         if (shuttingDown) {
@@ -2411,8 +2414,8 @@ class SonamuClass {
           process.exit(1);
         }
       };
-      process.once("SIGINT", shutdown);
-      process.once("SIGTERM", shutdown);
+      // 직접 destroy()하거나 시작에 실패하면 destroy()에서 이 리스너만 제거합니다.
+      this.removeTaskSignalHandlers = installShutdownSignalHandlers(shutdown);
     }
 
     try {
@@ -2471,6 +2474,8 @@ class SonamuClass {
   async destroy(): Promise<void> {
     const { hasExternalLogTapeConfiguration } = await import("../logger/configure");
     const { BaseModel } = await import("../database/base-model");
+    this.removeTaskSignalHandlers?.();
+    this.removeTaskSignalHandlers = null;
     // worker가 실행 중인 워크플로우를 마칠 때까지 DB 연결을 유지해야 하므로 가장 먼저 정리합니다.
     // WorkflowManager.destroy()는 여러 번 호출해도 한 번만 정리합니다.
     await this.workflowsValue?.destroy().catch((err) => {
