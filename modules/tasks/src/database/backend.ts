@@ -39,7 +39,9 @@ export const DEFAULT_LISTEN_CHANNEL = "new_tasks" as const;
 const DEFAULT_PAGINATION_PAGE_SIZE = 100 as const;
 const SCHEDULE_KEY_INSERT_MAX_ATTEMPTS = 3 as const;
 // schedule_key는 DB 내부 중복 방지용이므로 WorkflowRun으로 노출하지 않습니다.
-const INTERNAL_COLUMNS = new Set(["schedule_key"]);
+// 사용자 postProcessResponse가 키를 먼저 camelize할 수 있으므로 변환 후 이름으로도 걸러냅니다.
+const INTERNAL_COLUMNS = ["schedule_key"] as const;
+const INTERNAL_FIELDS = new Set<string>(INTERNAL_COLUMNS.map((column) => camelize(column, true)));
 
 interface BackendPostgresOptions {
   namespaceId?: string;
@@ -61,8 +63,8 @@ const queryLogger = getLogger(["sonamu", "internal", "tasks", "query"]);
 const camelizeRow = (row: DatabaseRow) =>
   Object.fromEntries(
     Object.entries(row)
-      .filter(([key]) => !INTERNAL_COLUMNS.has(key))
-      .map(([key, value]) => [camelize(key, true), value]),
+      .map(([key, value]) => [camelize(key, true), value] as const)
+      .filter(([key]) => !INTERNAL_FIELDS.has(key)),
   );
 
 /**
