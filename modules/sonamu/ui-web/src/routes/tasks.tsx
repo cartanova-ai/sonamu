@@ -132,6 +132,8 @@ function QueueFilterInput({
 
   const commit = (next: string) => {
     const trimmed = next.trim();
+    // 확정 값과 같아도 입력창에 남은 앞뒤 공백은 정규화합니다.
+    setDraft(trimmed);
     if (trimmed !== value) onCommit(trimmed);
   };
 
@@ -144,13 +146,19 @@ function QueueFilterInput({
         placeholder={SD("tasks.filter.queuePlaceholder")}
         aria-label={SD("tasks.filter.queue")}
         className="h-8 font-mono text-xs md:text-xs"
-        onValueChange={(next) => {
+        onChange={(e) => {
+          const next = e.target.value;
           setDraft(next);
-          if (next === "" || suggestions.includes(next)) commit(next);
+          // 타이핑(insertText)은 확정하지 않습니다. 'ai-batch'를 입력하는 도중 'ai'가 후보와 일치해도 조회하지 않기 위함입니다.
+          // 자동완성 항목 선택은 insertReplacementText로, X 버튼 비우기는 InputEvent가 아닌 input 이벤트로 들어옵니다.
+          const native = e.nativeEvent;
+          const isSuggestionPick =
+            !(native instanceof InputEvent) || native.inputType === "insertReplacementText";
+          if (next === "" || (isSuggestionPick && suggestions.includes(next))) commit(next);
         }}
         onBlur={() => commit(draft)}
         onKeyDown={(e) => {
-          if (e.key === "Enter") commit(draft);
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) commit(draft);
         }}
       />
       <datalist id={listId}>
