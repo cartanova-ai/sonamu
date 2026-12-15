@@ -1,5 +1,3 @@
-import assert from "assert";
-
 import { getLogger } from "@logtape/logtape";
 import { type Logger } from "@logtape/logtape";
 import { BackendPostgres, OpenWorkflow } from "@sonamu-kit/tasks";
@@ -138,6 +136,15 @@ export class WorkflowManager {
   // 발화 후 아직 끝나지 않은 cron 콜백
   #inflightCronCallbacks: Set<Promise<void>>;
 
+  // 등록에서 빠졌지만 정리에 실패한 cron, destroySchedules()에서 다시 정리합니다.
+  #retiredTasks: Set<ScheduledTask>;
+
+  // stopSchedules()가 호출된 뒤에는 시작 중인 start()도 cron을 다시 켜지 않습니다.
+  #schedulesStopped: boolean;
+
+  // 동기화, cron 등록과 해제, 중지를 호출 순서대로 하나씩 처리해 서로 끼어들지 않게 합니다.
+  #scheduleTransition: Promise<void>;
+
   #state: LifecycleState;
   #startPromise: Promise<void> | null;
   #destroyPromise: Promise<void> | null;
@@ -169,6 +176,9 @@ export class WorkflowManager {
     this.#scheduledTasks = new Map();
     this.#schedulerActive = false;
     this.#inflightCronCallbacks = new Set();
+    this.#retiredTasks = new Set();
+    this.#schedulesStopped = false;
+    this.#scheduleTransition = Promise.resolve();
     this.#state = "idle";
     this.#startPromise = null;
     this.#destroyPromise = null;
@@ -214,92 +224,79 @@ export class WorkflowManager {
   /**
    * 정의된 워크플로우 및 워크플로우에 대한 scheduled tasks를 동기화합니다.
    * cron은 start() 이후에만 등록되며, 그 전에는 메타데이터만 기록합니다.
+   * 검증에 실패하면 아무것도 바꾸지 않고, 등록 중 실패하면 실제로 반영된 것만 기록한 뒤 예외를 던집니다.
    */
-  async synchronize(workflowMap: Map<string, WorkflowMetadata[]>) {
-    // allSettled로 등록하므로 실패가 묻히지 않도록 변경 전에 먼저 검증합니다.
+  synchronize(workflowMap: Map<string, WorkflowMetadata[]>): Promise<void> {
+    return this.runScheduleTransition(() => this.synchronizeNow(workflowMap));
+  }
+
+  private async synchronizeNow(workflowMap: Map<string, WorkflowMetadata[]>) {
     this.validateWorkflowMap(workflowMap);
 
-    // 1. 삭제된 파일은 일괄 삭제
-    await Promise.allSettled(
-      Array.from(this.#workflowsMap.entries())
-        .filter(([key]) => !workflowMap.has(key))
-        .flatMap(([, workflows]) =>
-          workflows.map((workflow) => {
-            return Promise.allSettled([
-              ...workflow.schedules.map((schedule) =>
-                this.unscheduleTask(schedule.name, workflow.id),
-              ),
-              this.unregisterWorkflow(workflow),
-            ]);
-          }),
-        ),
+    // 파일이 바뀌면 다시 평가되어 id가 새로 생기므로, 파일과 무관하게 id로 비교해야 파일 이동도 처리됩니다.
+    const previous = Array.from(this.#workflowsMap.values()).flat();
+    const nextIds = new Set(
+      Array.from(workflowMap.values()).flatMap((wfs) => wfs.map((wf) => wf.id)),
     );
+    const previousIds = new Set(previous.map((wf) => wf.id));
+    const applied = new Set(previousIds);
+    const errors: unknown[] = [];
 
-    // 2. 새로 추가된 파일은 일괄 등록
-    await Promise.allSettled(
-      Array.from(workflowMap.entries())
-        .filter(([key]) => !this.#workflowsMap.has(key))
-        .flatMap(([, workflows]) =>
-          workflows.map((workflow) => {
-            this.registerWorkflowMetadata(workflow);
+    // 1. 바뀌거나 삭제된 것을 먼저 해제해야 같은 이름과 버전의 새 정의를 등록할 수 있습니다.
+    for (const workflow of previous.filter((wf) => !nextIds.has(wf.id))) {
+      for (const schedule of workflow.schedules) {
+        errors.push(...(await this.unscheduleTaskNow(schedule.name, workflow.id)));
+      }
+      this.#ow.unregisterWorkflow(workflow.name, workflow.version ?? null);
+      applied.delete(workflow.id);
+    }
 
-            return Promise.allSettled(
-              workflow.schedules.map((schedule) => this.scheduleTask(workflow, schedule)),
-            );
-          }),
-        ),
+    // 2. 새로 추가된 것을 등록하고, 실패한 정의는 기록하지 않아 다음 동기화에서 다시 시도합니다.
+    for (const workflow of Array.from(workflowMap.values()).flat()) {
+      if (previousIds.has(workflow.id)) {
+        continue;
+      }
+      try {
+        this.registerWorkflowMetadata(workflow);
+      } catch (error) {
+        errors.push(error);
+        continue;
+      }
+      try {
+        for (const schedule of workflow.schedules) {
+          await this.scheduleTaskNow(workflow, schedule);
+        }
+        applied.add(workflow.id);
+      } catch (error) {
+        errors.push(error);
+        for (const schedule of workflow.schedules) {
+          errors.push(...(await this.unscheduleTaskNow(schedule.name, workflow.id)));
+        }
+        this.#ow.unregisterWorkflow(workflow.name, workflow.version ?? null);
+      }
+    }
+
+    this.#workflowsMap = new Map(
+      Array.from(workflowMap.entries()).map(([file, wfs]) => [
+        file,
+        wfs.filter((wf) => applied.has(wf.id)),
+      ]),
     );
-
-    // 3. 기존과 다른 것을 diff친 다음, 삭제 후 재등록
-    await Promise.allSettled(
-      Array.from(workflowMap.entries())
-        .filter(([key]) => this.#workflowsMap.has(key))
-        .map<[string, [WorkflowMetadata[], WorkflowMetadata[]]]>(([key, newWorkflows]) => {
-          const previousWorkflows = this.#workflowsMap.get(key);
-          assert(previousWorkflows, "previous workflows not found");
-          return [key, [previousWorkflows, newWorkflows]];
-        })
-        .map(async ([, [previousWorkflows, newWorkflows]]) => {
-          // 기존 것들을 삭제부터 해야함.
-          await Promise.allSettled(
-            previousWorkflows
-              .filter((prevItem) => !newWorkflows.some((newItem) => newItem.id === prevItem.id))
-              .map((prevItem) => {
-                return Promise.allSettled([
-                  ...prevItem.schedules.map((schedule) =>
-                    this.unscheduleTask(schedule.name, prevItem.id),
-                  ),
-                  this.unregisterWorkflow(prevItem),
-                ]);
-              }),
-          );
-
-          // 새로 추가된 것들을 등록
-          await Promise.allSettled(
-            newWorkflows
-              .filter(
-                (newItem) => !previousWorkflows.some((prevItem) => prevItem.id === newItem.id),
-              )
-              .map(async (newItem) => {
-                this.registerWorkflowMetadata(newItem);
-
-                return Promise.allSettled(
-                  newItem.schedules.map((schedule) => this.scheduleTask(newItem, schedule)),
-                );
-              }),
-          );
-        }),
-    );
-
-    this.#workflowsMap = workflowMap;
+    if (errors.length > 0) {
+      throw new AggregateError(errors, "Failed to synchronize workflows");
+    }
   }
 
   /**
    * 등록을 바꾸기 전에 워크플로우 정의 전체를 검증합니다.
-   * 정의되지 않은 큐나 잘못된 cron 표현식이 있으면 아무것도 바꾸지 않고 예외를 던집니다.
+   * 정의되지 않은 큐, 잘못된 cron 표현식, 한 워크플로우 안의 중복 스케줄 이름,
+   * 파일 전체에서 이름과 버전이 같은 정의가 있으면 아무것도 바꾸지 않고 예외를 던집니다.
    */
   validateWorkflowMap(workflowMap: Map<string, WorkflowMetadata[]>) {
     const errors: string[] = [];
+    // 이름과 버전 -> 처음 정의한 파일, 버전 null과 빈 문자열은 서로 다른 버전입니다.
+    const definedAt = new Map<string, string>();
+    const ids = new Set<string>();
     for (const [file, workflows] of workflowMap) {
       for (const workflow of workflows) {
         const queue = workflow.queue ?? DEFAULT_WORKFLOW_QUEUE;
@@ -308,7 +305,30 @@ export class WorkflowManager {
             `workflow ${JSON.stringify(workflow.name)} (${file}) uses queue ${JSON.stringify(queue)}, which is not defined in tasks.queues (defined: ${Object.keys(this.#runtimeOptions.queues).join(", ")})`,
           );
         }
+        const version = workflow.version ?? null;
+        const nameKey = JSON.stringify([workflow.name, version]);
+        const firstFile = definedAt.get(nameKey);
+        if (firstFile !== undefined) {
+          errors.push(
+            `workflow ${JSON.stringify(workflow.name)} version ${JSON.stringify(version)} is defined more than once (${firstFile}, ${file})`,
+          );
+        } else {
+          definedAt.set(nameKey, file);
+        }
+        if (ids.has(workflow.id)) {
+          errors.push(
+            `workflow ${JSON.stringify(workflow.name)} (${file}) has a duplicate id ${JSON.stringify(workflow.id)}`,
+          );
+        }
+        ids.add(workflow.id);
+        const scheduleNames = new Set<string>();
         for (const schedule of workflow.schedules) {
+          if (scheduleNames.has(schedule.name)) {
+            errors.push(
+              `workflow ${JSON.stringify(workflow.name)} (${file}) has duplicate schedule name ${JSON.stringify(schedule.name)}`,
+            );
+          }
+          scheduleNames.add(schedule.name);
           if (!validateCronExpression(schedule.expression)) {
             errors.push(
               `workflow ${JSON.stringify(workflow.name)} (${file}) schedule ${JSON.stringify(schedule.name)} has an invalid cron expression ${JSON.stringify(schedule.expression)}`,
@@ -352,7 +372,15 @@ export class WorkflowManager {
   }
 
   // cron task를 등록, scheduler가 활성화되고 backend가 준비된 뒤에만 실제로 등록함.
-  async scheduleTask(
+  scheduleTask(
+    workflow: Pick<WorkflowMetadata, "id" | "name" | "version"> &
+      Partial<Pick<WorkflowMetadata, "queue">>,
+    schedule: WorkflowMetadata["schedules"][number],
+  ): Promise<void> {
+    return this.runScheduleTransition(() => this.scheduleTaskNow(workflow, schedule));
+  }
+
+  private async scheduleTaskNow(
     workflow: Pick<WorkflowMetadata, "id" | "name" | "version"> &
       Partial<Pick<WorkflowMetadata, "queue">>,
     schedule: WorkflowMetadata["schedules"][number],
@@ -366,22 +394,62 @@ export class WorkflowManager {
     const previous = this.#scheduledTasks.get(key);
     if (previous) {
       this.#scheduledTasks.delete(key);
-      await previous.task.destroy();
+      const errors = await this.disposeTask(previous.task);
+      if (errors.length > 0) {
+        throw new AggregateError(
+          errors,
+          `Failed to replace scheduled task ${JSON.stringify(schedule.name)}`,
+        );
+      }
+    }
+    // 이전 cron을 정리하는 사이 중지되었으면 새 cron을 켜지 않습니다.
+    if (!this.#schedulerActive) {
+      return;
     }
 
     const task = this.#scheduleCron(
       schedule.expression,
-      (ctx) => this.trackCronCallback(this.enqueueScheduledRun(workflow, schedule, ctx)),
+      (ctx) =>
+        // 교체되거나 해제된 뒤 늦게 발화한 콜백은 실행을 만들지 않습니다.
+        this.#scheduledTasks.get(key)?.task === task
+          ? this.trackCronCallback(this.enqueueScheduledRun(workflow, schedule, ctx))
+          : Promise.resolve(),
       schedule.name,
     );
-
+    try {
+      await task.start();
+    } catch (error) {
+      for (const disposeError of await this.disposeTask(task)) {
+        logger.error("Failed to dispose scheduled task after start failure: {error}", {
+          error: disposeError,
+        });
+      }
+      throw error;
+    }
     this.#scheduledTasks.set(key, {
       task,
       scheduleName: schedule.name,
       inputFn: schedule.input,
       workflowId: workflow.id,
     });
-    await task.start();
+  }
+
+  // cron을 중지하고 정리합니다. 정리에 실패하면 나중에 다시 정리하도록 남겨 두고, 발생한 오류를 모두 돌려줍니다.
+  private async disposeTask(task: ScheduledTask): Promise<unknown[]> {
+    this.#retiredTasks.delete(task);
+    const errors: unknown[] = [];
+    try {
+      await task.stop();
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
+      await task.destroy();
+    } catch (error) {
+      errors.push(error);
+      this.#retiredTasks.add(task);
+    }
+    return errors;
   }
 
   // 실행 중인 cron 콜백을 기록해 종료 시 backend를 닫기 전에 기다립니다.
@@ -433,7 +501,15 @@ export class WorkflowManager {
   }
 
   // cron task를 중지, workflowId를 생략하면 같은 이름의 스케줄을 모두 중지함.
-  async unscheduleTask(name: string, workflowId?: string) {
+  async unscheduleTask(name: string, workflowId?: string): Promise<void> {
+    const errors = await this.runScheduleTransition(() => this.unscheduleTaskNow(name, workflowId));
+    if (errors.length > 0) {
+      throw new AggregateError(errors, `Failed to unschedule task ${JSON.stringify(name)}`);
+    }
+  }
+
+  // 해제하고 정리 중 발생한 오류 목록을 돌려줍니다.
+  private async unscheduleTaskNow(name: string, workflowId?: string): Promise<unknown[]> {
     const entries = Array.from(this.#scheduledTasks.entries()).filter(
       ([, item]) =>
         item.scheduleName === name && (workflowId === undefined || item.workflowId === workflowId),
@@ -443,15 +519,16 @@ export class WorkflowManager {
       if (this.#schedulerActive) {
         logger.warn("Scheduled task not found: {name}", { name, workflowId });
       }
-      return;
+      return [];
     }
 
-    await Promise.allSettled(
+    const results = await Promise.all(
       entries.map(([key, item]) => {
         this.#scheduledTasks.delete(key);
-        return Promise.resolve(item.task.stop()).then(() => item.task.destroy());
+        return this.disposeTask(item.task);
       }),
     );
+    return results.flat();
   }
 
   // 워크플로우를 등록, 관련된 스케줄은 별도로 등록해야 함.
@@ -563,24 +640,50 @@ export class WorkflowManager {
   private async startInternal() {
     this.#state = "started";
     await this.#backend.initialize();
+    // backend 초기화 중 destroy()가 호출되었으면 worker와 cron을 켜지 않습니다.
+    if (this.isDestroyed()) {
+      return;
+    }
     await this.startWorkers();
-
     if (this.#runtimeOptions.scheduler.enabled) {
-      this.#schedulerActive = true;
-      const results = await Promise.allSettled(
-        Array.from(this.#workflowsMap.values())
-          .flat()
-          .flatMap((workflow) =>
-            workflow.schedules.map((schedule) => this.scheduleTask(workflow, schedule)),
-          ),
-      );
-      const failures = results.flatMap((result) =>
-        result.status === "rejected" ? [result.reason] : [],
-      );
-      if (failures.length > 0) {
-        throw new AggregateError(failures, "Failed to register workflow schedules");
+      await this.runScheduleTransition(() => this.startSchedulesNow());
+    }
+  }
+
+  // 동기화된 워크플로우의 cron을 모두 등록합니다. 그 사이 종료나 중지가 시작되었으면 켜지 않습니다.
+  private async startSchedulesNow() {
+    if (this.#state === "destroyed" || this.#schedulesStopped) {
+      return;
+    }
+    this.#schedulerActive = true;
+    const failures: unknown[] = [];
+    for (const workflow of Array.from(this.#workflowsMap.values()).flat()) {
+      for (const schedule of workflow.schedules) {
+        try {
+          await this.scheduleTaskNow(workflow, schedule);
+        } catch (error) {
+          failures.push(error);
+        }
       }
     }
+    if (failures.length > 0) {
+      throw new AggregateError(failures, "Failed to register workflow schedules");
+    }
+  }
+
+  // await 뒤에 다시 확인할 때 타입 좁히기에 걸리지 않도록 메서드로 읽습니다.
+  private isDestroyed() {
+    return this.#state === "destroyed";
+  }
+
+  // 앞선 동기화나 cron 등록, 중지가 끝난 뒤에 실행합니다. 실패해도 다음 작업은 계속 진행합니다.
+  private runScheduleTransition<T>(transition: () => Promise<T>): Promise<T> {
+    const next = this.#scheduleTransition.then(transition);
+    this.#scheduleTransition = next.then(
+      () => {},
+      () => {},
+    );
+    return next;
   }
 
   // 앞선 worker 시작이나 중지가 끝난 뒤에 실행합니다. 실패해도 다음 전환은 계속 진행합니다.
@@ -647,22 +750,37 @@ export class WorkflowManager {
   }
 
   // cron task들을 모두 중지하고, 이미 발화한 콜백이 끝날 때까지 기다림
-  async stopSchedules() {
+  stopSchedules(): Promise<void> {
+    // 대기 중인 등록이 cron을 켜지 않도록 순서를 기다리기 전에 먼저 표시합니다.
     this.#schedulerActive = false;
-    await Promise.allSettled(
-      Array.from(this.#scheduledTasks.values()).map(({ task }) => Promise.resolve(task.stop())),
-    );
-    while (this.#inflightCronCallbacks.size > 0) {
-      await Promise.allSettled(Array.from(this.#inflightCronCallbacks));
-    }
+    this.#schedulesStopped = true;
+    return this.runScheduleTransition(async () => {
+      const errors = await settleErrors(
+        Array.from(this.#scheduledTasks.values()).map(async ({ task }) => task.stop()),
+      );
+      for (const error of errors) {
+        logger.error("Failed to stop scheduled task: {error}", { error });
+      }
+      while (this.#inflightCronCallbacks.size > 0) {
+        await Promise.allSettled(Array.from(this.#inflightCronCallbacks));
+      }
+    });
   }
 
   // cron task들을 모두 정리
-  async destroySchedules() {
-    await Promise.allSettled(
-      Array.from(this.#scheduledTasks.values()).map(({ task }) => Promise.resolve(task.destroy())),
-    );
-    this.#scheduledTasks.clear();
+  destroySchedules(): Promise<void> {
+    return this.runScheduleTransition(async () => {
+      // 앞서 정리에 실패해 남겨 둔 cron도 함께 다시 정리합니다.
+      const tasks = [
+        ...Array.from(this.#scheduledTasks.values(), ({ task }) => task),
+        ...this.#retiredTasks,
+      ];
+      this.#scheduledTasks.clear();
+      const errors = (await Promise.all(tasks.map((task) => this.disposeTask(task)))).flat();
+      for (const error of errors) {
+        logger.error("Failed to destroy scheduled task: {error}", { error });
+      }
+    });
   }
 
   /**
@@ -675,6 +793,9 @@ export class WorkflowManager {
 
   private async destroyInternal() {
     this.#state = "destroyed";
+    // 시작 중인 start()가 cron을 새로 켜지 않도록 기다리기 전에 표시합니다.
+    this.#schedulerActive = false;
+    this.#schedulesStopped = true;
     // 시작 중이면 시작이 끝난 뒤 정리해야 worker가 남지 않습니다.
     await this.#startPromise?.catch(() => {});
     await this.stopSchedules();
@@ -690,4 +811,10 @@ export class WorkflowManager {
 
 function scheduledTaskKey(workflowId: string, scheduleName: string) {
   return JSON.stringify([workflowId, scheduleName]);
+}
+
+// 모두 끝날 때까지 기다린 뒤 실패한 것들의 오류만 모읍니다.
+async function settleErrors(promises: Promise<unknown>[]): Promise<unknown[]> {
+  const results = await Promise.allSettled(promises);
+  return results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
 }

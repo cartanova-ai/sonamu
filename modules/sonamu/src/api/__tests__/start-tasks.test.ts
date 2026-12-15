@@ -1,0 +1,299 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { type WorkflowRuntimeConfigInput } from "../../tasks/runtime-options";
+import { type SonamuConfig } from "../config";
+import { Sonamu } from "../sonamu";
+
+// startTasks()가 실제 DB와 worker를 띄우지 않도록 WorkflowManager 대신 쓰는 가짜 manager
+function createFakeWorkflows() {
+  const calls: string[] = [];
+  const fake = {
+    calls,
+    runtimeOptions: {
+      worker: { enabled: true, queues: ["default"] },
+      scheduler: { enabled: true },
+    },
+    configure: vi.fn(() => {
+      calls.push("configure");
+    }),
+    start: vi.fn(async () => {
+      calls.push("start");
+    }),
+    stopSchedules: vi.fn(async () => {
+      calls.push("stopSchedules");
+    }),
+    stopWorker: vi.fn(async () => {
+      calls.push("stopWorker");
+    }),
+    destroySchedules: vi.fn(async () => {
+      calls.push("destroySchedules");
+    }),
+    destroy: vi.fn(async () => {
+      calls.push("destroy");
+    }),
+  };
+  return fake;
+}
+
+type FakeWorkflows = ReturnType<typeof createFakeWorkflows>;
+
+function makeConfig(tasks: WorkflowRuntimeConfigInput): SonamuConfig {
+  return {
+    projectName: "start-tasks-test",
+    api: { dir: "api", route: { prefix: "/api" } },
+    database: {},
+    i18n: { defaultLocale: "ko", supportedLocales: ["ko"] },
+    sync: { targets: [] },
+    logging: false,
+    server: {
+      apiConfig: {
+        contextProvider: (context) => context,
+        guardHandler: () => {},
+      },
+    },
+    tasks: { ...tasks, contextProvider: (context) => context },
+  };
+}
+
+function signalListenerCounts() {
+  return {
+    SIGINT: process.listenerCount("SIGINT"),
+    SIGTERM: process.listenerCount("SIGTERM"),
+  };
+}
+
+describe("Sonamu.startTasks() 실패 시 자원 정리", () => {
+  const originalInitialized = Sonamu.isInitialized;
+  const originalConfig = Sonamu["configValue"];
+  const originalWorkflows = Sonamu["workflowsValue"];
+  const originalRemoveSignalHandlers = Sonamu["removeTaskSignalHandlers"];
+
+  let workflows: FakeWorkflows;
+  let baseline: ReturnType<typeof signalListenerCounts>;
+
+  // 이번 호출에서 초기화하는 경우를 흉내 낸다. 실제 init()은 DB 설정과 자동 로딩을 수행한다.
+  function mockInit(config: SonamuConfig, failure?: Error) {
+    return vi.spyOn(Sonamu, "init").mockImplementation(async () => {
+      Sonamu.config = config;
+      Reflect.set(Sonamu, "workflowsValue", workflows);
+      if (failure) {
+        throw failure;
+      }
+      Sonamu.isInitialized = true;
+    });
+  }
+
+  // 이미 다른 경로(서버, 직접 init())로 초기화된 앱을 흉내 낸다.
+  function markInitialized(config: SonamuConfig) {
+    Sonamu.isInitialized = true;
+    Sonamu.config = config;
+    Reflect.set(Sonamu, "workflowsValue", workflows);
+  }
+
+  beforeEach(() => {
+    vi.stubEnv("SONAMU_WORKER_ENABLED", "");
+    vi.stubEnv("SONAMU_WORKER_QUEUES", "");
+    vi.stubEnv("SONAMU_SCHEDULER_ENABLED", "");
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    Sonamu.isInitialized = false;
+    Reflect.set(Sonamu, "configValue", null);
+    Reflect.set(Sonamu, "removeTaskSignalHandlers", null);
+    workflows = createFakeWorkflows();
+    Reflect.set(Sonamu, "workflowsValue", null);
+    baseline = signalListenerCounts();
+  });
+
+  afterEach(() => {
+    // 테스트가 남긴 시그널 리스너가 다른 테스트에 새지 않게 한다.
+    Sonamu["removeTaskSignalHandlers"]?.();
+    Reflect.set(Sonamu, "removeTaskSignalHandlers", originalRemoveSignalHandlers);
+    Sonamu.isInitialized = originalInitialized;
+    Reflect.set(Sonamu, "configValue", originalConfig);
+    Reflect.set(Sonamu, "workflowsValue", originalWorkflows);
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  describe("이번 호출에서 초기화한 경우", () => {
+    it("역할이 모두 꺼져 있으면 초기화 자원을 정리하고 미초기화 상태로 되돌려 다시 시작할 수 있다", async () => {
+      const init = mockInit(
+        makeConfig({ worker: { enabled: false }, scheduler: { enabled: false } }),
+      );
+      const destroy = vi.spyOn(Sonamu, "destroy").mockResolvedValue(undefined);
+
+      await expect(Sonamu.startTasks()).rejects.toThrow(/both worker and scheduler are disabled/);
+      expect(destroy).toHaveBeenCalledTimes(1);
+      expect(workflows.start).not.toHaveBeenCalled();
+      expect(Sonamu.isInitialized).toBe(false);
+      expect(Sonamu["workflowsValue"]).toBeNull();
+      expect(signalListenerCounts()).toEqual(baseline);
+
+      // 설정을 고친 뒤 다시 호출하면 새로 초기화해 시작한다.
+      init.mockRestore();
+      workflows = createFakeWorkflows();
+      const retryInit = mockInit(makeConfig({}));
+      await Sonamu.startTasks({ handleSignals: false });
+      expect(retryInit).toHaveBeenCalledTimes(1);
+      expect(workflows.calls).toEqual(["configure", "start"]);
+      expect(Sonamu.isInitialized).toBe(true);
+    });
+
+    it("init() 도중 실패하면 그때까지 만든 자원을 정리하고 원래 오류를 그대로 던진다", async () => {
+      const failure = new Error("init 실패");
+      mockInit(makeConfig({}), failure);
+      const destroy = vi.spyOn(Sonamu, "destroy").mockResolvedValue(undefined);
+
+      await expect(Sonamu.startTasks()).rejects.toBe(failure);
+      expect(destroy).toHaveBeenCalledTimes(1);
+      expect(workflows.configure).not.toHaveBeenCalled();
+      expect(Sonamu.isInitialized).toBe(false);
+      expect(Sonamu["workflowsValue"]).toBeNull();
+    });
+
+    it("잘못된 큐 환경변수로 실패해도 초기화 자원을 정리한다", async () => {
+      vi.stubEnv("SONAMU_WORKER_QUEUES", "default,,ai");
+      mockInit(makeConfig({}));
+      const destroy = vi.spyOn(Sonamu, "destroy").mockResolvedValue(undefined);
+
+      await expect(Sonamu.startTasks()).rejects.toThrow(/empty queue name/);
+      expect(destroy).toHaveBeenCalledTimes(1);
+      expect(workflows.configure).not.toHaveBeenCalled();
+      expect(Sonamu.isInitialized).toBe(false);
+      expect(signalListenerCounts()).toEqual(baseline);
+    });
+
+    it("workflows.start()가 늦게 실패하고 정리마저 실패해도 원래 시작 오류를 던진다", async () => {
+      const failure = new Error("스케줄 등록 실패");
+      mockInit(makeConfig({}));
+      workflows.start.mockRejectedValueOnce(failure);
+      const destroy = vi.spyOn(Sonamu, "destroy").mockRejectedValue(new Error("정리 실패"));
+
+      await expect(Sonamu.startTasks()).rejects.toBe(failure);
+      expect(destroy).toHaveBeenCalledTimes(1);
+      expect(Sonamu.isInitialized).toBe(false);
+      expect(console.error).toHaveBeenCalled();
+    });
+  });
+
+  describe("이미 초기화된 앱인 경우", () => {
+    it("manager가 이미 시작되어 configure()가 실패하면 앱과 기존 시그널 리스너를 건드리지 않는다", async () => {
+      const failure = new Error("WorkflowManager.configure() must be called before start()");
+      markInitialized(makeConfig({}));
+      workflows.configure.mockImplementationOnce(() => {
+        throw failure;
+      });
+      const existingRemove = vi.fn();
+      Reflect.set(Sonamu, "removeTaskSignalHandlers", existingRemove);
+      const destroy = vi.spyOn(Sonamu, "destroy");
+
+      await expect(Sonamu.startTasks()).rejects.toBe(failure);
+      expect(destroy).not.toHaveBeenCalled();
+      expect(existingRemove).not.toHaveBeenCalled();
+      expect(Sonamu["removeTaskSignalHandlers"]).toBe(existingRemove);
+      expect(workflows.calls).toEqual([]);
+      expect(Sonamu.isInitialized).toBe(true);
+      expect(Sonamu["workflowsValue"]).toBe(workflows);
+      // 기존 제거 함수가 실제 리스너가 아니므로 afterEach에서 호출되지 않게 비운다.
+      Reflect.set(Sonamu, "removeTaskSignalHandlers", null);
+    });
+
+    it("start()가 실패하면 이번 호출이 띄운 cron과 worker, 시그널 리스너만 정리하고 backend는 닫지 않는다", async () => {
+      const failure = new Error("worker 시작 실패");
+      markInitialized(makeConfig({}));
+      workflows.start.mockImplementationOnce(async () => {
+        workflows.calls.push("start");
+        // 시작 도중에는 이번 호출이 등록한 시그널 리스너가 붙어 있어야 한다.
+        expect(signalListenerCounts()).toEqual({
+          SIGINT: baseline.SIGINT + 1,
+          SIGTERM: baseline.SIGTERM + 1,
+        });
+        throw failure;
+      });
+      const destroy = vi.spyOn(Sonamu, "destroy");
+
+      await expect(Sonamu.startTasks()).rejects.toBe(failure);
+      expect(destroy).not.toHaveBeenCalled();
+      expect(workflows.calls).toEqual([
+        "configure",
+        "start",
+        "stopSchedules",
+        "stopWorker",
+        "destroySchedules",
+      ]);
+      expect(workflows.destroy).not.toHaveBeenCalled();
+      expect(signalListenerCounts()).toEqual(baseline);
+      expect(Sonamu["removeTaskSignalHandlers"]).toBeNull();
+      expect(Sonamu.isInitialized).toBe(true);
+      expect(Sonamu["workflowsValue"]).toBe(workflows);
+    });
+
+    it("start()가 실패해도 이번 호출 전부터 있던 시그널 리스너는 유지한다", async () => {
+      const failure = new Error("worker 시작 실패");
+      markInitialized(makeConfig({}));
+      workflows.start.mockRejectedValueOnce(failure);
+      const existingRemove = vi.fn();
+      Reflect.set(Sonamu, "removeTaskSignalHandlers", existingRemove);
+
+      await expect(Sonamu.startTasks()).rejects.toBe(failure);
+      expect(existingRemove).not.toHaveBeenCalled();
+      expect(Sonamu["removeTaskSignalHandlers"]).toBe(existingRemove);
+      expect(signalListenerCounts()).toEqual(baseline);
+      Reflect.set(Sonamu, "removeTaskSignalHandlers", null);
+    });
+
+    it("정리 단계가 실패해도 나머지 정리를 계속하고 원래 시작 오류를 던진다", async () => {
+      const failure = new Error("worker 시작 실패");
+      markInitialized(makeConfig({}));
+      workflows.start.mockRejectedValueOnce(failure);
+      workflows.stopSchedules.mockRejectedValueOnce(new Error("cron 정지 실패"));
+
+      await expect(Sonamu.startTasks({ handleSignals: false })).rejects.toBe(failure);
+      expect(workflows.stopWorker).toHaveBeenCalledTimes(1);
+      expect(workflows.destroySchedules).toHaveBeenCalledTimes(1);
+      expect(console.error).toHaveBeenCalled();
+    });
+  });
+
+  it("앞선 호출이 진행 중이면 두 번째 호출은 아무것도 정리하지 않고 거부한다", async () => {
+    let releaseInit: () => void = () => {};
+    const config = makeConfig({});
+    vi.spyOn(Sonamu, "init").mockImplementation(async () => {
+      await new Promise<void>((resolve) => {
+        releaseInit = resolve;
+      });
+      Sonamu.config = config;
+      Reflect.set(Sonamu, "workflowsValue", workflows);
+      Sonamu.isInitialized = true;
+    });
+    const destroy = vi.spyOn(Sonamu, "destroy");
+
+    const first = Sonamu.startTasks({ handleSignals: false });
+    await expect(Sonamu.startTasks()).rejects.toThrow(/already in progress/);
+    expect(destroy).not.toHaveBeenCalled();
+
+    releaseInit();
+    await first;
+    expect(workflows.calls).toEqual(["configure", "start"]);
+    expect(destroy).not.toHaveBeenCalled();
+    expect(Sonamu.isInitialized).toBe(true);
+
+    // 앞선 호출이 끝나면 진행 중 표시가 풀려 다음 호출은 manager 상태에 따라 처리된다.
+    workflows.configure.mockImplementationOnce(() => {
+      throw new Error("already started");
+    });
+    await expect(Sonamu.startTasks({ handleSignals: false })).rejects.toThrow(/already started/);
+  });
+
+  it("성공하면 시그널 리스너를 한 번 등록하고 destroy 없이 끝난다", async () => {
+    markInitialized(makeConfig({}));
+    const destroy = vi.spyOn(Sonamu, "destroy");
+
+    await Sonamu.startTasks();
+    expect(destroy).not.toHaveBeenCalled();
+    expect(signalListenerCounts()).toEqual({
+      SIGINT: baseline.SIGINT + 1,
+      SIGTERM: baseline.SIGTERM + 1,
+    });
+  });
+});

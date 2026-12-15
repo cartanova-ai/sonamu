@@ -205,6 +205,16 @@ export const defaultSonamuHttpValidatorDependencies: SonamuHttpValidatorDependen
   assertRegistry: assertHttpValidatorRegistry,
 };
 
+// startTasks() 한 번의 호출이 만든 자원. 실패 시 이 호출이 만든 것만 되돌리는 데 씁니다.
+type TaskStartAttempt = {
+  // 이 호출에서 Sonamu.init()을 실행했는지 여부
+  ownsInit: boolean;
+  // 이 호출에서 등록한 종료 시그널 리스너 제거 함수
+  removeSignalHandlers: (() => void) | null;
+  // 이 호출에서 workflows.start()를 시도했는지 여부
+  startedWorkflows: boolean;
+};
+
 class SonamuClass {
   public isInitialized: boolean = false;
   public forTesting: boolean = false;
@@ -318,6 +328,8 @@ class SonamuClass {
   private workflowsValue: WorkflowManager | null = null;
   // startTasks()가 등록한 종료 시그널 리스너 제거 함수
   private removeTaskSignalHandlers: (() => void) | null = null;
+  // startTasks()가 진행 중인지 여부. 동시에 들어온 호출이 서로의 자원을 정리하지 않게 막습니다.
+  private taskStartInProgress = false;
   get workflows(): WorkflowManager {
     if (this.workflowsValue === null) {
       throw new Error("Sonamu has not been initialized");
@@ -2381,47 +2393,73 @@ class SonamuClass {
    * - handleSignals가 true(기본)이면 SIGINT/SIGTERM을 받았을 때 실행 중인 워크플로우가 끝날 때까지
    *   기다린 뒤 Sonamu.destroy()로 정리하고 프로세스를 종료합니다.
    * - 직접 종료하려면 Sonamu.destroy()를 호출합니다.
+   * - 시작에 실패하면 이번 호출이 만든 자원만 정리하고 원래 오류를 그대로 던집니다. 이번 호출에서
+   *   초기화했다면 초기화 자원까지 정리하고 미초기화 상태로 되돌려 다시 호출할 수 있게 합니다.
+   *   이미 초기화된 앱의 DB, 캐시, 워크플로 backend, 기존 시그널 리스너는 건드리지 않습니다.
+   * - 앞선 startTasks() 호출이 아직 끝나지 않았으면 아무것도 하지 않고 예외를 던집니다.
    */
   async startTasks(options: { handleSignals?: boolean } = {}): Promise<void> {
-    if (!this.isInitialized) {
-      await this.init(false, false);
+    if (this.taskStartInProgress) {
+      // 진행 중인 호출과 초기화 소유권이 겹치면 실패한 쪽이 다른 호출의 자원을 정리할 수 있습니다.
+      throw new Error("Sonamu.startTasks() is already in progress");
     }
+    this.taskStartInProgress = true;
+    try {
+      await this.startTasksOnce(options);
+    } finally {
+      this.taskStartInProgress = false;
+    }
+  }
 
-    const { resolveWorkflowRuntimeOptions } = await import("../tasks/runtime-options");
-    const runtimeOptions = resolveWorkflowRuntimeOptions(this.config.tasks, {
-      defaultEnabled: true,
-    });
-    if (!runtimeOptions.worker.enabled && !runtimeOptions.scheduler.enabled) {
-      throw new Error(
-        "Sonamu.startTasks(): both worker and scheduler are disabled; enable one via tasks config or SONAMU_WORKER_ENABLED / SONAMU_SCHEDULER_ENABLED",
-      );
-    }
-    this.workflows.configure(runtimeOptions);
-
-    if ((options.handleSignals ?? true) && this.removeTaskSignalHandlers === null) {
-      const { installShutdownSignalHandlers } = await import("../tasks/shutdown-signals");
-      let shuttingDown = false;
-      const shutdown = async () => {
-        if (shuttingDown) {
-          return;
-        }
-        shuttingDown = true;
-        try {
-          await this.destroy();
-          process.exit(0);
-        } catch (err) {
-          console.error("Error during tasks shutdown:", err);
-          process.exit(1);
-        }
-      };
-      // 직접 destroy()하거나 시작에 실패하면 destroy()에서 이 리스너만 제거합니다.
-      this.removeTaskSignalHandlers = installShutdownSignalHandlers(shutdown);
-    }
+  private async startTasksOnce(options: { handleSignals?: boolean }): Promise<void> {
+    const attempt: TaskStartAttempt = {
+      ownsInit: !this.isInitialized,
+      removeSignalHandlers: null,
+      startedWorkflows: false,
+    };
 
     try {
+      if (attempt.ownsInit) {
+        await this.init(false, false);
+      }
+
+      const { resolveWorkflowRuntimeOptions } = await import("../tasks/runtime-options");
+      const runtimeOptions = resolveWorkflowRuntimeOptions(this.config.tasks, {
+        defaultEnabled: true,
+      });
+      if (!runtimeOptions.worker.enabled && !runtimeOptions.scheduler.enabled) {
+        throw new Error(
+          "Sonamu.startTasks(): both worker and scheduler are disabled; enable one via tasks config or SONAMU_WORKER_ENABLED / SONAMU_SCHEDULER_ENABLED",
+        );
+      }
+      // 이미 시작한 manager면 여기서 예외가 나며, 이 경우 실행 중인 앱은 그대로 둡니다.
+      this.workflows.configure(runtimeOptions);
+
+      if ((options.handleSignals ?? true) && this.removeTaskSignalHandlers === null) {
+        const { installShutdownSignalHandlers } = await import("../tasks/shutdown-signals");
+        let shuttingDown = false;
+        const shutdown = async () => {
+          if (shuttingDown) {
+            return;
+          }
+          shuttingDown = true;
+          try {
+            await this.destroy();
+            process.exit(0);
+          } catch (err) {
+            console.error("Error during tasks shutdown:", err);
+            process.exit(1);
+          }
+        };
+        // 직접 destroy()하면 destroy()에서, 시작에 실패하면 롤백에서 이 리스너만 제거합니다.
+        attempt.removeSignalHandlers = installShutdownSignalHandlers(shutdown);
+        this.removeTaskSignalHandlers = attempt.removeSignalHandlers;
+      }
+
+      attempt.startedWorkflows = true;
       await this.workflows.start();
     } catch (err) {
-      await this.destroy().catch(() => {});
+      await this.rollbackTaskStart(attempt);
       throw err;
     }
 
@@ -2431,6 +2469,47 @@ class SonamuClass {
         `Sonamu tasks started (worker: ${worker.enabled ? worker.queues.join(", ") : "off"}, scheduler: ${scheduler.enabled ? "on" : "off"})`,
       ),
     );
+  }
+
+  /**
+   * startTasks() 실패 시 이번 호출이 만든 자원만 정리합니다. 정리 중 오류는 기록만 하고 삼켜서
+   * 호출자가 원래 시작 오류를 받게 합니다.
+   *
+   * - 이번 호출에서 초기화했다면 destroy()로 모두 정리하고 미초기화 상태로 되돌려 재시도할 수 있게 합니다.
+   * - 이미 초기화된 앱이면 이번 호출이 등록한 시그널 리스너와 시작한 worker, cron만 정리합니다.
+   *   워크플로 backend는 실행 중인 앱이 계속 쓰므로 닫지 않습니다.
+   */
+  private async rollbackTaskStart(attempt: TaskStartAttempt): Promise<void> {
+    if (attempt.ownsInit) {
+      await this.destroy().catch((err) => {
+        console.error("Error while cleaning up failed Sonamu.startTasks():", err);
+      });
+      this.isInitialized = false;
+      this.workflowsValue = null;
+      return;
+    }
+
+    if (attempt.removeSignalHandlers !== null) {
+      attempt.removeSignalHandlers();
+      if (this.removeTaskSignalHandlers === attempt.removeSignalHandlers) {
+        this.removeTaskSignalHandlers = null;
+      }
+    }
+
+    const workflows = this.workflowsValue;
+    if (attempt.startedWorkflows && workflows !== null) {
+      // 일부 큐 worker나 cron만 뜬 뒤 실패할 수 있으므로 등록 순서의 역순으로 모두 멈춥니다.
+      const steps = [
+        () => workflows.stopSchedules(),
+        () => workflows.stopWorker(),
+        () => workflows.destroySchedules(),
+      ];
+      for (const step of steps) {
+        await step().catch((err) => {
+          console.error("Error while cleaning up failed Sonamu.startTasks():", err);
+        });
+      }
+    }
   }
 
   private async boot(server: FastifyInstance, options: SonamuServerOptions) {
