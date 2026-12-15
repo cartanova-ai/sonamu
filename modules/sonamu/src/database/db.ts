@@ -362,6 +362,53 @@ export class DBClass {
     this.workerDBs.clear();
   }
 
+  /**
+   * 현재 DB 설정과 열린 연결 풀을 기록하고, 그 상태로 되돌리는 함수를 돌려줍니다.
+   *
+   * 되돌리는 함수는 기록 이후 새로 만든 풀만 닫고, 기록 시점의 설정과 풀은 그대로 복원합니다.
+   * 호출자가 직접 setConfig()와 getDB()로 준비한 연결을 Sonamu.startTasks()의 초기화 실패
+   * 정리가 닫지 않게 하려고 씁니다.
+   *
+   * @internal
+   */
+  captureRollback(): () => Promise<void> {
+    const config = this.currentConfig;
+    const wdb = this.wdb;
+    const rdb = this.rdb;
+    const presetDBs = new Map(this.presetDBs);
+    const workerDBs = new Map(this.workerDBs);
+    const previous = new Set<Knex>([
+      ...(wdb ? [wdb] : []),
+      ...(rdb ? [rdb] : []),
+      ...presetDBs.values(),
+      ...workerDBs.values(),
+    ]);
+
+    return async () => {
+      const current = [
+        ...(this.wdb ? [this.wdb] : []),
+        ...(this.rdb ? [this.rdb] : []),
+        ...this.presetDBs.values(),
+        ...this.workerDBs.values(),
+      ];
+      const created = current.filter((db) => !previous.has(db));
+
+      this.currentConfig = config;
+      this.wdb = wdb;
+      this.rdb = rdb;
+      this.presetDBs = new Map(presetDBs);
+      this.workerDBs = new Map(workerDBs);
+
+      const results = await Promise.allSettled(created.map((db) => db.destroy()));
+      const failures = results.flatMap((result) =>
+        result.status === "rejected" ? [result.reason] : [],
+      );
+      if (failures.length > 0) {
+        throw new AggregateError(failures, "Failed to close DB pools created after snapshot");
+      }
+    };
+  }
+
   public generateDBConfig(
     config: SonamuConfig["database"],
     projectName?: string,

@@ -539,7 +539,8 @@ describe("BackendPostgres 큐와 스케줄 키", () => {
       const stopping = isolated.stop();
       releaseCreate();
 
-      await expect(subscribing).resolves.toBeUndefined();
+      // 취소된 구독은 영구 구독(undefined)과 구분되도록 아무 일도 하지 않는 해제 함수를 돌려줍니다.
+      await expect(subscribing).resolves.toBeTypeOf("function");
       await stopping;
       expect(createSpy).toHaveBeenCalledTimes(1);
       expect(created).toHaveLength(1);
