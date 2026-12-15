@@ -1,4 +1,5 @@
 import { workflow } from "sonamu";
+import { z } from "zod";
 
 export const taxWorlflow = workflow({ name: "test-workflow" }, async ({ step, logger }) => {
   // 스크래핑
@@ -25,3 +26,60 @@ export const taxWorlflow = workflow({ name: "test-workflow" }, async ({ step, lo
     })
     .run();
 });
+
+// 느린 AI 작업을 가정한 워크플로(ai 큐, 동시성 1 제한 검증용)
+export const aiSlowWorkflow = workflow(
+  {
+    name: "ai-slow-workflow",
+    version: "v1",
+    queue: "ai",
+    schema: z.object({
+      label: z.string().optional(),
+      delayMs: z.number().int().min(100).max(60_000).optional(),
+    }),
+  },
+  async ({ input, step, logger }) => {
+    const label = input.label ?? "ai-job";
+    const delayMs = input.delayMs ?? 3_000;
+
+    await step
+      .define({ name: "prepare" }, async () => {
+        logger.info("AI workflow prepare: {label}", { label });
+        return { label };
+      })
+      .run();
+
+    const completedAt = await step
+      .define({ name: "infer" }, async () => {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        logger.info("AI workflow infer done: {label} ({delayMs}ms)", { label, delayMs });
+        return new Date().toISOString();
+      })
+      .run();
+
+    return { label, queue: "ai", delayMs, completedAt };
+  },
+);
+
+// 빠른 알림 작업을 가정한 워크플로(notification 큐, ai 포화 시에도 독립 실행 검증용)
+export const notificationWorkflow = workflow(
+  {
+    name: "notification-workflow",
+    queue: "notification",
+    schema: z.object({
+      label: z.string().optional(),
+    }),
+  },
+  async ({ input, step, logger }) => {
+    const label = input.label ?? "notify-job";
+
+    const deliveredAt = await step
+      .define({ name: "deliver" }, async () => {
+        logger.info("Notification delivered: {label}", { label });
+        return new Date().toISOString();
+      })
+      .run();
+
+    return { label, queue: "notification", deliveredAt };
+  },
+);

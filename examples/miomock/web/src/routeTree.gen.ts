@@ -39,6 +39,7 @@ import { Route as AdminTagsFormRouteImport } from './routes/admin/tags/form'
 import { Route as AdminTelemetryIndexRouteImport } from './routes/admin/telemetry/index'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users/index'
 import { Route as AdminUsersFormRouteImport } from './routes/admin/users/form'
+import { Route as AdminWorkflowsIndexRouteImport } from './routes/admin/workflows/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -190,6 +191,11 @@ const AdminUsersFormRoute = AdminUsersFormRouteImport.update({
   path: '/admin/users/form',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminWorkflowsIndexRoute = AdminWorkflowsIndexRouteImport.update({
+  id: '/admin/workflows/',
+  path: '/admin/workflows/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -222,6 +228,7 @@ export interface FileRoutesByFullPath {
   '/admin/tags/': typeof AdminTagsIndexRoute
   '/admin/telemetry/': typeof AdminTelemetryIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
+  '/admin/workflows/': typeof AdminWorkflowsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -254,6 +261,7 @@ export interface FileRoutesByTo {
   '/admin/tags': typeof AdminTagsIndexRoute
   '/admin/telemetry': typeof AdminTelemetryIndexRoute
   '/admin/users': typeof AdminUsersIndexRoute
+  '/admin/workflows': typeof AdminWorkflowsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -287,6 +295,7 @@ export interface FileRoutesById {
   '/admin/tags/': typeof AdminTagsIndexRoute
   '/admin/telemetry/': typeof AdminTelemetryIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
+  '/admin/workflows/': typeof AdminWorkflowsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -321,6 +330,7 @@ export interface FileRouteTypes {
     | '/admin/tags/'
     | '/admin/telemetry/'
     | '/admin/users/'
+    | '/admin/workflows/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -353,6 +363,7 @@ export interface FileRouteTypes {
     | '/admin/tags'
     | '/admin/telemetry'
     | '/admin/users'
+    | '/admin/workflows'
   id:
     | '__root__'
     | '/'
@@ -385,6 +396,7 @@ export interface FileRouteTypes {
     | '/admin/tags/'
     | '/admin/telemetry/'
     | '/admin/users/'
+    | '/admin/workflows/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -418,6 +430,7 @@ export interface RootRouteChildren {
   AdminTagsIndexRoute: typeof AdminTagsIndexRoute
   AdminTelemetryIndexRoute: typeof AdminTelemetryIndexRoute
   AdminUsersIndexRoute: typeof AdminUsersIndexRoute
+  AdminWorkflowsIndexRoute: typeof AdminWorkflowsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -632,6 +645,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersFormRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/workflows/': {
+      id: '/admin/workflows/'
+      path: '/admin/workflows'
+      fullPath: '/admin/workflows/'
+      preLoaderRoute: typeof AdminWorkflowsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -666,6 +686,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminTagsIndexRoute: AdminTagsIndexRoute,
   AdminTelemetryIndexRoute: AdminTelemetryIndexRoute,
   AdminUsersIndexRoute: AdminUsersIndexRoute,
+  AdminWorkflowsIndexRoute: AdminWorkflowsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

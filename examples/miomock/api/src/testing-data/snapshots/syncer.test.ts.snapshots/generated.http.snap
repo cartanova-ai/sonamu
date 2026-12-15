@@ -158,6 +158,36 @@ Content-Type: application/json
 
 ###
 
+GET {{baseUrl}}/api/tag/workflowStatus
+	?
+Content-Type: application/json
+
+###
+
+POST {{baseUrl}}/api/tag/runSingleWorkflow
+Content-Type: application/json
+
+{
+  "workflowName": "WORKFLOWNAME",
+  "version": null,
+  "queue": "QUEUE",
+  "label": "LABEL",
+  "delayMs": 0
+}
+
+###
+
+POST {{baseUrl}}/api/tag/runQueueDemo
+Content-Type: application/json
+
+{
+  "aiCount": 3,
+  "notificationCount": 3,
+  "aiDelayMs": 3000
+}
+
+###
+
 GET {{baseUrl}}/api/syncFixtureSub/findById
 	?subset=A
 	&id=0

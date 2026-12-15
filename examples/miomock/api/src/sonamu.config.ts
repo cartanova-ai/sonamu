@@ -121,18 +121,25 @@ export default defineConfig({
   },
 
   tasks: {
-    enableWorker: !["true", "1"].includes(process.env.DISABLE_WORKER ?? "false"),
+    queues: {
+      default: { concurrency: 2 },
+      ai: { concurrency: 2 },
+      notification: { concurrency: 3 },
+    },
+    worker: {
+      enabled: !["true", "1"].includes(process.env.DISABLE_WORKER ?? "false"),
+    },
+    scheduler: {
+      deduplicate: true,
+    },
     workerOptions: {
-      concurrency: 1,
       usePubSub: true,
       listenDelay: 500,
     },
-    contextProvider: (defaultContext) => {
-      return {
-        ...defaultContext,
+    contextProvider: (defaultContext) =>
+      Object.assign(defaultContext, {
         ip: "127.0.0.1",
-      };
-    },
+      }),
   },
 
   server: {

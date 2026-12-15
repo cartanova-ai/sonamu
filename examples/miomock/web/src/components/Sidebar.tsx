@@ -9,6 +9,7 @@ import FileTextIcon from "~icons/lucide/file-text";
 import FolderIcon from "~icons/lucide/folder";
 import HandshakeIcon from "~icons/lucide/handshake";
 import HomeIcon from "~icons/lucide/home";
+import LayersIcon from "~icons/lucide/layers";
 import LogOutIcon from "~icons/lucide/log-out";
 import MessageCircleIcon from "~icons/lucide/message-circle";
 import TagIcon from "~icons/lucide/tag";
@@ -35,6 +36,7 @@ type MenuKey =
   | "menu.file"
   | "menu.fileUploadTest"
   | "menu.selectTest"
+  | "menu.workflows"
   | "menu.document"
   | "menu.auditLog"
   | "menu.telemetry"
@@ -61,6 +63,7 @@ const menuItems: MenuItemProps[] = [
   { titleKey: "menu.chat", path: "/admin/chat", icon: MessageCircleIcon },
   { titleKey: "menu.fileUploadTest", path: "/admin/files/upload-test", icon: TestTubeIcon },
   { titleKey: "menu.selectTest", path: "/admin/select-test", icon: ListIcon },
+  { titleKey: "menu.workflows", path: "/admin/workflows", icon: LayersIcon },
 ];
 
 export default function Sidebar({ className }: SidebarProps) {
