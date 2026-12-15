@@ -218,7 +218,7 @@ Queue isolation and scheduler deduplication hold only when every process runs th
 
 Roll out in this order:
 
-1. **Deploy the new release without queues**: replace every process while no workflow sets `queue`. The first new process that initializes the tasks backend applies the `sonamu_tasks` migration (queue and schedule key columns and indexes). Building the indexes can briefly block writes to `workflow_runs`, so deploy when few runs are enqueued. Existing runs are processed on the `default` queue.
+1. **Deploy the new release without queues**: replace every process while no workflow sets `queue`. The first new process that initializes the tasks backend applies the `sonamu_tasks` migration (queue and schedule key columns and indexes). The migration can block both reads and writes to `workflow_runs` until it commits, so deploy during a low-traffic window. Existing runs are processed on the `default` queue.
 2. **Confirm old schedulers are stopped**: make sure no old worker-enabled process remains. Until then, occurrences can be duplicated. If duplicates matter during the replacement, stop the schedulers of old processes first.
 3. **Start workers for the new queue**: add the queue to `tasks.queues` and start workers that consume it. A worker without `worker.queues` consumes every defined queue.
 4. **Move workflows to the queue**: deploy workflows with `queue` set. Runs on a queue without a consuming worker stay pending.
