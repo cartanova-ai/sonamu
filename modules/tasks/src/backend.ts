@@ -22,8 +22,14 @@ export interface ClaimableWorkflow {
  * Backend is the interface for backend providers to implement.
  */
 export interface Backend {
-  // Listen for events on a channel
-  subscribe(callback: OnSubscribed): Promise<void>;
+  /**
+   * 실행 알림을 구독합니다.
+   * 구독 해제 함수를 반환하는 백엔드는 이 콜백만 떼어내는 동기적이고 멱등인 함수를 돌려줍니다.
+   * 해제를 지원하지 않는 기존 백엔드는 void를 반환할 수 있습니다.
+   * @param callback - 알림을 받을 콜백
+   * @returns 구독 해제 함수 또는 void
+   */
+  subscribe(callback: OnSubscribed): Promise<void | (() => void)>;
   publish(payload?: string): Promise<void>;
 
   // Workflow Runs

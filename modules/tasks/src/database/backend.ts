@@ -73,6 +73,8 @@ export class BackendPostgres implements Backend {
   // 같은 backend를 공유하는 여러 Worker가 동시에 subscribe해도 연결을 하나만 만들도록 Promise를 공유합니다.
   private pubsubPromise: Promise<PostgresPubSub> | null = null;
   private initialized: boolean = false;
+  // 동시에 stop()을 호출해도 pubsub과 knex를 한 번만 닫도록 진행 중인 종료를 공유합니다.
+  private stopPromise: Promise<void> | null = null;
   private runMigrations: boolean;
 
   private knexInstance: Knex | null = null;
@@ -134,12 +136,17 @@ export class BackendPostgres implements Backend {
     this.initialized = true;
   }
 
-  async subscribe(callback: OnSubscribed) {
+  /**
+   * 새 작업 알림을 구독합니다. PostgreSQL LISTEN을 쓰면 이 콜백만 떼어내는 동기 해제 함수를 돌려줍니다.
+   * pubsub을 쓰지 않거나 연결하는 동안 stop()이 호출되면 아무것도 돌려주지 않습니다.
+   */
+  async subscribe(callback: OnSubscribed): Promise<void | (() => void)> {
     if (!this.initialized) {
       throw new Error("Backend not initialized");
     }
 
-    if (!this.usePubSub) {
+    // 종료 중에 새 연결을 만들면 stop()이 정리하지 못하므로 구독하지 않습니다.
+    if (!this.usePubSub || this.stopPromise) {
       return;
     }
 
@@ -162,7 +169,7 @@ export class BackendPostgres implements Backend {
       // Worker는 subscribe를 기다리지 않으므로 여기서 throw하면 unhandled rejection이 됩니다.
       return;
     }
-    pubsub.listenEvent(DEFAULT_LISTEN_CHANNEL, callback);
+    return pubsub.listenEvent(DEFAULT_LISTEN_CHANNEL, callback);
   }
 
   async publish(payload?: string): Promise<void> {
@@ -181,11 +188,20 @@ export class BackendPostgres implements Backend {
     );
   }
 
-  async stop(): Promise<void> {
+  stop(): Promise<void> {
     if (!this.initialized) {
-      return;
+      return Promise.resolve();
     }
 
+    if (!this.stopPromise) {
+      this.stopPromise = this.closeConnections().finally(() => {
+        this.stopPromise = null;
+      });
+    }
+    return this.stopPromise;
+  }
+
+  private async closeConnections(): Promise<void> {
     const pubsubPromise = this.pubsubPromise;
     this.pubsubPromise = null;
     if (pubsubPromise) {
