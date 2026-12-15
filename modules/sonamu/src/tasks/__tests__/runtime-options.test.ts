@@ -159,6 +159,26 @@ describe("resolveWorkflowRuntimeOptions", () => {
   });
 });
 
+describe("tasks.namespaceId 검증", () => {
+  const ctx = { env: {}, defaultEnabled: false };
+
+  it("빈 문자열이나 앞뒤 공백이 있는 namespace는 잘라 쓰지 않고 거부한다", () => {
+    for (const namespaceId of ["", " ", " tenant", "tenant ", "\ttenant", "tenant\n"]) {
+      expect(() => resolveWorkflowRuntimeOptions({ namespaceId }, ctx)).toThrow(
+        /tasks.namespaceId must be a non-empty string without surrounding whitespace/,
+      );
+    }
+  });
+
+  it("앞뒤 공백이 없는 namespace와 생략한 namespace는 그대로 쓴다", () => {
+    expect(resolveWorkflowRuntimeOptions({ namespaceId: "tenant a" }, ctx).namespaceId).toBe(
+      "tenant a",
+    );
+    expect(resolveWorkflowRuntimeOptions({}, ctx).namespaceId).toBeUndefined();
+    expect(resolveWorkflowRuntimeOptions(undefined, ctx).namespaceId).toBeUndefined();
+  });
+});
+
 describe("parseBooleanEnv", () => {
   it("빈 값은 미지정으로 보고, 대소문자와 공백을 무시한다", () => {
     expect(parseBooleanEnv("X", undefined)).toBeUndefined();

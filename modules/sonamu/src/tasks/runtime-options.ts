@@ -125,8 +125,11 @@ export function resolveWorkflowRuntimeOptions(
   const cpuCount = context.cpuCount ?? os.cpus().length;
 
   const namespaceId = tasks?.namespaceId;
-  if (namespaceId !== undefined && namespaceId.trim() === "") {
-    throw new Error("tasks.namespaceId must be a non-empty string");
+  // 앞뒤 공백을 잘라 쓰면 설정값과 실제 namespace가 달라지므로 큐 이름처럼 거부합니다.
+  if (namespaceId !== undefined && (namespaceId === "" || namespaceId.trim() !== namespaceId)) {
+    throw new Error(
+      `tasks.namespaceId must be a non-empty string without surrounding whitespace, received ${JSON.stringify(namespaceId)}`,
+    );
   }
 
   const legacyConcurrency = tasks?.workerOptions?.concurrency;
