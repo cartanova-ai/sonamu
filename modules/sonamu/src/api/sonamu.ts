@@ -2484,6 +2484,7 @@ class SonamuClass {
    *   DB는 init() 전 설정과 풀로 복원하고 이번 호출이 만든 풀만 닫습니다.
    * - 이미 초기화된 앱이면 이번 호출이 등록한 시그널 리스너와 시작한 worker, cron만 정리합니다.
    *   워크플로 backend는 실행 중인 앱이 계속 쓰므로 닫지 않습니다.
+   *   정리를 마치면 시작에 실패한 manager를 시작 전 상태로 되돌려 같은 정의로 다시 호출할 수 있게 합니다.
    */
   private async rollbackTaskStart(attempt: TaskStartAttempt): Promise<void> {
     if (attempt.ownsInit) {
@@ -2506,17 +2507,11 @@ class SonamuClass {
 
     const workflows = this.workflowsValue;
     if (attempt.startedWorkflows && workflows !== null) {
-      // 일부 큐 worker나 cron만 뜬 뒤 실패할 수 있으므로 등록 순서의 역순으로 모두 멈춥니다.
-      const steps = [
-        () => workflows.stopSchedules(),
-        () => workflows.stopWorker(),
-        () => workflows.destroySchedules(),
-      ];
-      for (const step of steps) {
-        await step().catch((err) => {
-          console.error("Error while cleaning up failed Sonamu.startTasks():", err);
-        });
-      }
+      // 시작에 실패한 manager만 이번 시작이 띄운 cron과 worker를 정리하고 시작 전 상태로 되돌립니다.
+      // 정리된 manager나 이미 실행 중인 manager는 manager가 스스로 건드리지 않습니다.
+      await workflows.rollbackFailedStart().catch((err) => {
+        console.error("Error while cleaning up failed Sonamu.startTasks():", err);
+      });
     }
   }
 
