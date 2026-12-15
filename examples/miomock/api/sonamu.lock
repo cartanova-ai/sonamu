@@ -189,15 +189,15 @@
   },
   {
     "path": "api/src/application/tag/tag.model.ts",
-    "checksum": "75c864ff1ac0b07d209062e3660980362bc38088"
+    "checksum": "3f62b70ad6e41aeb9e330673a3d7246a202f4ea5"
   },
   {
     "path": "api/src/application/tag/tag.types.ts",
-    "checksum": "832d2c7e4cb0b25d505bca8064dd2ecf5be99e80"
+    "checksum": "c1e970f6c3c9d0929bbc6995363116d29c0128dd"
   },
   {
     "path": "api/src/application/tag/tag.workflow.ts",
-    "checksum": "785448ec3b6054d72f77ff3135b8211cf9da7f5f"
+    "checksum": "11f466b7e50715b9eeb6cd7df2c338588067b8c9"
   },
   {
     "path": "api/src/application/telemetry/telemetry.frame.ts",
@@ -345,7 +345,7 @@
   },
   {
     "path": "web/src/services/tag/tag.types.ts",
-    "checksum": "11791f98049ed90af3e46dcb24d763263712abdd"
+    "checksum": "6903444c00ffcc1197c2adf614c2d0dea9ae46dd"
   },
   {
     "path": "web/src/services/telemetry/telemetry.types.ts",

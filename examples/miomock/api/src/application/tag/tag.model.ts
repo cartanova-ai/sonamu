@@ -17,7 +17,8 @@ import { markProjectsChanged } from "../../search/synchronization";
 import { AuditLogModel } from "../audit-log/audit-log.model";
 import { type TagSubsetKey, type TagSubsetMapping } from "../sonamu.generated";
 import { tagLoaderQueries, tagSubsetQueries } from "../sonamu.generated.sso";
-import { type TagListParams, type TagSaveParams } from "./tag.types";
+import { assertIntegerInRange } from "./tag.server-functions";
+import { TAG_WORKFLOW_DEMO_LIMITS, type TagListParams, type TagSaveParams } from "./tag.types";
 
 /*
   Tag Model
@@ -272,6 +273,10 @@ class TagModelClass extends BaseModelClass<
     version: string | null;
     queue: string;
   }> {
+    if (delayMs !== undefined) {
+      assertIntegerInRange("delayMs", delayMs, TAG_WORKFLOW_DEMO_LIMITS.delayMs);
+    }
+
     const input =
       workflowName === "find-all-users"
         ? { num: 5, page: 1 }
@@ -309,6 +314,11 @@ class TagModelClass extends BaseModelClass<
   ): Promise<{
     runs: { id: string; workflowName: string; version: string | null; queue: string }[];
   }> {
+    // 일부만 등록된 채 실패하지 않도록 모든 입력을 검증한 뒤에만 큐에 넣는다.
+    assertIntegerInRange("aiCount", aiCount, TAG_WORKFLOW_DEMO_LIMITS.count);
+    assertIntegerInRange("notificationCount", notificationCount, TAG_WORKFLOW_DEMO_LIMITS.count);
+    assertIntegerInRange("aiDelayMs", aiDelayMs, TAG_WORKFLOW_DEMO_LIMITS.delayMs);
+
     const handles = await Promise.all([
       ...Array.from({ length: aiCount }, (_, index) =>
         Sonamu.workflows.run(
