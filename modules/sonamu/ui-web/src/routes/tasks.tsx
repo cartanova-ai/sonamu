@@ -2,6 +2,7 @@ import {
   Button,
   DatePicker,
   EnumSelect,
+  Input,
   Table,
   TableBody,
   TableCell,
@@ -11,7 +12,7 @@ import {
 } from "@sonamu-kit/react-components";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import classNames from "classnames";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import ChevronLeftIcon from "~icons/lucide/chevron-left";
 import ChevronRightIcon from "~icons/lucide/chevron-right";
 import PauseCircleIcon from "~icons/lucide/pause-circle";
@@ -29,7 +30,13 @@ import {
   type WorkflowRun,
 } from "../services/sonamu-ui.service";
 import { defaultCatch } from "../services/sonamu.shared";
-import { formatDateTime, formatDuration, STATUS_STYLES } from "../utils/tasks";
+import {
+  DEFAULT_QUEUE,
+  formatDateTime,
+  formatDuration,
+  QUEUE_BADGE_STYLE,
+  STATUS_STYLES,
+} from "../utils/tasks";
 
 const WORKFLOW_RUN_STATUS_OPTIONS = [
   "pending",
@@ -79,6 +86,82 @@ function LiveElapsedTime({ startedAt }: { startedAt: string | null }) {
   return <span className="font-mono text-sm">{formatDuration(startedAt, null)}</span>;
 }
 
+/** 큐 이름 배지. onSelect를 넘기면 클릭 시 해당 큐로 목록을 필터링합니다. */
+function QueueBadge({ queue, onSelect }: { queue: string; onSelect?: (queue: string) => void }) {
+  const { SD } = useSonamuContext();
+  if (!onSelect) {
+    return <span className={QUEUE_BADGE_STYLE}>{queue}</span>;
+  }
+  return (
+    <button
+      type="button"
+      title={SD("tasks.filter.byQueue")}
+      className={classNames(
+        QUEUE_BADGE_STYLE,
+        "cursor-pointer hover:bg-slate-100 hover:border-slate-400",
+      )}
+      onClick={() => onSelect(queue)}
+    >
+      {queue}
+    </button>
+  );
+}
+
+/**
+ * 큐 필터 입력. 현재 알려진 큐는 자동완성으로 제시하고, 목록에 없는 과거 큐도 직접 입력해 조회할 수 있습니다.
+ * 타이핑마다 조회하지 않도록 Enter, blur, 자동완성 항목 선택, 비우기 시점에만 값을 확정합니다.
+ */
+function QueueFilterInput({
+  value,
+  suggestions,
+  onCommit,
+}: {
+  value: string;
+  suggestions: string[];
+  onCommit: (queue: string) => void;
+}) {
+  const { SD } = useSonamuContext();
+  const listId = useId();
+  const [draft, setDraft] = useState(value);
+  const [prevValue, setPrevValue] = useState(value);
+  // 초기화 버튼이나 배지 클릭처럼 외부에서 값이 바뀌면 입력 중인 값도 맞춥니다.
+  if (value !== prevValue) {
+    setPrevValue(value);
+    setDraft(value);
+  }
+
+  const commit = (next: string) => {
+    const trimmed = next.trim();
+    if (trimmed !== value) onCommit(trimmed);
+  };
+
+  return (
+    <div className="w-[180px]" title={SD("tasks.filter.queueHint")}>
+      <Input
+        list={listId}
+        value={draft}
+        clearable
+        placeholder={SD("tasks.filter.queuePlaceholder")}
+        aria-label={SD("tasks.filter.queue")}
+        className="h-8 font-mono text-xs md:text-xs"
+        onValueChange={(next) => {
+          setDraft(next);
+          if (next === "" || suggestions.includes(next)) commit(next);
+        }}
+        onBlur={() => commit(draft)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit(draft);
+        }}
+      />
+      <datalist id={listId}>
+        {suggestions.map((queue) => (
+          <option key={queue} value={queue} aria-label={queue} />
+        ))}
+      </datalist>
+    </div>
+  );
+}
+
 const STEP_CHIP_STYLES = {
   succeeded: "bg-green-100 text-green-700 border-green-200",
   completed: "bg-green-100 text-green-700 border-green-200",
@@ -109,7 +192,13 @@ function StepTimeline({ steps }: { steps: StepAttempt[] }) {
   );
 }
 
-function ActiveWorkflowCard({ run }: { run: WorkflowRun }) {
+function ActiveWorkflowCard({
+  run,
+  onQueueSelect,
+}: {
+  run: WorkflowRun;
+  onQueueSelect: (queue: string) => void;
+}) {
   const { SD } = useSonamuContext();
   const [canceling, setCanceling] = useState(false);
   const [pausing, setPausing] = useState(false);
@@ -162,6 +251,7 @@ function ActiveWorkflowCard({ run }: { run: WorkflowRun }) {
           >
             {run.status.toUpperCase()}
           </span>
+          <QueueBadge queue={run.queue} onSelect={onQueueSelect} />
         </div>
         {steps.length > 0 ? (
           <StepTimeline steps={steps} />
@@ -210,7 +300,7 @@ function ActiveWorkflowCard({ run }: { run: WorkflowRun }) {
   );
 }
 
-function ActiveWorkflowsSection() {
+function ActiveWorkflowsSection({ onQueueSelect }: { onQueueSelect: (queue: string) => void }) {
   const { SD } = useSonamuContext();
   const { data } = SonamuUIService.useWorkflowRuns({
     status: ["pending", "running", "sleeping", "paused"],
@@ -224,7 +314,7 @@ function ActiveWorkflowsSection() {
       <h3 className="text-lg font-semibold mb-3 text-blue-900">{SD("tasks.active.title")}</h3>
       <div className="flex flex-col gap-2">
         {activeRuns.map((run) => (
-          <ActiveWorkflowCard key={run.id} run={run} />
+          <ActiveWorkflowCard key={run.id} run={run} onQueueSelect={onQueueSelect} />
         ))}
       </div>
     </div>
@@ -243,6 +333,7 @@ function TasksIndex() {
   const [cursors, setCursors] = useState<{ after?: string; before?: string }>({});
   const [filterStatus, setFilterStatus] = useState<FilterableStatus[]>([]);
   const [filterWorkflowName, setFilterWorkflowName] = useState("");
+  const [filterQueue, setFilterQueue] = useState("");
   const [filterCreatedAfter, setFilterCreatedAfter] = useState<Date | undefined>();
   const [filterCreatedBefore, setFilterCreatedBefore] = useState<Date | undefined>();
 
@@ -261,6 +352,7 @@ function TasksIndex() {
   const hasActiveFilter =
     filterStatus.length > 0 ||
     filterWorkflowName !== "" ||
+    filterQueue !== "" ||
     filterCreatedAfter ||
     filterCreatedBefore;
 
@@ -270,12 +362,27 @@ function TasksIndex() {
   };
   if (filterStatus.length > 0) workflowRunQuery.status = filterStatus;
   if (filterWorkflowName) workflowRunQuery.workflowName = filterWorkflowName;
+  if (filterQueue) workflowRunQuery.queue = filterQueue;
   if (filterCreatedAfter) workflowRunQuery.createdAfter = filterCreatedAfter.toISOString();
   if (filterCreatedBefore) workflowRunQuery.createdBefore = filterCreatedBefore.toISOString();
   const { data, error, refetch, isLoading } = SonamuUIService.useWorkflowRuns(workflowRunQuery);
 
   const workflowRuns = data?.data ?? [];
   const pagination = data?.pagination;
+
+  // 자동완성 후보: 기본 큐, 등록된 정의의 큐, 현재 페이지 실행의 큐(과거 큐 포함), 적용 중인 필터 값
+  const queueSuggestions = useMemo(() => {
+    const queues = new Set<string>([DEFAULT_QUEUE]);
+    for (const def of defData?.definitions ?? []) queues.add(def.queue ?? DEFAULT_QUEUE);
+    for (const run of data?.data ?? []) queues.add(run.queue);
+    if (filterQueue) queues.add(filterQueue);
+    return Array.from(queues).toSorted();
+  }, [defData?.definitions, data?.data, filterQueue]);
+
+  const selectQueue = (queue: string) => {
+    setFilterQueue(queue);
+    setCursors({});
+  };
 
   if (error) {
     return (
@@ -289,7 +396,7 @@ function TasksIndex() {
 
   return (
     <div className="p-8">
-      <ActiveWorkflowsSection />
+      <ActiveWorkflowsSection onQueueSelect={selectQueue} />
       <div className="block p-4 bg-white border border-gray-200 rounded-md shadow-sm mb-4">
         <h3 className="text-xl font-semibold mb-4">{SD("tasks.definitions")}</h3>
         {definitions.length === 0 ? (
@@ -300,6 +407,7 @@ function TasksIndex() {
               <TableRow className="hover:bg-transparent bg-gray-100">
                 <TableHead>{SD("tasks.workflowName")}</TableHead>
                 <TableHead>{SD("tasks.version")}</TableHead>
+                <TableHead>{SD("tasks.queue")}</TableHead>
                 <TableHead>{SD("tasks.schedule")}</TableHead>
                 <TableHead>{SD("tasks.retryPolicy")}</TableHead>
               </TableRow>
@@ -310,6 +418,9 @@ function TasksIndex() {
                   <TableCell className="font-medium">{def.name}</TableCell>
                   <TableCell className="text-gray-500 text-xs">
                     {def.version ?? <span className="italic text-gray-400">(unversioned)</span>}
+                  </TableCell>
+                  <TableCell>
+                    <QueueBadge queue={def.queue ?? DEFAULT_QUEUE} onSelect={selectQueue} />
                   </TableCell>
                   <TableCell className="text-gray-500 text-xs">
                     {def.schedules.length > 0
@@ -378,6 +489,14 @@ function TasksIndex() {
             </div>
           )}
           <div className="flex items-center gap-1.5">
+            <label className="text-xs text-gray-500 shrink-0">{SD("tasks.filter.queue")}</label>
+            <QueueFilterInput
+              value={filterQueue}
+              suggestions={queueSuggestions}
+              onCommit={selectQueue}
+            />
+          </div>
+          <div className="flex items-center gap-1.5">
             <label className="text-xs text-gray-500 shrink-0">
               {SD("tasks.filter.createdAfter")}
             </label>
@@ -412,6 +531,7 @@ function TasksIndex() {
               onClick={() => {
                 setFilterStatus([]);
                 setFilterWorkflowName("");
+                setFilterQueue("");
                 setFilterCreatedAfter(undefined);
                 setFilterCreatedBefore(undefined);
                 setCursors({});
@@ -430,6 +550,7 @@ function TasksIndex() {
               <TableRow className="hover:bg-transparent bg-gray-100">
                 <TableHead>{SD("tasks.workflowName")}</TableHead>
                 <TableHead>{SD("tasks.version")}</TableHead>
+                <TableHead>{SD("tasks.queue")}</TableHead>
                 <TableHead>{SD("tasks.status")}</TableHead>
                 <TableHead>{SD("tasks.attempts")}</TableHead>
                 <TableHead>{SD("tasks.createdAt")}</TableHead>
@@ -441,7 +562,7 @@ function TasksIndex() {
             <TableBody>
               {workflowRuns.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-gray-400">
+                  <TableCell colSpan={9} className="text-center py-8 text-gray-400">
                     {SD("tasks.noData")}
                   </TableCell>
                 </TableRow>
@@ -458,6 +579,9 @@ function TasksIndex() {
                     </Link>
                   </TableCell>
                   <TableCell className="text-gray-500">{run.version ?? "-"}</TableCell>
+                  <TableCell>
+                    <QueueBadge queue={run.queue} onSelect={selectQueue} />
+                  </TableCell>
                   <TableCell>
                     <span
                       className={classNames(

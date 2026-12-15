@@ -1,7 +1,6 @@
 import { AsyncLocalStorage } from "async_hooks";
 import fs from "fs/promises";
 import { type IncomingMessage, type Server, type ServerResponse } from "http";
-import os from "os";
 import path from "path";
 
 import "@fastify/websocket";
@@ -2361,25 +2360,74 @@ class SonamuClass {
 
   private async initializeWorkflows(options: SonamuTaskOptions | undefined) {
     const { WorkflowManager } = await import("../tasks/workflow-manager");
+    const { resolveWorkflowRuntimeOptions } = await import("../tasks/runtime-options");
+    // 설정과 환경변수 오류는 worker를 띄우기 전에 드러나도록 초기화 시점에 검증합니다.
+    const runtimeOptions = resolveWorkflowRuntimeOptions(options, {
+      defaultEnabled: isDaemonServer(),
+    });
     // NOTE: @sonamu-kit/tasks 안에선 knex config를 수정하기 때문에 connection이 아닌 config 째로 보냅니다.
-    this.workflowsValue = new WorkflowManager(DB.getDBConfig("w"));
-    if (!options) {
-      return;
+    // backend 초기화와 worker, cron 시작은 서버 listen 이후나 startTasks()에서 합니다.
+    this.workflowsValue = new WorkflowManager(DB.getDBConfig("w"), true, runtimeOptions);
+  }
+
+  /**
+   * HTTP 서버 없이 tasks worker와 scheduler만 시작합니다. 워커 전용, 스케줄러 전용 프로세스의 진입점입니다.
+   *
+   * - 아직 초기화하지 않았다면 sync와 watcher 없이 Sonamu.init()을 먼저 실행합니다.
+   * - 역할을 설정(tasks.worker.enabled, tasks.enableWorker, tasks.scheduler.enabled)이나 환경변수로
+   *   지정하지 않으면 worker와 scheduler를 모두 켭니다.
+   * - handleSignals가 true(기본)이면 SIGINT/SIGTERM을 받았을 때 실행 중인 워크플로우가 끝날 때까지
+   *   기다린 뒤 Sonamu.destroy()로 정리하고 프로세스를 종료합니다.
+   * - 직접 종료하려면 Sonamu.destroy()를 호출합니다.
+   */
+  async startTasks(options: { handleSignals?: boolean } = {}): Promise<void> {
+    if (!this.isInitialized) {
+      await this.init(false, false);
     }
 
-    const enableWorker = options.enableWorker ?? isDaemonServer();
-    const defaultWorkerOptions = {
-      concurrency: os.cpus().length - 1,
-      usePubSub: true,
-      listenDelay: 500,
-    };
-
-    if (enableWorker) {
-      this.workflows.setupWorker({
-        ...defaultWorkerOptions,
-        ...options.workerOptions,
-      });
+    const { resolveWorkflowRuntimeOptions } = await import("../tasks/runtime-options");
+    const runtimeOptions = resolveWorkflowRuntimeOptions(this.config.tasks, {
+      defaultEnabled: true,
+    });
+    if (!runtimeOptions.worker.enabled && !runtimeOptions.scheduler.enabled) {
+      throw new Error(
+        "Sonamu.startTasks(): both worker and scheduler are disabled; enable one via tasks config or SONAMU_WORKER_ENABLED / SONAMU_SCHEDULER_ENABLED",
+      );
     }
+    this.workflows.configure(runtimeOptions);
+
+    if (options.handleSignals ?? true) {
+      let shuttingDown = false;
+      const shutdown = async () => {
+        if (shuttingDown) {
+          return;
+        }
+        shuttingDown = true;
+        try {
+          await this.destroy();
+          process.exit(0);
+        } catch (err) {
+          console.error("Error during tasks shutdown:", err);
+          process.exit(1);
+        }
+      };
+      process.once("SIGINT", shutdown);
+      process.once("SIGTERM", shutdown);
+    }
+
+    try {
+      await this.workflows.start();
+    } catch (err) {
+      await this.destroy().catch(() => {});
+      throw err;
+    }
+
+    const { worker, scheduler } = this.workflows.runtimeOptions;
+    console.log(
+      chalk.green(
+        `Sonamu tasks started (worker: ${worker.enabled ? worker.queues.join(", ") : "off"}, scheduler: ${scheduler.enabled ? "on" : "off"})`,
+      ),
+    );
   }
 
   private async boot(server: FastifyInstance, options: SonamuServerOptions) {
@@ -2388,7 +2436,6 @@ class SonamuClass {
 
     server.addHook("onClose", async () => {
       await options.lifecycle?.onShutdown?.(server);
-      await this.workflows.destroy();
       await this.destroy();
     });
 
@@ -2412,7 +2459,7 @@ class SonamuClass {
     server
       .listen({ port, host })
       .then(async () => {
-        await this.workflows.startWorker();
+        await this.workflows.start();
         await options.lifecycle?.onStart?.(server);
       })
       .catch(async (err) => {
@@ -2424,6 +2471,11 @@ class SonamuClass {
   async destroy(): Promise<void> {
     const { hasExternalLogTapeConfiguration } = await import("../logger/configure");
     const { BaseModel } = await import("../database/base-model");
+    // worker가 실행 중인 워크플로우를 마칠 때까지 DB 연결을 유지해야 하므로 가장 먼저 정리합니다.
+    // WorkflowManager.destroy()는 여러 번 호출해도 한 번만 정리합니다.
+    await this.workflowsValue?.destroy().catch((err) => {
+      console.error("Error during workflow shutdown:", err);
+    });
     // 먼저 처리해야함.
     await BaseModel.destroy();
     // WebSocket shutdown first to flush telemetry
@@ -2433,7 +2485,6 @@ class SonamuClass {
     this.websocketRuntimeValue = null;
     // Then shut down remaining resources in parallel
     await Promise.allSettled([
-      this.workflowsValue?.destroy() ?? Promise.resolve(),
       this.cacheValue?.disconnect() ?? Promise.resolve(),
       this.devVitestManagerValue?.shutdown() ?? Promise.resolve(),
       this.watcher?.close() ?? Promise.resolve(),
