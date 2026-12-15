@@ -44,7 +44,7 @@ export default defineConfig({
 
 | 옵션                        | 기본값                                 | 설명                                                                                     |
 | --------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `namespaceId`               | `@sonamu-kit/tasks` 기본 namespace     | 실행을 구분하는 namespace. 같은 값을 쓰는 프로세스끼리만 실행을 주고받음                   |
+| `namespaceId`               | `@sonamu-kit/tasks` 기본 namespace     | 실행을 구분하는 namespace. 같은 값을 쓰는 프로세스끼리만 실행을 주고받음. 빈 문자열이나 앞뒤 공백은 초기화 오류 |
 | `queues`                    | `default` 큐만 존재                    | 큐별 프로세스당 동시성. `concurrency`는 양의 정수여야 하며, 아니면 초기화 오류             |
 | `worker.enabled`            | [역할 결정 순서](#역할-결정-순서) 참고 | Worker 실행 여부                                                                         |
 | `worker.queues`             | 정의된 모든 큐                         | 이 프로세스가 소비할 큐. 정의되지 않은 큐가 있으면 초기화 오류. Worker가 꺼져 있으면 무시 |
@@ -69,7 +69,12 @@ Worker 실행 여부는 아래 목록에서 먼저 정해진 값을 사용합니
 
 스케줄러는 `SONAMU_SCHEDULER_ENABLED`, `tasks.scheduler.enabled`, 최종 Worker 실행 여부 순서로 정합니다. 스케줄러를 따로 지정하지 않으면 Worker가 켜진 프로세스에서 스케줄러도 켜집니다.
 
-`tasks` 섹션이 없으면 환경변수로 켜지 않는 한 두 역할 모두 꺼집니다.
+진입점 기본값은 `tasks` 섹션이 있을 때만 적용됩니다.
+
+- `tasks` 섹션이 있고 역할 설정과 환경변수가 없으면 API 서버는 `NODE_TYPE=daemon`일 때만 Worker와 스케줄러를 켜고, `Sonamu.startTasks()`는 둘 다 켭니다.
+- `tasks` 섹션이 없으면 환경변수로 켜지 않는 한 두 역할 모두 꺼집니다. 이때 `Sonamu.startTasks()`는 오류를 던집니다.
+
+기본값이 진입점과 `NODE_TYPE`에 따라 달라지므로, 배포하는 프로세스에는 `SONAMU_WORKER_ENABLED`와 `SONAMU_SCHEDULER_ENABLED`를 명시하세요. 전체 설정 항목과 검증 규칙은 [Task 설정](/ko/configuration/sonamu-config/tasks)을 참고하세요.
 
 ### 환경변수
 
@@ -119,6 +124,8 @@ Worker는 아래 조건을 모두 만족하는 실행만 가져갑니다.
 
 스케줄러는 프로세스 메모리에서 Cron을 돌려 회차마다 실행을 등록합니다. 시간대는 `api.timezone`을 따릅니다. Cron은 API 서버가 listen을 시작한 뒤 또는 `Sonamu.startTasks()` 호출 뒤에만 등록됩니다. CLI나 스크립트에서 호출한 `Sonamu.init()`은 Cron을 등록하지 않습니다.
 
+스케줄 이름은 한 워크플로 정의 안에서 고유해야 합니다. `name`을 생략한 스케줄은 `<워크플로 이름>[<cron 표현식>]`이 이름이 됩니다. 스케줄 이름이 겹치거나 이름과 버전이 같은 워크플로 정의가 둘 이상 있으면, 서버 시작이나 HMR에서 등록을 하나도 바꾸지 않고 오류를 던집니다. 자세한 내용은 [시작 시 검증](/ko/configuration/sonamu-config/tasks#시작-시-검증)을 참고하세요.
+
 ### 중복 방지
 
 이전 버전에서는 Worker가 켜진 프로세스마다 Cron을 등록했기 때문에, 서버가 N대면 한 회차에 실행이 N건 생성됐습니다. 이제 `scheduler.deduplicate`가 `true`(기본값)이면 정기 실행마다 워크플로 이름, 스케줄 이름, 예정 실행 시각으로 만든 스케줄 키를 저장하고, 데이터베이스가 namespace 안에서 키의 고유성을 보장합니다. 여러 프로세스에서 스케줄러를 켜도 회차당 실행은 한 건만 남습니다.
@@ -134,10 +141,10 @@ Worker는 아래 조건을 모두 만족하는 실행만 가져갑니다.
 
 ### API 서버
 
-API 서버는 listen을 시작한 뒤 설정에 따라 Worker와 스케줄러를 시작합니다. 역할을 지정하지 않으면 `NODE_TYPE=daemon`일 때만 Worker와 스케줄러가 켜집니다.
+API 서버는 listen을 시작한 뒤 설정에 따라 Worker와 스케줄러를 시작합니다. `tasks` 섹션이 있고 역할을 지정하지 않으면 `NODE_TYPE=daemon`일 때만 Worker와 스케줄러가 켜집니다. 운영에서는 아래처럼 환경변수로 역할을 명시하세요.
 
 ```bash
-NODE_TYPE=daemon pnpm sonamu start
+SONAMU_WORKER_ENABLED=true SONAMU_SCHEDULER_ENABLED=true pnpm sonamu start
 ```
 
 ### Worker와 스케줄러 전용 프로세스
@@ -166,7 +173,8 @@ Sonamu.startTasks().catch((error) => {
 기본 빌드 설정은 `src/**/*.ts`를 `dist/**/*.js`로 컴파일하므로 `pnpm sonamu build` 뒤 `dist/tasks.js`가 생깁니다. 프로젝트에 `tsdown.config.ts`가 있으면 `src/tasks.ts`가 entry에 포함되는지 확인하세요. `HOT=yes`가 아니면 Sonamu는 `dist/sonamu.config.js`와 `dist/application/**/*.workflow.js`를 읽습니다. `tsx src/tasks.ts`로 실행해도 빌드 산출물이 필요합니다. `NODE_ENV` 같은 환경변수는 `sonamu start`와 같게 설정하세요.
 
 - 초기화되지 않았으면 `Sonamu.init()`을 호출합니다. 동기화와 파일 감시는 하지 않습니다.
-- 역할을 지정하지 않으면 Worker가 켜집니다. Worker와 스케줄러가 모두 꺼지면 오류를 던집니다.
+- `tasks` 섹션이 있고 역할 설정과 환경변수가 없으면 Worker와 스케줄러가 모두 켜집니다. Worker 전용 프로세스는 `SONAMU_SCHEDULER_ENABLED=false`를 명시하세요.
+- Worker와 스케줄러가 모두 꺼지면 오류를 던집니다. `tasks` 섹션이 없고 환경변수로 역할을 켜지 않은 경우도 여기에 해당합니다.
 - SIGINT와 SIGTERM을 받으면 `Sonamu.destroy()`로 진행 중인 실행이 끝나기를 기다린 뒤 종료합니다. 코드에서 종료하려면 `await Sonamu.destroy()`를 호출합니다.
 
 ## 배포 구성 예시
@@ -198,6 +206,10 @@ SONAMU_WORKER_ENABLED=false SONAMU_SCHEDULER_ENABLED=true pnpm tasks
 스케줄러는 Worker 설정을 따르므로 Worker 서버에서는 `SONAMU_SCHEDULER_ENABLED=false`를 명시하세요. 여러 대에서 스케줄러를 켜도 중복은 막히지만, 필요한 프로세스에서만 켜면 불필요한 Cron 실행과 중복 등록 시도를 줄일 수 있습니다.
 
 ## 운영 배포 순서
+
+<Warning>
+  같은 namespace에서 구버전과 신버전 프로세스를 함께 운영하는 구성은 지원하지 않습니다. 교체 중 두 버전이 겹치는 시간을 최소화하세요.
+</Warning>
 
 큐 분리와 스케줄러 중복 방지는 모든 프로세스가 새 버전일 때만 보장됩니다. 구버전과 신버전이 함께 돌면 두 가지 문제가 생깁니다.
 
@@ -292,7 +304,7 @@ task 백엔드는 자체 마이그레이션을 실행해 메인 데이터베이�
 
 ### Sonamu UI
 
-Tasks 화면에서 실행마다 큐를 표시하고 큐로 필터링할 수 있습니다. 조회, 취소, 일시정지, 재개는 이전과 같습니다.
+Tasks 화면에서 실행마다 큐를 표시하고 큐로 필터링할 수 있습니다. 조회, 취소, 일시정지, 재개는 이전과 같습니다. 화면 구성과 큐 필터 동작은 [Tasks 탭](/ko/tools-and-cli/sonamu-ui/tasks-tab)을 참고하세요.
 
 ### 실행 중인 Workflow 확인
 

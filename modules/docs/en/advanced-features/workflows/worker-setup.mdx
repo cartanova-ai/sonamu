@@ -44,7 +44,7 @@ export default defineConfig({
 
 | Option                      | Default                                 | Description                                                                                    |
 | --------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `namespaceId`               | `@sonamu-kit/tasks` default namespace   | Namespace that partitions runs. Only processes sharing the value exchange runs                 |
+| `namespaceId`               | `@sonamu-kit/tasks` default namespace   | Namespace that partitions runs. Only processes sharing the value exchange runs. An empty value or surrounding whitespace fails init |
 | `queues`                    | Only the `default` queue                | Per-process concurrency for each queue. `concurrency` must be a positive integer, or init fails |
 | `worker.enabled`            | See [Role resolution](#role-resolution) | Whether this process runs a worker                                                             |
 | `worker.queues`             | All defined queues                      | Queues this process consumes. An undefined queue fails init. Ignored when the worker is off    |
@@ -69,7 +69,12 @@ The worker setting uses the first value defined in this list:
 
 The scheduler resolves in the order `SONAMU_SCHEDULER_ENABLED`, `tasks.scheduler.enabled`, then the effective worker setting. Without an explicit scheduler setting, every worker-enabled process also runs the scheduler.
 
-Without a `tasks` section, both roles stay off unless environment variables enable them.
+Entry point defaults apply only when the `tasks` section exists.
+
+- With a `tasks` section and no role settings or environment variables, the API server enables the worker and scheduler only when `NODE_TYPE=daemon`, and `Sonamu.startTasks()` enables both.
+- Without a `tasks` section, both roles stay off unless environment variables enable them. `Sonamu.startTasks()` then throws.
+
+Because defaults depend on the entry point and `NODE_TYPE`, set `SONAMU_WORKER_ENABLED` and `SONAMU_SCHEDULER_ENABLED` explicitly on every deployed process. For every option and validation rule, see [Task configuration](/en/configuration/sonamu-config/tasks).
 
 ### Environment variables
 
@@ -119,6 +124,8 @@ When no worker matches, the run does not fail; it stays pending. Multiple worker
 
 The scheduler runs cron jobs in process memory and enqueues a run per occurrence, in the `api.timezone` timezone. Cron jobs are registered only after the API server starts listening or after `Sonamu.startTasks()`. `Sonamu.init()` called from the CLI or a script registers none.
 
+Schedule names must be unique within one workflow definition. A schedule without `name` is named `<workflow name>[<cron expression>]`. Duplicate schedule names, or two or more workflow definitions with the same name and version, make server start or HMR throw without changing any registration. See [Startup Validation](/en/configuration/sonamu-config/tasks#startup-validation).
+
 ### Deduplication
 
 Earlier versions registered cron jobs in every worker-enabled process, so N servers created N runs per occurrence. With `scheduler.deduplicate` set to `true` (the default), each scheduled run stores a schedule key built from the workflow name, the schedule name, and the scheduled time, and the database keeps the key unique within the namespace. However many processes run the scheduler, one run remains per occurrence.
@@ -134,10 +141,10 @@ With `deduplicate: false`, runs are enqueued without a key, so every scheduler-e
 
 ### API server
 
-The API server starts the worker and scheduler after it begins listening. Without explicit role settings, both run only when `NODE_TYPE=daemon`.
+The API server starts the worker and scheduler after it begins listening. With a `tasks` section and no explicit role settings, both run only when `NODE_TYPE=daemon`. In production, set the roles explicitly with environment variables as shown below.
 
 ```bash
-NODE_TYPE=daemon pnpm sonamu start
+SONAMU_WORKER_ENABLED=true SONAMU_SCHEDULER_ENABLED=true pnpm sonamu start
 ```
 
 ### Dedicated worker and scheduler process
@@ -166,7 +173,8 @@ Sonamu.startTasks().catch((error) => {
 The default build config compiles `src/**/*.ts` to `dist/**/*.js`, so `pnpm sonamu build` produces `dist/tasks.js`. If the project has its own `tsdown.config.ts`, make sure `src/tasks.ts` is an entry. Unless `HOT=yes`, Sonamu loads `dist/sonamu.config.js` and `dist/application/**/*.workflow.js`, so even `tsx src/tasks.ts` needs the build output. Set environment variables such as `NODE_ENV` as you would for `sonamu start`.
 
 - Calls `Sonamu.init()` if Sonamu is not initialized, without syncing or file watching.
-- Enables the worker when no role is configured. Throws if both the worker and scheduler resolve to off.
+- With a `tasks` section and no role settings or environment variables, enables both the worker and the scheduler. Set `SONAMU_SCHEDULER_ENABLED=false` explicitly on worker-only processes.
+- Throws if both the worker and scheduler resolve to off, including when there is no `tasks` section and no environment variable enables a role.
 - On SIGINT or SIGTERM, calls `Sonamu.destroy()`, waits for in-flight runs, and exits. To shut down from code, call `await Sonamu.destroy()`.
 
 ## Deployment Examples
@@ -198,6 +206,10 @@ SONAMU_WORKER_ENABLED=false SONAMU_SCHEDULER_ENABLED=true pnpm tasks
 The scheduler follows the worker setting, so set `SONAMU_SCHEDULER_ENABLED=false` explicitly on worker servers. Deduplication still holds when several processes run the scheduler, but enabling it only where needed avoids redundant cron work and duplicate insert attempts.
 
 ## Production Rollout
+
+<Warning>
+  Running old and new releases side by side in the same namespace is not supported. Keep the overlap during replacement as short as possible.
+</Warning>
 
 Queue isolation and scheduler deduplication hold only when every process runs the new release. Mixing old and new releases causes two problems:
 
@@ -292,7 +304,7 @@ The task backend runs its own migrations to create the `sonamu_tasks` schema and
 
 ### Sonamu UI
 
-The Tasks view shows each run's queue and filters runs by queue. Listing, cancel, pause, and resume work as before.
+The Tasks view shows each run's queue and filters runs by queue. Listing, cancel, pause, and resume work as before. For the layout and queue filter behavior, see [Tasks Tab](/en/tools-and-cli/sonamu-ui/tasks-tab).
 
 ### Checking Running Workflows
 
