@@ -1,6 +1,8 @@
 import { workflow } from "sonamu";
 import { z } from "zod";
 
+import { TAG_WORKFLOW_DEMO_LIMITS } from "./tag.types";
+
 export const taxWorlflow = workflow({ name: "test-workflow" }, async ({ step, logger }) => {
   // 스크래핑
   await step
@@ -27,7 +29,7 @@ export const taxWorlflow = workflow({ name: "test-workflow" }, async ({ step, lo
     .run();
 });
 
-// 느린 AI 작업을 가정한 워크플로(ai 큐, 동시성 1 제한 검증용)
+// 느린 AI 작업을 가정한 워크플로(ai 큐 동시성 제한 검증용, 한도는 sonamu.config.ts의 tasks.queues.ai)
 export const aiSlowWorkflow = workflow(
   {
     name: "ai-slow-workflow",
@@ -35,7 +37,12 @@ export const aiSlowWorkflow = workflow(
     queue: "ai",
     schema: z.object({
       label: z.string().optional(),
-      delayMs: z.number().int().min(100).max(60_000).optional(),
+      delayMs: z
+        .number()
+        .int()
+        .min(TAG_WORKFLOW_DEMO_LIMITS.delayMs.min)
+        .max(TAG_WORKFLOW_DEMO_LIMITS.delayMs.max)
+        .optional(),
     }),
   },
   async ({ input, step, logger }) => {

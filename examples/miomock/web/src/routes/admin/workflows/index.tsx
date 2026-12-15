@@ -13,7 +13,7 @@ import {
   TableRow,
 } from "@sonamu-kit/react-components/components";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 import ExternalLinkIcon from "~icons/lucide/external-link";
 import LayersIcon from "~icons/lucide/layers";
 import PlayIcon from "~icons/lucide/play";
@@ -21,6 +21,7 @@ import RefreshCwIcon from "~icons/lucide/refresh-cw";
 import TrashIcon from "~icons/lucide/trash-2";
 
 import { TagService } from "@/services/services.generated";
+import { TAG_WORKFLOW_DEMO_LIMITS } from "@/services/tag/tag.types";
 
 export const Route = createFileRoute("/admin/workflows/")({
   head: () => ({
@@ -57,7 +58,7 @@ const WORKFLOW_PRESETS: SingleWorkflowPreset[] = [
   {
     key: "ai-slow",
     title: "ai-slow-workflow (v1)",
-    description: "ai 큐(동시성 1)에 4초 지연 워크플로 1건 등록",
+    description: "ai 큐에 4초 지연 워크플로 1건 등록",
     workflowName: "ai-slow-workflow",
     version: "v1",
     label: "single-ai",
@@ -67,7 +68,7 @@ const WORKFLOW_PRESETS: SingleWorkflowPreset[] = [
   {
     key: "notification",
     title: "notification-workflow",
-    description: "notification 큐(동시성 3)에 빠른 알림 워크플로 1건 등록",
+    description: "notification 큐에 빠른 알림 워크플로 1건 등록",
     workflowName: "notification-workflow",
     version: null,
     label: "single-notify",
@@ -120,10 +121,18 @@ function WorkflowTestPage() {
   const [lastError, setLastError] = useState<string | null>(null);
   const [enqueuedRuns, setEnqueuedRuns] = useState<EnqueuedRun[]>([]);
 
-  const handleRunQueueDemo = async () => {
-    const parsedAiCount = Math.max(0, Number.parseInt(aiCount, 10) || 0);
-    const parsedNotificationCount = Math.max(0, Number.parseInt(notificationCount, 10) || 0);
-    const parsedAiDelayMs = Math.max(100, Number.parseInt(aiDelayMs, 10) || 3_000);
+  // 하드코딩된 수치가 설정과 어긋나지 않도록 현재 프로세스의 큐 설정에서 동시성을 읽는다.
+  const concurrencyLabel = (queueName: string) => {
+    const concurrency = status?.queues.find((q) => q.name === queueName)?.concurrency;
+    return concurrency === undefined ? "동시성 미확인" : `동시성 ${concurrency}`;
+  };
+
+  // 빈 값, 범위 밖, 소수 입력은 form의 required/min/max/step 검증이 제출 전에 막으므로 값을 보정하지 않는다.
+  const handleRunQueueDemo = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const parsedAiCount = Number(aiCount);
+    const parsedNotificationCount = Number(notificationCount);
+    const parsedAiDelayMs = Number(aiDelayMs);
 
     setRunningKey("queue-demo");
     setLastError(null);
@@ -294,23 +303,36 @@ function WorkflowTestPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm text-gray-600">
-              <code>ai</code> 큐(동시성 1)에 느린 작업을 여러 건 넣는 동시에{" "}
-              <code>notification</code> 큐(동시성 3)와 <code>default</code> 큐(동시성 2) 작업을 함께
-              등록합니다. <code>ai</code>가 1건씩 처리되는 동안 나머지 큐 작업이 즉시 끝나는지
+              <code>ai</code> 큐({concurrencyLabel("ai")})에 느린 작업을 여러 건 넣는 동시에{" "}
+              <code>notification</code> 큐({concurrencyLabel("notification")})와{" "}
+              <code>default</code> 큐({concurrencyLabel("default")}) 작업을 함께 등록합니다.{" "}
+              <code>ai</code>가 동시성 한도만큼만 처리되는 동안 나머지 큐 작업이 즉시 끝나는지
               Sonamu UI에서 확인하세요.
             </p>
-            <div className="flex flex-wrap items-end gap-4">
+            <form
+              className="flex flex-wrap items-end gap-4"
+              onSubmit={(event) => void handleRunQueueDemo(event)}
+            >
               <div className="w-36 space-y-1">
                 <label className="text-xs text-gray-600">ai 작업 수</label>
-                <Input type="number" min={0} max={20} value={aiCount} onValueChange={setAiCount} />
+                <Input
+                  type="number"
+                  required
+                  min={TAG_WORKFLOW_DEMO_LIMITS.count.min}
+                  max={TAG_WORKFLOW_DEMO_LIMITS.count.max}
+                  step={1}
+                  value={aiCount}
+                  onValueChange={setAiCount}
+                />
               </div>
               <div className="w-40 space-y-1">
                 <label className="text-xs text-gray-600">ai 지연 시간 (ms)</label>
                 <Input
                   type="number"
-                  min={100}
-                  max={60000}
-                  step={500}
+                  required
+                  min={TAG_WORKFLOW_DEMO_LIMITS.delayMs.min}
+                  max={TAG_WORKFLOW_DEMO_LIMITS.delayMs.max}
+                  step={1}
                   value={aiDelayMs}
                   onValueChange={setAiDelayMs}
                 />
@@ -319,20 +341,18 @@ function WorkflowTestPage() {
                 <label className="text-xs text-gray-600">notification 작업 수</label>
                 <Input
                   type="number"
-                  min={0}
-                  max={20}
+                  required
+                  min={TAG_WORKFLOW_DEMO_LIMITS.count.min}
+                  max={TAG_WORKFLOW_DEMO_LIMITS.count.max}
+                  step={1}
                   value={notificationCount}
                   onValueChange={setNotificationCount}
                 />
               </div>
-              <Button
-                icon={<PlayIcon />}
-                disabled={runningKey !== null}
-                onClick={() => void handleRunQueueDemo()}
-              >
+              <Button type="submit" icon={<PlayIcon />} disabled={runningKey !== null}>
                 {runningKey === "queue-demo" ? "등록 중..." : "일괄 실행 등록"}
               </Button>
-            </div>
+            </form>
           </CardContent>
         </Card>
 
