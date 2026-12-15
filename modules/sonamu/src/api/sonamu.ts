@@ -2573,21 +2573,36 @@ class SonamuClass {
     await this.workflowsValue?.destroy().catch((err) => {
       console.error("Error during workflow shutdown:", err);
     });
-    // 먼저 처리해야함.
-    await closeDatabase();
-    // WebSocket shutdown first to flush telemetry
-    if (this.websocketRuntimeValue) {
-      await this.websocketRuntimeValue.shutdown();
-    }
+    // 앞 단계의 실패로 나머지 자원이 남지 않도록 정리를 마친 뒤 오류를 전달합니다.
+    const failures: unknown[] = [];
+    const finish = async (step: () => Promise<void> | undefined) => {
+      try {
+        await step();
+      } catch (error) {
+        failures.push(error);
+      }
+    };
+    await finish(closeDatabase);
+    await finish(() => this.websocketRuntimeValue?.shutdown());
     this.websocketRuntimeValue = null;
-    // Then shut down remaining resources in parallel
-    await Promise.allSettled([
-      this.cacheValue?.disconnect() ?? Promise.resolve(),
-      this.devVitestManagerValue?.shutdown() ?? Promise.resolve(),
-      this.watcher?.close() ?? Promise.resolve(),
-    ]);
-    // LogTape dispose after WS shutdown so telemetry records are flushed first
-    if (!hasExternalLogTapeConfiguration()) await logtapeDispose();
+
+    // 연결 종료가 실패해도 앱과 데코레이터가 종료 중인 캐시를 다시 사용하지 않게 합니다.
+    const cache = this.cacheValue;
+    if (cache) {
+      const { getCacheManagerRef, setCacheManagerRef } = await import("../cache/decorator");
+      this.cacheValue = null;
+      if (getCacheManagerRef() === cache) setCacheManagerRef(null);
+    }
+    const remaining = [
+      () => cache?.disconnect(),
+      () => this.devVitestManagerValue?.shutdown(),
+      () => this.watcher?.close(),
+    ];
+    await Promise.allSettled(remaining.map(async (step) => step()));
+    // WebSocket 텔레메트리까지 기록한 뒤 내부 로거를 마지막으로 닫습니다.
+    if (!hasExternalLogTapeConfiguration()) await finish(logtapeDispose);
+    if (failures.length === 1) throw failures[0];
+    if (failures.length > 1) throw new AggregateError(failures, "Sonamu shutdown failed");
   }
 }
 
