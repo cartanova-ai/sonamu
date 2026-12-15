@@ -9,6 +9,7 @@
     "dev": "sonamu dev",
     "build": "sonamu build",
     "start": "sonamu start",
+    "tasks": "node --enable-source-maps dist/tasks.js",
     "start:all": "./start.sh",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",

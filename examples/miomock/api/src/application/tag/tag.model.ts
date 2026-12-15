@@ -221,6 +221,119 @@ class TagModelClass extends BaseModelClass<
     const handle = await Sonamu.workflows.run({ name: "test-workflow", version: null }, {});
     console.log("handle", handle);
   }
+
+  /**
+   * 현재 프로세스의 큐, 워커, 스케줄러 설정과 등록된 워크플로 정의를 반환합니다.
+   */
+  @api({ httpMethod: "GET", clients: ["axios", "tanstack-query"] })
+  async workflowStatus(): Promise<{
+    queues: { name: string; concurrency: number }[];
+    worker: { enabled: boolean; queues: string[] };
+    scheduler: { enabled: boolean; deduplicate: boolean };
+    definitions: {
+      id: string;
+      name: string;
+      version: string | null;
+      queue: string;
+      schedules: { name: string; expression: string }[];
+    }[];
+  }> {
+    const { queues, worker, scheduler } = Sonamu.workflows.runtimeOptions;
+    return {
+      queues: Object.entries(queues).map(([name, option]) => ({
+        name,
+        concurrency: option.concurrency,
+      })),
+      worker,
+      scheduler,
+      definitions: Sonamu.workflows.workflowDefinitions.map((def) => ({
+        id: def.id,
+        name: def.name,
+        version: def.version,
+        queue: def.queue,
+        schedules: def.schedules,
+      })),
+    };
+  }
+
+  /**
+   * 지정한 워크플로 1건을 실행합니다. queue를 생략하면 등록된 정의의 큐를 따릅니다.
+   */
+  @api({ httpMethod: "POST", clients: ["axios"] })
+  async runSingleWorkflow(
+    workflowName: string,
+    version: string | null = null,
+    queue?: string,
+    label?: string,
+    delayMs?: number,
+  ): Promise<{
+    id: string;
+    workflowName: string;
+    version: string | null;
+    queue: string;
+  }> {
+    const input =
+      workflowName === "find-all-users"
+        ? { num: 5, page: 1 }
+        : workflowName === "ai-slow-workflow"
+          ? { label, delayMs }
+          : workflowName === "notification-workflow"
+            ? { label }
+            : {};
+
+    const handle = await Sonamu.workflows.run(
+      {
+        name: workflowName,
+        version,
+        queue: queue || undefined,
+      },
+      input,
+    );
+
+    return {
+      id: handle.workflowRun.id,
+      workflowName: handle.workflowRun.workflowName,
+      version: handle.workflowRun.version,
+      queue: handle.workflowRun.queue,
+    };
+  }
+
+  /**
+   * 큐별 동시성과 분배를 확인하기 위해 ai, notification, default 큐에 실행을 일괄 등록합니다.
+   */
+  @api({ httpMethod: "POST", clients: ["axios"] })
+  async runQueueDemo(
+    aiCount: number = 3,
+    notificationCount: number = 3,
+    aiDelayMs: number = 3_000,
+  ): Promise<{
+    runs: { id: string; workflowName: string; version: string | null; queue: string }[];
+  }> {
+    const handles = await Promise.all([
+      ...Array.from({ length: aiCount }, (_, index) =>
+        Sonamu.workflows.run(
+          { name: "ai-slow-workflow", version: "v1" },
+          { label: `ai-${index + 1}`, delayMs: aiDelayMs },
+        ),
+      ),
+      ...Array.from({ length: notificationCount }, (_, index) =>
+        Sonamu.workflows.run(
+          { name: "notification-workflow", version: null },
+          { label: `notify-${index + 1}` },
+        ),
+      ),
+      Sonamu.workflows.run({ name: "find-all-users", version: null }, { num: 5, page: 1 }),
+    ]);
+
+    return {
+      runs: handles.map(({ workflowRun }) => ({
+        id: workflowRun.id,
+        workflowName: workflowRun.workflowName,
+        version: workflowRun.version,
+        queue: workflowRun.queue,
+      })),
+    };
+  }
 }
 
 export const TagModel = new TagModelClass();

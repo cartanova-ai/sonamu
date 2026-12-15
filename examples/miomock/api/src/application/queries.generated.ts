@@ -80,6 +80,9 @@ export namespace TagService {
     subset: T,
     rawParams?: LP,
   ): SSRQuery => createSSRQuery("TagModel", "findMany", [subset, rawParams], ["Tag", "getTags"]);
+
+  export const workflowStatus = (): SSRQuery =>
+    createSSRQuery("TagModel", "workflowStatus", [], ["Tag", "workflowStatus"]);
 }
 
 export namespace SyncFixtureSubService {

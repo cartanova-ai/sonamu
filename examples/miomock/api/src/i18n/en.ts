@@ -118,6 +118,7 @@ export default defineLocale({
   "menu.fileUploadTest": "File Upload Test",
   "menu.home": "Home",
   "menu.selectTest": "Select Test",
+  "menu.workflows": "Workflow Test",
   "menu.project": "Projects",
   "menu.tag": "Tags",
   "menu.auditLog": "Audit Logs",
