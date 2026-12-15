@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { type Backend } from "./backend";
 import { resolveQueueName } from "./core/queue";
 import { type WorkflowRun } from "./core/workflow";
+import { type OnSubscribed } from "./database/pubsub";
 import { executeWorkflow } from "./execution";
 import { type WorkflowRegistry, type WorkflowRegistrySnapshot } from "./registry";
 import { type Workflow } from "./workflow";
@@ -10,6 +11,13 @@ import { type Workflow } from "./workflow";
 const DEFAULT_LEASE_DURATION_MS = 30 * 1000; // 30s
 const DEFAULT_POLL_INTERVAL_MS = 100; // 100ms
 const DEFAULT_CONCURRENCY = 1;
+// 구독에 실패했을 때 다시 시도하기까지 기다리는 시간입니다. 폴링은 그동안에도 계속됩니다.
+const SUBSCRIBE_RETRY_DELAY_MS = 1000;
+
+/** 구독 콜백 하나의 활성 상태입니다. 해제되면 늦게 도착한 알림을 무시합니다. */
+interface SubscriptionListener {
+  active: boolean;
+}
 
 /**
  * Configures how a Worker polls the backend, leases workflow runs, and
@@ -41,7 +49,16 @@ export class Worker {
   private readonly activeSubscriptionCallbacks = new Set<Promise<void>>();
   private running = false;
   private loopPromise: Promise<void> | null = null;
-  private subscribed = false;
+  // 진행 중인 종료 처리. start()는 이것이 끝난 뒤에 시작해 이전 실행과 겹치지 않습니다.
+  private stopPromise: Promise<void> | null = null;
+  // stop()마다 증가합니다. 종료를 기다리던 start()가 그 뒤의 stop() 요청을 덮어쓰지 않게 합니다.
+  private startRequest = 0;
+  private subscribeInFlight = false;
+  private subscribeRetryTimer: NodeJS.Timeout | null = null;
+  // 해제 함수를 돌려준 구독. stop()에서 이 워커의 콜백만 떼어냅니다.
+  private subscriptionDispose: (() => void) | null = null;
+  // 해제할 수 없는 기존 백엔드 구독. 재시작해도 콜백을 중복 등록하지 않도록 유지합니다.
+  private legacySubscription = false;
 
   private usePubSub: boolean;
   private listenDelay: number;
@@ -65,8 +82,12 @@ export class Worker {
    * @returns Promise resolved when started
    */
   async start(): Promise<void> {
+    const request = ++this.startRequest;
+    while (this.stopPromise) await this.stopPromise;
+    if (request !== this.startRequest) return;
     if (this.running) return;
     this.running = true;
+    this.ensureSubscription();
     this.loopPromise = this.runLoop();
     await Promise.resolve();
   }
@@ -76,21 +97,38 @@ export class Worker {
    * before returning.
    * @returns Promise resolved when stopped
    */
-  async stop(): Promise<void> {
-    this.running = false;
+  stop(): Promise<void> {
+    this.startRequest++;
+    if (this.running) {
+      this.running = false;
+      this.detachSubscription();
+    }
+    if (!this.stopPromise) {
+      const draining = this.drain();
+      this.stopPromise = draining;
+      const clear = () => {
+        if (this.stopPromise === draining) this.stopPromise = null;
+      };
+      draining.then(clear, clear);
+    }
+    return this.stopPromise;
+  }
 
+  /**
+   * 폴링 루프, 알림 처리, claim과 실행이 모두 끝날 때까지 기다립니다.
+   * @returns Promise resolved when drained
+   */
+  private async drain(): Promise<void> {
     // wait for the poll loop to stop
     if (this.loopPromise) await this.loopPromise;
 
     // wait for in-flight pub/sub callbacks to finish their delayed tick checks
     while (this.activeSubscriptionCallbacks.size > 0) {
-      await Promise.all(this.activeSubscriptionCallbacks);
+      await Promise.allSettled(this.activeSubscriptionCallbacks);
     }
 
     // 진행 중인 claim과 실행이 모두 슬롯을 반납할 때까지 기다립니다.
     while (this.idleWorkerIds.length < this.workerIds.length) await sleep(100);
-
-    this.subscribed = false;
   }
 
   /**
@@ -121,22 +159,100 @@ export class Worker {
     this.idleWorkerIds.push(workerId);
   }
 
+  /**
+   * 알림 구독이 없으면 요청합니다. 요청이 진행 중이거나 재시도를 기다리는 중이면 새로 요청하지 않습니다.
+   * 실패하면 일정 시간 뒤 다시 시도하고, 그동안 폴링은 계속됩니다.
+   */
+  private ensureSubscription(): void {
+    if (!this.usePubSub || !this.running) return;
+    if (
+      this.legacySubscription ||
+      this.subscriptionDispose ||
+      this.subscribeInFlight ||
+      this.subscribeRetryTimer
+    ) {
+      return;
+    }
+
+    this.subscribeInFlight = true;
+    const listener: SubscriptionListener = { active: true };
+    const callback: OnSubscribed = (result) => this.onSubscriptionEvent(listener, result);
+
+    let request: Promise<void | (() => void)>;
+    try {
+      request = Promise.resolve(this.backend.subscribe(callback));
+    } catch (error) {
+      request = Promise.reject(error);
+    }
+
+    request.then(
+      (dispose) => {
+        this.subscribeInFlight = false;
+        if (dispose === undefined) {
+          // 해제할 수 없는 구독은 유지하고 다음 start()에서 콜백을 중복 등록하지 않습니다.
+          this.legacySubscription = true;
+          return;
+        }
+        const detach = () => {
+          listener.active = false;
+          dispose();
+        };
+        // 요청 중에 stop()됐고 다시 시작되지 않았다면 늦게 생긴 구독을 바로 해제합니다.
+        if (!this.running) {
+          disposeSafely(detach);
+          return;
+        }
+        this.subscriptionDispose = detach;
+      },
+      (error) => {
+        this.subscribeInFlight = false;
+        listener.active = false;
+        if (!this.running) return;
+        console.error("Worker subscribe failed, retrying:", error);
+        this.subscribeRetryTimer = setTimeout(() => {
+          this.subscribeRetryTimer = null;
+          this.ensureSubscription();
+        }, SUBSCRIBE_RETRY_DELAY_MS);
+      },
+    );
+  }
+
+  /**
+   * 이 워커의 구독 콜백을 떼어내고 예약된 재시도를 취소합니다. 다른 워커의 구독에는 영향을 주지 않습니다.
+   */
+  private detachSubscription(): void {
+    if (this.subscribeRetryTimer) {
+      clearTimeout(this.subscribeRetryTimer);
+      this.subscribeRetryTimer = null;
+    }
+    const dispose = this.subscriptionDispose;
+    this.subscriptionDispose = null;
+    if (dispose) disposeSafely(dispose);
+  }
+
+  /**
+   * 해제되지 않은 구독의 알림을 처리하고 stop()이 기다릴 수 있도록 추적합니다.
+   * @param listener - 알림을 받은 구독 콜백의 상태
+   * @param result - 알림 결과
+   * @returns 처리가 끝나면 resolve되는 Promise
+   */
+  private onSubscriptionEvent(
+    listener: SubscriptionListener,
+    result: Readonly<{ ok: boolean }>,
+  ): Promise<void> {
+    if (!listener.active || !this.running) return Promise.resolve();
+    const callbackPromise = this.handleSubscriptionEvent(result);
+    this.activeSubscriptionCallbacks.add(callbackPromise);
+    return callbackPromise.finally(() => {
+      this.activeSubscriptionCallbacks.delete(callbackPromise);
+    });
+  }
+
   /*
    * Main run loop that continuously ticks while the worker is running.
    * Only sleeps when no work was claimed to avoid busy-waiting.
    */
   private async runLoop(): Promise<void> {
-    if (this.usePubSub && !this.subscribed) {
-      this.subscribed = true;
-      this.backend.subscribe(async (result) => {
-        const callbackPromise = this.handleSubscriptionEvent(result);
-        this.activeSubscriptionCallbacks.add(callbackPromise);
-        await callbackPromise.finally(() => {
-          this.activeSubscriptionCallbacks.delete(callbackPromise);
-        });
-      });
-    }
-
     while (this.running) {
       try {
         const claimedCount = await this.tick();
@@ -198,7 +314,9 @@ export class Worker {
     const workflow = snapshot.get(workflowRun.workflowName, workflowRun.version);
     if (!workflow) {
       // workflows 조건을 지원하지 않는 백엔드에 대비해 기존처럼 재시도로 돌려보냅니다.
-      const versionStr = workflowRun.version ? ` (version: ${workflowRun.version})` : "";
+      // 빈 문자열 버전도 버전 없음(null)과 구분해 기록합니다.
+      const versionStr =
+        workflowRun.version === null ? "" : ` (version: ${JSON.stringify(workflowRun.version)})`;
       try {
         await this.backend.failWorkflowRun({
           workflowRunId: workflowRun.id,
@@ -348,4 +466,16 @@ class WorkflowExecution {
  */
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * 구독 해제 함수를 호출하고, 실패해도 종료 흐름을 막지 않도록 기록만 합니다.
+ * @param dispose - 구독 해제 함수
+ */
+function disposeSafely(dispose: () => void): void {
+  try {
+    dispose();
+  } catch (error) {
+    console.error("Worker unsubscribe failed:", error);
+  }
 }
