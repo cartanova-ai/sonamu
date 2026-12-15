@@ -7,6 +7,7 @@ import { DEFAULT_NAMESPACE_ID } from "../backend";
 import {
   type Backend,
   type CancelWorkflowRunParams,
+  type ClaimableWorkflow,
   type ClaimWorkflowRunParams,
   type CompleteStepAttemptParams,
   type CompleteWorkflowRunParams,
@@ -25,6 +26,7 @@ import {
   type SleepWorkflowRunParams,
 } from "../backend";
 import { type JsonValue } from "../core/json";
+import { resolveQueueName } from "../core/queue";
 import { mergeRetryPolicy } from "../core/retry";
 import { type SerializableRetryPolicy } from "../core/retry";
 import { type StepAttempt } from "../core/step";
@@ -35,6 +37,9 @@ import { type OnSubscribed } from "./pubsub";
 
 export const DEFAULT_LISTEN_CHANNEL = "new_tasks" as const;
 const DEFAULT_PAGINATION_PAGE_SIZE = 100 as const;
+const SCHEDULE_KEY_INSERT_MAX_ATTEMPTS = 3 as const;
+// schedule_key는 DB 내부 중복 방지용이므로 WorkflowRun으로 노출하지 않습니다.
+const INTERNAL_COLUMNS = new Set(["schedule_key"]);
 
 interface BackendPostgresOptions {
   namespaceId?: string;
@@ -52,7 +57,11 @@ const logger = getLogger(["sonamu", "internal", "tasks"]);
 const queryLogger = getLogger(["sonamu", "internal", "tasks", "query"]);
 
 const camelizeRow = (row: DatabaseRow) =>
-  Object.fromEntries(Object.entries(row).map(([key, value]) => [camelize(key, true), value]));
+  Object.fromEntries(
+    Object.entries(row)
+      .filter(([key]) => !INTERNAL_COLUMNS.has(key))
+      .map(([key, value]) => [camelize(key, true), value]),
+  );
 
 /**
  * Manages a connection to a Postgres database for workflow operations.
@@ -61,7 +70,8 @@ export class BackendPostgres implements Backend {
   private config: Knex.Config;
   private namespaceId: string;
   private usePubSub: boolean;
-  private pubsub: PostgresPubSub | null = null;
+  // 같은 backend를 공유하는 여러 Worker가 동시에 subscribe해도 연결을 하나만 만들도록 Promise를 공유합니다.
+  private pubsubPromise: Promise<PostgresPubSub> | null = null;
   private initialized: boolean = false;
   private runMigrations: boolean;
 
@@ -133,11 +143,24 @@ export class BackendPostgres implements Backend {
       return;
     }
 
-    if (!this.pubsub) {
-      this.pubsub = await PostgresPubSub.create(this.knex);
+    let pubsubPromise = this.pubsubPromise;
+    if (!pubsubPromise) {
+      const created = PostgresPubSub.create(this.knex);
+      pubsubPromise = created;
+      this.pubsubPromise = created;
+      // 연결에 실패하면 다음 subscribe가 다시 시도할 수 있게 비웁니다.
+      created.catch(() => {
+        if (this.pubsubPromise === created) {
+          this.pubsubPromise = null;
+        }
+      });
     }
 
-    this.pubsub.listenEvent(DEFAULT_LISTEN_CHANNEL, callback);
+    const pubsub = await pubsubPromise;
+    if (this.pubsubPromise !== pubsubPromise || pubsub.destroyed) {
+      throw new Error("Backend stopped while subscribing");
+    }
+    pubsub.listenEvent(DEFAULT_LISTEN_CHANNEL, callback);
   }
 
   async publish(payload?: string): Promise<void> {
@@ -161,8 +184,12 @@ export class BackendPostgres implements Backend {
       return;
     }
 
-    await this.pubsub?.destroy();
-    this.pubsub = null;
+    const pubsubPromise = this.pubsubPromise;
+    this.pubsubPromise = null;
+    if (pubsubPromise) {
+      const pubsub = await pubsubPromise.catch(() => null);
+      await pubsub?.destroy();
+    }
     await this.knex.destroy();
     this.knexInstance = null;
     this.initialized = false;
@@ -178,40 +205,83 @@ export class BackendPostgres implements Backend {
       version: params.version,
     });
 
+    const queue = resolveQueueName(params.queue);
+    if (params.scheduleKey !== undefined && params.scheduleKey.length === 0) {
+      throw new Error("scheduleKey must be a non-empty string");
+    }
+
     // config에 retryPolicy를 포함시킵니다.
     const configWithRetryPolicy =
       params.config !== null && !Array.isArray(params.config) && params.config instanceof Object
         ? { ...params.config, retryPolicy: params.retryPolicy ?? undefined }
         : { retryPolicy: params.retryPolicy ?? undefined };
 
-    const qb = this.knex
-      .withSchema(DEFAULT_SCHEMA)
-      .table("workflow_runs")
-      .insert({
-        namespace_id: this.namespaceId,
-        id: crypto.randomUUID(),
-        workflow_name: params.workflowName,
-        version: params.version,
-        status: "pending",
-        idempotency_key: params.idempotencyKey,
-        config: JSON.stringify(configWithRetryPolicy),
-        context: params.context,
-        input: params.input,
-        attempts: 0,
-        available_at: params.availableAt ?? this.knex.fn.now(),
-        deadline_at: params.deadlineAt,
-        created_at: this.knex.fn.now(),
-        updated_at: this.knex.fn.now(),
-      })
-      .returning("*");
+    const row = {
+      namespace_id: this.namespaceId,
+      id: crypto.randomUUID(),
+      workflow_name: params.workflowName,
+      version: params.version,
+      queue,
+      status: "pending",
+      idempotency_key: params.idempotencyKey,
+      schedule_key: params.scheduleKey ?? null,
+      config: JSON.stringify(configWithRetryPolicy),
+      context: params.context,
+      input: params.input,
+      attempts: 0,
+      available_at: params.availableAt ?? this.knex.fn.now(),
+      deadline_at: params.deadlineAt,
+      created_at: this.knex.fn.now(),
+      updated_at: this.knex.fn.now(),
+    };
 
-    const workflowRun = await qb;
+    const insertQuery = () =>
+      this.knex.withSchema(DEFAULT_SCHEMA).table("workflow_runs").insert(row);
+
+    if (params.scheduleKey !== undefined) {
+      return await this.createScheduledWorkflowRun(
+        () => insertQuery().onConflict(["namespace_id", "schedule_key"]).ignore().returning("*"),
+        params.scheduleKey,
+      );
+    }
+
+    const workflowRun = await insertQuery().returning("*");
     if (!workflowRun[0]) {
       logger.error("Failed to create workflow run: {params}", { params });
       throw new Error("Failed to create workflow run");
     }
 
     return workflowRun[0];
+  }
+
+  /**
+   * 여러 스케줄러가 같은 회차를 동시에 등록해도 한 행만 남도록 unique 제약에 맡깁니다.
+   * 경합에서 진 쪽은 먼저 커밋된 행을 반환합니다. 승자 트랜잭션이 롤백되면 다시 삽입을 시도합니다.
+   */
+  private async createScheduledWorkflowRun(
+    insertIgnoringConflict: () => Promise<WorkflowRun[]>,
+    scheduleKey: string,
+  ): Promise<WorkflowRun> {
+    for (let attempt = 0; attempt < SCHEDULE_KEY_INSERT_MAX_ATTEMPTS; attempt++) {
+      const [inserted] = await insertIgnoringConflict();
+      if (inserted) {
+        return inserted;
+      }
+
+      const existing = await this.knex
+        .withSchema(DEFAULT_SCHEMA)
+        .table("workflow_runs")
+        .where("namespace_id", this.namespaceId)
+        .where("schedule_key", scheduleKey)
+        .first();
+      if (existing) {
+        logger.info("Workflow run already scheduled: {scheduleKey}", { scheduleKey });
+        return existing;
+      }
+    }
+
+    logger.error("Failed to create scheduled workflow run: {scheduleKey}", { scheduleKey });
+    throw new Error("Failed to create scheduled workflow run");
   }
 
   async getWorkflowRun(params: GetWorkflowRunParams): Promise<WorkflowRun | null> {
@@ -230,6 +300,7 @@ export class BackendPostgres implements Backend {
         "id",
         "workflow_name",
         "version",
+        "queue",
         "status",
         "idempotency_key",
         "config",
@@ -310,6 +381,9 @@ export class BackendPostgres implements Backend {
     if (params.workflowName) {
       qb.where("workflow_name", params.workflowName);
     }
+    if (params.queue) {
+      qb.where("queue", params.queue);
+    }
     if (params.createdAfter) {
       qb.where("created_at", ">=", params.createdAfter);
     }
@@ -329,6 +403,13 @@ export class BackendPostgres implements Backend {
       workerId: params.workerId,
       leaseDurationMs: params.leaseDurationMs,
     });
+    const queue = resolveQueueName(params.queue);
+    const { workflows } = params;
+    // 처리할 수 있는 워크플로가 없으면 다른 워커 몫의 행을 잠그지 않도록 조회하지 않습니다.
+    if (workflows && workflows.length === 0) {
+      return null;
+    }
+
     return await this.knex.transaction(async (trx) => {
       // 트랜잭션 시작 시각보다 늦게 생성된 작업도 각 쿼리의 실제 실행 시각을 기준으로 판정합니다.
       const currentTimestamp = trx.raw("statement_timestamp()");
@@ -345,20 +426,27 @@ export class BackendPostgres implements Backend {
           updated_at: currentTimestamp,
         })
         .where("namespace_id", this.namespaceId)
+        .where("queue", queue)
         .whereIn("status", ["pending", "running", "sleeping"])
         .whereNotNull("deadline_at")
         .where("deadline_at", "<=", currentTimestamp);
 
-      const [candidate] = await trx
+      const candidateQuery = trx
         .withSchema(DEFAULT_SCHEMA)
         .table("workflow_runs")
         .select("id", "status")
         .where("namespace_id", this.namespaceId)
+        .where("queue", queue)
         .whereIn("status", ["pending", "running", "sleeping"])
         .where("available_at", "<=", currentTimestamp)
         .where((qb) => {
           qb.whereNull("deadline_at").orWhere("deadline_at", ">", currentTimestamp);
-        })
+        });
+      if (workflows) {
+        whereClaimableWorkflows(candidateQuery, workflows);
+      }
+
+      const [candidate] = await candidateQuery
         .orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
         .orderBy("available_at", "asc")
         .orderBy("created_at", "asc")
@@ -1102,6 +1190,28 @@ export class BackendPostgres implements Backend {
 interface Cursor {
   createdAt: Date;
   id: string;
+}
+
+/**
+ * 이름 목록과 버전 목록을 따로 IN으로 거르면 등록하지 않은 조합까지 일치하므로,
+ * (이름, 버전) 쌍마다 조건을 만들어 OR로 묶습니다. 버전 null은 IS NULL로만 일치하며 빈 문자열과 구분합니다.
+ */
+function whereClaimableWorkflows(
+  qb: Knex.QueryBuilder,
+  workflows: readonly ClaimableWorkflow[],
+): void {
+  qb.where((outer) => {
+    for (const workflow of workflows) {
+      outer.orWhere((pair) => {
+        pair.where("workflow_name", workflow.name);
+        if (workflow.version === null) {
+          pair.whereNull("version");
+        } else {
+          pair.where("version", workflow.version);
+        }
+      });
+    }
+  });
 }
 
 function encodeCursor(item: Cursor): string {

@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 
 import { type Backend } from "./backend";
+import { resolveQueueName } from "./core/queue";
 import { type WorkflowRun } from "./core/workflow";
 import { executeWorkflow } from "./execution";
-import { type WorkflowRegistry } from "./registry";
+import { type WorkflowRegistry, type WorkflowRegistrySnapshot } from "./registry";
 import { type Workflow } from "./workflow";
 
 const DEFAULT_LEASE_DURATION_MS = 30 * 1000; // 30s
@@ -20,6 +21,8 @@ export interface WorkerOptions {
   concurrency?: number | undefined;
   usePubSub?: boolean;
   listenDelay?: number;
+  /** 이 워커가 소비할 큐 이름입니다. 지정하지 않으면 "default" 큐를 소비합니다. */
+  queue?: string | undefined;
 }
 
 /**
@@ -27,8 +30,12 @@ export interface WorkerOptions {
  * pool, and heartbeating/extending leases.
  */
 export class Worker {
+  // 이 워커가 소비하는 큐 이름
+  private readonly queue: string;
   private readonly backend: Backend;
   private readonly workerIds: string[];
+  // 실행이나 claim에 쓰이지 않는 슬롯의 worker ID. 슬롯 예약은 동기적으로 이 배열에서 꺼냅니다.
+  private readonly idleWorkerIds: string[];
   private readonly registry: WorkflowRegistry;
   private readonly activeExecutions = new Set<WorkflowExecution>();
   private readonly activeSubscriptionCallbacks = new Set<Promise<void>>();
@@ -42,6 +49,7 @@ export class Worker {
   constructor(options: WorkerOptions) {
     this.backend = options.backend;
     this.registry = options.registry;
+    this.queue = resolveQueueName(options.queue);
     this.usePubSub = options.usePubSub ?? true;
     this.listenDelay = options.listenDelay ?? 500;
 
@@ -49,6 +57,7 @@ export class Worker {
 
     // generate worker IDs for every concurrency slot
     this.workerIds = Array.from({ length: concurrency }, () => randomUUID());
+    this.idleWorkerIds = [...this.workerIds];
   }
 
   /**
@@ -78,8 +87,8 @@ export class Worker {
       await Promise.all(this.activeSubscriptionCallbacks);
     }
 
-    // wait for all active executions to finish
-    while (this.activeExecutions.size > 0) await sleep(100);
+    // 진행 중인 claim과 실행이 모두 슬롯을 반납할 때까지 기다립니다.
+    while (this.idleWorkerIds.length < this.workerIds.length) await sleep(100);
 
     this.subscribed = false;
   }
@@ -90,27 +99,26 @@ export class Worker {
    * @returns Number of workflow runs claimed
    */
   async tick(): Promise<number> {
-    const availableSlots = this.concurrency - this.activeExecutions.size;
-    if (availableSlots <= 0) return 0;
+    // 폴링 루프와 pub/sub 콜백의 tick이 겹쳐도 상한을 넘지 않도록 await 전에 슬롯을 예약합니다.
+    const reservedWorkerIds = this.idleWorkerIds.splice(0);
+    if (reservedWorkerIds.length === 0) return 0;
 
-    // claim work for each available slot
-    const claims = Array.from({ length: availableSlots }, (_, i) => {
-      const availableWorkerId = this.workerIds[i % this.workerIds.length];
-      return availableWorkerId
-        ? this.claimAndProcessWorkflowRunInBackground(availableWorkerId)
-        : Promise.resolve(null);
-    });
+    // claim 조건과 실행 대상 조회에 같은 복사본을 써서 등록 변경과의 경합을 막습니다.
+    const snapshot = this.registry.snapshot();
+    const claims = reservedWorkerIds.map((workerId) =>
+      this.claimAndProcessWorkflowRunInBackground(workerId, snapshot),
+    );
 
     const claimed = await Promise.all(claims);
     return claimed.filter((run) => run !== null).length;
   }
 
   /**
-   * Get the configured concurrency limit.
-   * @returns Concurrency limit
+   * 슬롯을 반납합니다.
+   * @param workerId - 반납할 슬롯의 worker ID
    */
-  private get concurrency(): number {
-    return this.workerIds.length;
+  private releaseWorkerId(workerId: string): void {
+    this.idleWorkerIds.push(workerId);
   }
 
   /*
@@ -167,24 +175,41 @@ export class Worker {
    */
   private async claimAndProcessWorkflowRunInBackground(
     workerId: string,
+    snapshot: WorkflowRegistrySnapshot,
   ): Promise<WorkflowRun | null> {
-    // claim workflow run
-    const workflowRun = await this.backend.claimWorkflowRun({
-      workerId,
-      leaseDurationMs: DEFAULT_LEASE_DURATION_MS,
-    });
-    if (!workflowRun) return null;
-
-    const workflow = this.registry.get(workflowRun.workflowName, workflowRun.version);
-    if (!workflow) {
-      const versionStr = workflowRun.version ? ` (version: ${workflowRun.version})` : "";
-      await this.backend.failWorkflowRun({
-        workflowRunId: workflowRun.id,
+    let workflowRun: WorkflowRun | null;
+    try {
+      // 담당 큐에서 이 프로세스가 실행할 수 있는 워크플로만 가져옵니다.
+      workflowRun = await this.backend.claimWorkflowRun({
         workerId,
-        error: {
-          message: `Workflow "${workflowRun.workflowName}"${versionStr} is not registered`,
-        },
+        leaseDurationMs: DEFAULT_LEASE_DURATION_MS,
+        queue: this.queue,
+        workflows: snapshot.workflows,
       });
+    } catch (error) {
+      this.releaseWorkerId(workerId);
+      throw error;
+    }
+    if (!workflowRun) {
+      this.releaseWorkerId(workerId);
+      return null;
+    }
+
+    const workflow = snapshot.get(workflowRun.workflowName, workflowRun.version);
+    if (!workflow) {
+      // workflows 조건을 지원하지 않는 백엔드에 대비해 기존처럼 재시도로 돌려보냅니다.
+      const versionStr = workflowRun.version ? ` (version: ${workflowRun.version})` : "";
+      try {
+        await this.backend.failWorkflowRun({
+          workflowRunId: workflowRun.id,
+          workerId,
+          error: {
+            message: `Workflow "${workflowRun.workflowName}"${versionStr} is not registered`,
+          },
+        });
+      } finally {
+        this.releaseWorkerId(workerId);
+      }
       return null;
     }
 
@@ -203,6 +228,7 @@ export class Worker {
       .finally(() => {
         execution.stopHeartbeat();
         this.activeExecutions.delete(execution);
+        this.releaseWorkerId(workerId);
       });
 
     return workflowRun;

@@ -1,4 +1,5 @@
 import { type Backend } from "./backend";
+import { resolveQueueName } from "./core/queue";
 import { serializeRetryPolicy } from "./core/retry";
 import { type StandardSchemaV1 } from "./core/schema";
 import { type SchemaInput, type SchemaOutput, type WorkflowRun } from "./core/workflow";
@@ -41,12 +42,14 @@ export class OpenWorkflow {
    * Create a new Worker with this client's backend and workflows.
    * @param options - Worker options
    * @param options.concurrency - Max concurrent workflow runs
+   * @param options.queue - 소비할 큐 이름 (기본값 "default")
    * @returns Worker instance
    */
   newWorker(options?: {
     concurrency?: number | undefined;
     usePubSub?: boolean;
     listenDelay?: number;
+    queue?: string | undefined;
   }): Worker {
     return new Worker({
       backend: this.backend,
@@ -54,6 +57,7 @@ export class OpenWorkflow {
       concurrency: options?.concurrency,
       usePubSub: options?.usePubSub,
       listenDelay: options?.listenDelay,
+      queue: options?.queue,
     } satisfies WorkerOptions);
   }
 
@@ -91,6 +95,14 @@ export class OpenWorkflow {
     input?: RunInput,
     options?: WorkflowRunOptions,
   ): Promise<WorkflowRunHandle<Output>> {
+    const version = spec.version ?? null;
+    // 명시한 큐가 우선이고, 이름과 버전만 넘긴 경우에는 등록된 정의의 큐를 따릅니다.
+    const queue = resolveQueueName(spec.queue ?? this.registry.get(spec.name, version)?.spec.queue);
+    const scheduleKey = options?.scheduleKey;
+    if (scheduleKey === "") {
+      throw new Error("scheduleKey must be a non-empty string");
+    }
+
     const validationResult = await validateInput(spec.schema, input);
     if (!validationResult.success) {
       throw new Error(validationResult.error);
@@ -98,7 +110,9 @@ export class OpenWorkflow {
     const parsedInput = validationResult.value;
     const workflowRun = await this.backend.createWorkflowRun({
       workflowName: spec.name,
-      version: spec.version ?? null,
+      version,
+      queue,
+      scheduleKey,
       idempotencyKey: null,
       config: {},
       context: null,
@@ -253,6 +267,12 @@ export interface WorkflowRunOptions {
    * Default: true
    */
   publishToChannel?: boolean;
+
+  /**
+   * 정기 실행 회차를 식별하는 키입니다. 같은 namespace에서 같은 키로는 실행 행이 하나만 생성됩니다.
+   * 수동 실행에는 지정하지 않습니다. 중복 방지를 끄려면 생략합니다.
+   */
+  scheduleKey?: string;
 }
 
 /**

@@ -77,6 +77,11 @@ export class PostgresPubSub {
 
     try {
       const connection = await this.knex.client.acquireRawConnection();
+      // 연결을 얻는 동안 destroy()가 호출되면 아무도 닫지 않는 연결이 남으므로 바로 닫습니다.
+      if (this.isDestroyed) {
+        await this.knex.client.destroyRawConnection(connection);
+        return;
+      }
       connection.on("close", this.onClosed);
       connection.on("notification", this.onNotification);
       connection.on("error", this.onError);
