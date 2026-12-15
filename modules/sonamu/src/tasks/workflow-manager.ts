@@ -142,6 +142,9 @@ export class WorkflowManager {
   #startPromise: Promise<void> | null;
   #destroyPromise: Promise<void> | null;
 
+  // worker 시작과 중지를 호출 순서대로 하나씩 처리해 이전 풀이 끝나기 전에 새 풀이 뜨지 않게 합니다.
+  #workerTransition: Promise<void>;
+
   // BackendPostgres에서 처리하는 것들이 있어서 Knex 커넥션이 아니라 설정값을 넣어줘야함.
   constructor(
     dbConf: Knex.Config,
@@ -169,6 +172,7 @@ export class WorkflowManager {
     this.#state = "idle";
     this.#startPromise = null;
     this.#destroyPromise = null;
+    this.#workerTransition = Promise.resolve();
   }
 
   // Sonamu UI API에서 워크플로우 실행 목록 조회, 취소 등에 사용합니다.
@@ -579,10 +583,21 @@ export class WorkflowManager {
     }
   }
 
-  // 설정된 큐마다 worker를 만들고 시작합니다. 이미 실행 중이면 아무것도 하지 않습니다.
-  private async startWorkers() {
+  // 앞선 worker 시작이나 중지가 끝난 뒤에 실행합니다. 실패해도 다음 전환은 계속 진행합니다.
+  private runWorkerTransition(transition: () => Promise<void>): Promise<void> {
+    const next = this.#workerTransition.then(transition);
+    this.#workerTransition = next.catch(() => {});
+    return next;
+  }
+
+  // 설정된 큐마다 worker를 만들고 시작합니다. 이미 실행 중이거나 정리된 뒤면 아무것도 하지 않습니다.
+  private startWorkers() {
+    return this.runWorkerTransition(() => this.startWorkersNow());
+  }
+
+  private async startWorkersNow() {
     const { worker, queues, workerOptions } = this.#runtimeOptions;
-    if (!worker.enabled || this.#workers.size > 0) {
+    if (!worker.enabled || this.#workers.size > 0 || this.#state === "destroyed") {
       return;
     }
     for (const queue of worker.queues) {
@@ -615,10 +630,15 @@ export class WorkflowManager {
   }
 
   // Worker를 모두 중지 (실행 중인 워크플로우가 끝날 때까지 기다림)
-  async stopWorker() {
+  stopWorker() {
+    return this.runWorkerTransition(() => this.stopWorkersNow());
+  }
+
+  private async stopWorkersNow() {
     const workers = Array.from(this.#workers.values());
-    this.#workers.clear();
     const results = await Promise.allSettled(workers.map((w) => w.stop()));
+    // 실행 중인 워크플로우가 모두 끝난 뒤에 비워야 그 사이 새 풀이 뜨지 않습니다.
+    this.#workers.clear();
     for (const result of results) {
       if (result.status === "rejected") {
         logger.error("Failed to stop workflow worker: {error}", { error: result.reason });

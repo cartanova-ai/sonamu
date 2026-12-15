@@ -158,7 +158,9 @@ export class BackendPostgres implements Backend {
 
     const pubsub = await pubsubPromise;
     if (this.pubsubPromise !== pubsubPromise || pubsub.destroyed) {
-      throw new Error("Backend stopped while subscribing");
+      // 연결하는 동안 stop()이 호출됐다면 stop()이 연결을 정리하므로 조용히 끝냅니다.
+      // Worker는 subscribe를 기다리지 않으므로 여기서 throw하면 unhandled rejection이 됩니다.
+      return;
     }
     pubsub.listenEvent(DEFAULT_LISTEN_CHANNEL, callback);
   }

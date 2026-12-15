@@ -519,6 +519,36 @@ describe("BackendPostgres 큐와 스케줄 키", () => {
       createSpy.mockRestore();
     }
   });
+
+  test("pubsub 연결 중에 stop되면 subscribe는 오류 없이 끝나고 연결은 정리된다", async () => {
+    const originalCreate = PostgresPubSub.create.bind(PostgresPubSub);
+    let releaseCreate: () => void = () => {};
+    const createGate = new Promise<void>((resolve) => {
+      releaseCreate = resolve;
+    });
+    const created: PostgresPubSub[] = [];
+    const createSpy = vi.spyOn(PostgresPubSub, "create").mockImplementation(async (instance) => {
+      await createGate;
+      const pubsub = await originalCreate(instance);
+      created.push(pubsub);
+      return pubsub;
+    });
+    try {
+      const { backend: isolated } = await createIsolatedBackend();
+      const subscribing = isolated.subscribe(() => {});
+      const stopping = isolated.stop();
+      releaseCreate();
+
+      await expect(subscribing).resolves.toBeUndefined();
+      await stopping;
+      expect(createSpy).toHaveBeenCalledTimes(1);
+      expect(created).toHaveLength(1);
+      expect(created[0]?.destroyed).toBe(true);
+    } finally {
+      releaseCreate();
+      createSpy.mockRestore();
+    }
+  });
 });
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));

@@ -123,6 +123,13 @@ describe("resolveWorkflowRuntimeOptions", () => {
       { env: { SONAMU_WORKER_QUEUES: "unknown" }, defaultEnabled: true },
     );
     expect(resolved.worker).toEqual({ enabled: false, queues: [] });
+
+    // 형식이 잘못된 큐 목록 env도 worker가 꺼져 있으면 읽지 않습니다.
+    const malformed = resolveWorkflowRuntimeOptions(
+      { worker: { enabled: false } },
+      { env: { SONAMU_WORKER_QUEUES: "default,,ai" }, defaultEnabled: true },
+    );
+    expect(malformed.worker).toEqual({ enabled: false, queues: [] });
   });
 
   it("잘못된 동시성, 큐 이름, namespace, env 값은 초기화 시 예외를 던진다", () => {
