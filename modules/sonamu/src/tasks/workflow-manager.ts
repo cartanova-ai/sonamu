@@ -88,6 +88,15 @@ type ScheduledTaskItem = {
   workflowId: string;
 };
 
+type ScheduleWorkflow = Pick<WorkflowMetadata, "id" | "name" | "version"> &
+  Partial<Pick<WorkflowMetadata, "queue">>;
+
+// 등록을 요청받은 스케줄, scheduler가 켜지면 이 목록대로 cron을 등록합니다.
+type ScheduleRequest = {
+  workflow: ScheduleWorkflow;
+  schedule: WorkflowMetadata["schedules"][number];
+};
+
 type LifecycleState = "idle" | "started" | "destroyed";
 
 type ScheduleCron = (
@@ -130,6 +139,9 @@ export class WorkflowManager {
   // "워크플로우 ID + 스케줄 이름" -> Task 정보 및 Input 값, Workflow ID
   #scheduledTasks: Map<string, ScheduledTaskItem>;
 
+  // "워크플로우 ID + 스케줄 이름" -> 등록 요청, 시작 전이나 scheduler가 꺼진 동안의 요청도 보관합니다.
+  #scheduleRequests: Map<string, ScheduleRequest>;
+
   // backend가 준비되어 cron을 등록해도 되는 상태인지 여부
   #schedulerActive: boolean;
 
@@ -147,10 +159,15 @@ export class WorkflowManager {
 
   #state: LifecycleState;
   #startPromise: Promise<void> | null;
+  // start()가 실패해 rollbackFailedStart()로 되돌릴 수 있는 상태인지 여부
+  #startFailed: boolean;
   #destroyPromise: Promise<void> | null;
 
   // worker 시작과 중지를 호출 순서대로 하나씩 처리해 이전 풀이 끝나기 전에 새 풀이 뜨지 않게 합니다.
   #workerTransition: Promise<void>;
+
+  // 마지막으로 요청된 worker 상태, 시작 중에 stopWorker()가 오면 이후 시작 단계가 worker를 켜지 않습니다.
+  #workerRequested: boolean;
 
   // BackendPostgres에서 처리하는 것들이 있어서 Knex 커넥션이 아니라 설정값을 넣어줘야함.
   constructor(
@@ -174,6 +191,7 @@ export class WorkflowManager {
 
     this.#workflowsMap = new Map();
     this.#scheduledTasks = new Map();
+    this.#scheduleRequests = new Map();
     this.#schedulerActive = false;
     this.#inflightCronCallbacks = new Set();
     this.#retiredTasks = new Set();
@@ -181,8 +199,10 @@ export class WorkflowManager {
     this.#scheduleTransition = Promise.resolve();
     this.#state = "idle";
     this.#startPromise = null;
+    this.#startFailed = false;
     this.#destroyPromise = null;
     this.#workerTransition = Promise.resolve();
+    this.#workerRequested = true;
   }
 
   // Sonamu UI API에서 워크플로우 실행 목록 조회, 취소 등에 사용합니다.
@@ -371,25 +391,42 @@ export class WorkflowManager {
     );
   }
 
-  // cron task를 등록, scheduler가 활성화되고 backend가 준비된 뒤에만 실제로 등록함.
+  /**
+   * cron task를 등록합니다. 같은 워크플로우 ID와 스케줄 이름이면 이전 등록을 교체합니다.
+   * start() 전이나 scheduler가 꺼진 동안에는 요청만 기록하고, scheduler가 켜지고 backend가 준비되면 cron을 등록합니다.
+   * queue를 생략하면 실행 시점에 같은 이름과 버전으로 등록된 워크플로우의 큐를 따릅니다.
+   */
   scheduleTask(
-    workflow: Pick<WorkflowMetadata, "id" | "name" | "version"> &
-      Partial<Pick<WorkflowMetadata, "queue">>,
+    workflow: ScheduleWorkflow,
     schedule: WorkflowMetadata["schedules"][number],
   ): Promise<void> {
     return this.runScheduleTransition(() => this.scheduleTaskNow(workflow, schedule));
   }
 
   private async scheduleTaskNow(
-    workflow: Pick<WorkflowMetadata, "id" | "name" | "version"> &
-      Partial<Pick<WorkflowMetadata, "queue">>,
+    workflow: ScheduleWorkflow,
     schedule: WorkflowMetadata["schedules"][number],
   ) {
+    const key = scheduledTaskKey(workflow.id, schedule.name);
+    const request: ScheduleRequest = { workflow, schedule };
+    this.#scheduleRequests.set(key, request);
+    try {
+      await this.activateSchedule(key, request);
+    } catch (error) {
+      // 호출자가 실패를 받으므로 요청도 남기지 않아 이후 시작에서 다시 켜지지 않게 합니다.
+      if (this.#scheduleRequests.get(key) === request) {
+        this.#scheduleRequests.delete(key);
+      }
+      throw error;
+    }
+  }
+
+  // 요청된 스케줄의 cron을 등록합니다. scheduler가 비활성이면 아무것도 하지 않습니다.
+  private async activateSchedule(key: string, { workflow, schedule }: ScheduleRequest) {
     if (!this.#schedulerActive) {
       return;
     }
 
-    const key = scheduledTaskKey(workflow.id, schedule.name);
     // HMR 등으로 같은 스케줄이 다시 등록되면 이전 cron을 먼저 정리해 중복 실행을 막습니다.
     const previous = this.#scheduledTasks.get(key);
     if (previous) {
@@ -462,7 +499,7 @@ export class WorkflowManager {
 
   // 정기 실행 회차 하나를 큐에 등록합니다.
   private async enqueueScheduledRun(
-    workflow: Pick<WorkflowMetadata, "name" | "version"> & Partial<Pick<WorkflowMetadata, "queue">>,
+    workflow: ScheduleWorkflow,
     schedule: WorkflowMetadata["schedules"][number],
     ctx: TaskContext,
   ) {
@@ -481,11 +518,12 @@ export class WorkflowManager {
         ? createWorkflowScheduleKey(workflow.name, schedule.name, ctx.date)
         : undefined;
 
+      // queue를 생략하면 @sonamu-kit/tasks가 같은 이름과 버전으로 등록된 워크플로우의 큐, 그다음 default를 씁니다.
       await this.#ow.runWorkflow(
         {
           name: workflow.name,
           version: workflow.version ?? undefined,
-          queue: workflow.queue ?? DEFAULT_WORKFLOW_QUEUE,
+          queue: workflow.queue,
         },
         inputData,
         scheduleKey !== undefined ? { scheduleKey } : undefined,
@@ -510,15 +548,19 @@ export class WorkflowManager {
 
   // 해제하고 정리 중 발생한 오류 목록을 돌려줍니다.
   private async unscheduleTaskNow(name: string, workflowId?: string): Promise<unknown[]> {
-    const entries = Array.from(this.#scheduledTasks.entries()).filter(
-      ([, item]) =>
-        item.scheduleName === name && (workflowId === undefined || item.workflowId === workflowId),
+    const matches = (scheduleName: string, id: string) =>
+      scheduleName === name && (workflowId === undefined || id === workflowId);
+    const requests = Array.from(this.#scheduleRequests.entries()).filter(([, request]) =>
+      matches(request.schedule.name, request.workflow.id),
     );
-    if (entries.length === 0) {
-      // scheduler가 비활성이면 애초에 등록하지 않았으므로 정상입니다.
-      if (this.#schedulerActive) {
-        logger.warn("Scheduled task not found: {name}", { name, workflowId });
-      }
+    for (const [key] of requests) {
+      this.#scheduleRequests.delete(key);
+    }
+    const entries = Array.from(this.#scheduledTasks.entries()).filter(([, item]) =>
+      matches(item.scheduleName, item.workflowId),
+    );
+    if (requests.length === 0 && entries.length === 0) {
+      logger.warn("Scheduled task not found: {name}", { name, workflowId });
       return [];
     }
 
@@ -633,37 +675,85 @@ export class WorkflowManager {
     if (this.#state === "destroyed") {
       return Promise.reject(new Error("WorkflowManager has already been destroyed"));
     }
-    this.#startPromise ??= this.startInternal();
+    if (this.#startPromise === null) {
+      // 시작 전에 호출한 stopWorker()가 이번 시작을 막지 않도록 시작할 때 worker 요청을 켭니다.
+      this.#workerRequested = true;
+      this.#startPromise = this.startInternal();
+    }
     return this.#startPromise;
   }
 
   private async startInternal() {
     this.#state = "started";
-    await this.#backend.initialize();
-    // backend 초기화 중 destroy()가 호출되었으면 worker와 cron을 켜지 않습니다.
-    if (this.isDestroyed()) {
-      return;
-    }
-    await this.startWorkers();
-    if (this.#runtimeOptions.scheduler.enabled) {
-      await this.runScheduleTransition(() => this.startSchedulesNow());
+    try {
+      await this.#backend.initialize();
+      // backend 초기화 중 destroy()가 호출되었으면 worker와 cron을 켜지 않습니다.
+      if (this.isDestroyed()) {
+        return;
+      }
+      await this.startWorkers();
+      if (this.#runtimeOptions.scheduler.enabled) {
+        await this.runScheduleTransition(() => this.startSchedulesNow());
+      }
+    } catch (error) {
+      this.#startFailed = true;
+      throw error;
     }
   }
 
-  // 동기화된 워크플로우의 cron을 모두 등록합니다. 그 사이 종료나 중지가 시작되었으면 켜지 않습니다.
+  /**
+   * start()가 실패했으면 그 시작이 띄운 cron과 worker를 정리하고 시작 전 상태로 되돌려 configure()와 start()를
+   * 다시 호출할 수 있게 합니다. 워크플로우 정의, 스케줄 요청, backend는 그대로 유지합니다.
+   * 정리된 manager, 시작에 성공했거나 시작 중인 manager, 정리 뒤에도 worker나 cron이 남은 manager는 되돌리지 않습니다.
+   * 한 정리 단계가 실패해도 나머지 단계를 계속하고 오류는 기록만 합니다. 정리에 실패한 cron은
+   * 늦은 콜백이 실행을 만들지 않으며 destroy() 때 다시 정리하므로 되돌리기를 막지 않습니다.
+   * @returns 되돌렸으면 true
+   */
+  async rollbackFailedStart(): Promise<boolean> {
+    if (this.#state !== "started" || !this.#startFailed) {
+      return false;
+    }
+    // 일부 큐 worker나 cron만 뜬 뒤 실패할 수 있으므로 등록 순서의 역순으로 모두 멈춥니다.
+    // destroySchedules()와 달리 요청은 남겨 다시 시작할 때 같은 스케줄을 등록합니다.
+    const steps = [
+      () => this.stopSchedules(),
+      () => this.stopWorker(),
+      () => this.runScheduleTransition(() => this.disposeAllTasksNow()),
+    ];
+    for (const step of steps) {
+      await step().catch((error) => {
+        logger.error("Failed to roll back workflow start: {error}", { error });
+      });
+    }
+    if (
+      this.#state !== "started" ||
+      !this.#startFailed ||
+      this.#workers.size > 0 ||
+      this.#scheduledTasks.size > 0
+    ) {
+      return false;
+    }
+    this.#state = "idle";
+    this.#startPromise = null;
+    this.#startFailed = false;
+    this.#schedulerActive = false;
+    this.#schedulesStopped = false;
+    return true;
+  }
+
+  // 요청된 스케줄의 cron을 모두 등록합니다. 그 사이 종료나 중지가 시작되었으면 켜지 않습니다.
   private async startSchedulesNow() {
     if (this.#state === "destroyed" || this.#schedulesStopped) {
       return;
     }
     this.#schedulerActive = true;
     const failures: unknown[] = [];
-    for (const workflow of Array.from(this.#workflowsMap.values()).flat()) {
-      for (const schedule of workflow.schedules) {
-        try {
-          await this.scheduleTaskNow(workflow, schedule);
-        } catch (error) {
-          failures.push(error);
-        }
+    // 실패해도 요청은 남겨 rollbackFailedStart() 뒤 다시 시작할 때 등록합니다.
+    for (const [key, request] of Array.from(this.#scheduleRequests.entries())) {
+      try {
+        await this.activateSchedule(key, request);
+      } catch (error) {
+        failures.push(error);
       }
     }
     if (failures.length > 0) {
@@ -700,7 +790,12 @@ export class WorkflowManager {
 
   private async startWorkersNow() {
     const { worker, queues, workerOptions } = this.#runtimeOptions;
-    if (!worker.enabled || this.#workers.size > 0 || this.#state === "destroyed") {
+    if (
+      !worker.enabled ||
+      !this.#workerRequested ||
+      this.#workers.size > 0 ||
+      this.#state === "destroyed"
+    ) {
       return;
     }
     for (const queue of worker.queues) {
@@ -723,17 +818,22 @@ export class WorkflowManager {
 
   /**
    * 기존 호출 경로입니다. 처음에는 start()와 같고, stopWorker() 이후에 호출하면 worker를 다시 시작합니다.
+   * 시작이 끝나기 전에 stopWorker()가 호출되면 마지막 요청대로 worker를 켜지 않습니다.
    */
   async startWorker() {
+    this.#workerRequested = true;
     await this.start();
     if (this.#state === "destroyed") {
       return;
     }
+    // 시작 단계에서 이미 켰으면 아무것도 하지 않고, 그 사이 중지되었다면 마지막 요청에 따라 다시 켭니다.
     await this.startWorkers();
   }
 
   // Worker를 모두 중지 (실행 중인 워크플로우가 끝날 때까지 기다림)
   stopWorker() {
+    // 순서를 기다리기 전에 표시해야 진행 중인 시작이 worker를 다시 켜지 않습니다.
+    this.#workerRequested = false;
     return this.runWorkerTransition(() => this.stopWorkersNow());
   }
 
@@ -770,20 +870,25 @@ export class WorkflowManager {
     });
   }
 
-  // cron task들을 모두 정리
+  // cron task들을 모두 정리하고 스케줄 요청도 비워 이후 시작에서 다시 켜지지 않게 합니다.
   destroySchedules(): Promise<void> {
     return this.runScheduleTransition(async () => {
-      // 앞서 정리에 실패해 남겨 둔 cron도 함께 다시 정리합니다.
-      const tasks = [
-        ...Array.from(this.#scheduledTasks.values(), ({ task }) => task),
-        ...this.#retiredTasks,
-      ];
-      this.#scheduledTasks.clear();
-      const errors = (await Promise.all(tasks.map((task) => this.disposeTask(task)))).flat();
-      for (const error of errors) {
-        logger.error("Failed to destroy scheduled task: {error}", { error });
-      }
+      this.#scheduleRequests.clear();
+      await this.disposeAllTasksNow();
     });
+  }
+
+  // 등록된 cron을 모두 정리합니다. 앞서 정리에 실패해 남겨 둔 cron도 함께 다시 정리합니다.
+  private async disposeAllTasksNow() {
+    const tasks = [
+      ...Array.from(this.#scheduledTasks.values(), ({ task }) => task),
+      ...this.#retiredTasks,
+    ];
+    this.#scheduledTasks.clear();
+    const errors = (await Promise.all(tasks.map((task) => this.disposeTask(task)))).flat();
+    for (const error of errors) {
+      logger.error("Failed to destroy scheduled task: {error}", { error });
+    }
   }
 
   /**

@@ -1,9 +1,13 @@
+import { BackendPostgres } from "@sonamu-kit/tasks";
 import { type Knex } from "knex";
+import { createTask } from "node-cron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getCacheManagerRef, setCacheManagerRef } from "../../cache/decorator";
 import { DB } from "../../database/db";
+import { type WorkflowMetadata } from "../../tasks/decorator";
 import { type WorkflowRuntimeConfigInput } from "../../tasks/runtime-options";
+import { WorkflowManager } from "../../tasks/workflow-manager";
 import { type SonamuConfig } from "../config";
 import { Sonamu } from "../sonamu";
 
@@ -22,14 +26,9 @@ function createFakeWorkflows() {
     start: vi.fn(async () => {
       calls.push("start");
     }),
-    stopSchedules: vi.fn(async () => {
-      calls.push("stopSchedules");
-    }),
-    stopWorker: vi.fn(async () => {
-      calls.push("stopWorker");
-    }),
-    destroySchedules: vi.fn(async () => {
-      calls.push("destroySchedules");
+    rollbackFailedStart: vi.fn(async () => {
+      calls.push("rollbackFailedStart");
+      return true;
     }),
     destroy: vi.fn(async () => {
       calls.push("destroy");
@@ -39,6 +38,33 @@ function createFakeWorkflows() {
 }
 
 type FakeWorkflows = ReturnType<typeof createFakeWorkflows>;
+
+// DB 없이 실제 WorkflowManager를 시작하기 위한 backend, 처음 초기화만 실패합니다.
+class FailingOnceBackend extends BackendPostgres {
+  readonly events: string[] = [];
+  #failures = 1;
+
+  constructor() {
+    super({}, { runMigrations: false, usePubSub: false });
+  }
+
+  override async initialize() {
+    this.events.push("backend.initialize");
+    if (this.#failures-- > 0) {
+      throw new Error("backend 초기화 실패");
+    }
+  }
+
+  override async stop() {
+    this.events.push("backend.stop");
+  }
+
+  override async subscribe() {}
+
+  override async claimWorkflowRun() {
+    return null;
+  }
+}
 
 function makeConfig(tasks: WorkflowRuntimeConfigInput): SonamuConfig {
   return {
@@ -311,13 +337,7 @@ describe("Sonamu.startTasks() 실패 시 자원 정리", () => {
 
       await expect(Sonamu.startTasks()).rejects.toBe(failure);
       expect(destroy).not.toHaveBeenCalled();
-      expect(workflows.calls).toEqual([
-        "configure",
-        "start",
-        "stopSchedules",
-        "stopWorker",
-        "destroySchedules",
-      ]);
+      expect(workflows.calls).toEqual(["configure", "start", "rollbackFailedStart"]);
       expect(workflows.destroy).not.toHaveBeenCalled();
       expect(disconnect).not.toHaveBeenCalled();
       expect(Sonamu.cache).toBe(cache);
@@ -343,16 +363,60 @@ describe("Sonamu.startTasks() 실패 시 자원 정리", () => {
       Reflect.set(Sonamu, "removeTaskSignalHandlers", null);
     });
 
-    it("정리 단계가 실패해도 나머지 정리를 계속하고 원래 시작 오류를 던진다", async () => {
+    it("manager 정리가 실패해도 원래 시작 오류를 던진다", async () => {
       const failure = new Error("worker 시작 실패");
       markInitialized(makeConfig({}));
       workflows.start.mockRejectedValueOnce(failure);
-      workflows.stopSchedules.mockRejectedValueOnce(new Error("cron 정지 실패"));
+      workflows.rollbackFailedStart.mockRejectedValueOnce(new Error("cron 정지 실패"));
 
       await expect(Sonamu.startTasks({ handleSignals: false })).rejects.toBe(failure);
-      expect(workflows.stopWorker).toHaveBeenCalledTimes(1);
-      expect(workflows.destroySchedules).toHaveBeenCalledTimes(1);
+      expect(workflows.rollbackFailedStart).toHaveBeenCalledTimes(1);
+      expect(workflows.destroy).not.toHaveBeenCalled();
       expect(console.error).toHaveBeenCalled();
+    });
+
+    it("실제 manager의 시작이 실패하면 정의와 backend를 유지한 채 되돌려 다시 호출할 수 있다", async () => {
+      const backend = new FailingOnceBackend();
+      const crons: ReturnType<typeof createTask>[] = [];
+      const manager = new WorkflowManager({}, false, undefined, {
+        backend,
+        scheduleCron: (expression, callback) => {
+          const task = createTask(expression, callback);
+          crons.push(task);
+          return task;
+        },
+      });
+      const workflow: WorkflowMetadata = {
+        type: "workflow",
+        id: "wf-1",
+        name: "remind",
+        version: null,
+        queue: "default",
+        schema: undefined,
+        schedules: [{ name: "remind-yearly", expression: "0 0 1 1 *", input: undefined }],
+        fn: async () => {},
+      };
+      markInitialized(makeConfig({}));
+      Reflect.set(Sonamu, "workflowsValue", manager);
+      try {
+        await manager.synchronize(new Map([["a.workflow.ts", [workflow]]]));
+
+        await expect(Sonamu.startTasks({ handleSignals: false })).rejects.toThrow(
+          "backend 초기화 실패",
+        );
+        expect(Sonamu.isInitialized).toBe(true);
+        expect(Sonamu["workflowsValue"]).toBe(manager);
+        expect(manager.activeWorkerQueues).toEqual([]);
+
+        await Sonamu.startTasks({ handleSignals: false });
+        expect(manager.activeWorkerQueues).toEqual(["default"]);
+        expect(manager.isSchedulerActive).toBe(true);
+        expect(crons).toHaveLength(1);
+        expect(manager.workflowDefinitions.map((wf) => wf.id)).toEqual(["wf-1"]);
+        expect(backend.events).toEqual(["backend.initialize", "backend.initialize"]);
+      } finally {
+        await manager.destroy();
+      }
     });
   });
 

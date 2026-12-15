@@ -2,7 +2,7 @@ import { BackendPostgres } from "@sonamu-kit/tasks";
 import { schedule as cronSchedule } from "node-cron";
 import { createTask } from "node-cron";
 import { type TaskContext } from "node-cron";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type WorkflowMetadata } from "../decorator";
 import { resolveWorkflowRuntimeOptions } from "../runtime-options";
@@ -147,6 +147,15 @@ async function waitFor(condition: () => boolean) {
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
   expect(condition()).toBe(true);
+}
+
+// 테스트에서 직접 풀어 주는 대기 지점
+function gate() {
+  let release: () => void = () => {};
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
 }
 
 // 시작, 중지, 정리 동작을 테스트에서 제어하는 cron task
@@ -793,5 +802,270 @@ describe("WorkflowManager", () => {
     expect(completed).toBe(true);
     // 중지 전에 발화한 회차는 등록을 마칩니다.
     expect(backend.created).toHaveLength(1);
+  });
+
+  it("start() 전에 직접 scheduleTask()로 등록한 스케줄은 기존 setupWorker 경로에서 시작 후 cron으로 등록한다", async () => {
+    const { crons, manager } = setup(undefined);
+    manager.setupWorker({ usePubSub: false });
+    manager.registerWorkflow({
+      id: "direct",
+      name: "direct",
+      version: null,
+      function: async () => {},
+    });
+    await manager.scheduleTask(
+      { id: "direct", name: "direct", version: null },
+      { name: "direct-yearly", expression: YEARLY, input: undefined },
+    );
+    expect(crons).toHaveLength(0);
+
+    await manager.startWorker();
+    expect(crons.map((cron) => cron.expression)).toEqual([YEARLY]);
+    expect(manager.activeWorkerQueues).toEqual(["default"]);
+  });
+
+  it("queue를 생략한 직접 스케줄은 같은 이름과 버전으로 등록된 워크플로우의 큐로 실행한다", async () => {
+    const { backend, crons, manager } = setup(queueTasks);
+    manager.registerWorkflow({
+      id: "direct",
+      name: "direct",
+      version: "v1",
+      queue: "ai",
+      function: async () => {},
+    });
+    await manager.start();
+    await manager.scheduleTask(
+      { id: "direct", name: "direct", version: "v1" },
+      { name: "direct-yearly", expression: YEARLY, input: {} },
+    );
+    await crons[0].callback(cronContext(new Date()));
+    expect(backend.created.map((run) => [run.workflowName, run.queue])).toEqual([["direct", "ai"]]);
+  });
+
+  it("scheduler가 꺼져 있거나 backend가 준비되기 전에는 직접 스케줄도 cron을 등록하지 않는다", async () => {
+    const disabled = setup({ ...queueTasks, scheduler: { enabled: false } });
+    const schedule = metadata().schedules[0];
+    await disabled.manager.scheduleTask(metadata(), schedule);
+    await disabled.manager.start();
+    await disabled.manager.scheduleTask(metadata(), schedule);
+    expect(disabled.crons).toHaveLength(0);
+
+    const { backend, crons, manager } = setup({ ...queueTasks, scheduler: { enabled: true } });
+    const init = gate();
+    backend.initialize = () => init.promise;
+    const starting = manager.start();
+    await manager.scheduleTask(metadata(), schedule);
+    expect(crons).toHaveLength(0);
+    init.release();
+    await starting;
+    expect(crons).toHaveLength(1);
+  });
+
+  it("시작 전 교체와 해제를 반영하고, 동기화한 정의와 같은 스케줄이나 HMR 교체로 cron이 중복되지 않는다", async () => {
+    const { crons, manager } = setup(queueTasks);
+    const workflow = metadata();
+    await manager.synchronize(new Map([["a.workflow.ts", [workflow]]]));
+    // 동기화한 스케줄과 같은 워크플로우 ID와 이름이면 교체한다
+    await manager.scheduleTask(workflow, { ...workflow.schedules[0], expression: "0 0 2 1 *" });
+    await manager.scheduleTask(
+      { id: "direct", name: "direct", version: null },
+      { name: "gone", expression: YEARLY, input: undefined },
+    );
+    await manager.unscheduleTask("gone");
+
+    await manager.start();
+    expect(crons.map((cron) => cron.expression)).toEqual(["0 0 2 1 *"]);
+
+    await manager.synchronize(new Map([["a.workflow.ts", [metadata({ id: "wf-1b" })]]]));
+    const active = crons.filter((cron) => cron.task.getStatus() !== "destroyed");
+    expect(active.map((cron) => cron.expression)).toEqual([YEARLY]);
+  });
+
+  it("backend 초기화 중 stopWorker()가 마지막 요청이면 worker를 켜지 않고, 이후 startWorker()로 다시 켠다", async () => {
+    const { backend, manager } = setup({
+      queues: { default: { concurrency: 1 } },
+      enableWorker: true,
+    });
+    const init = gate();
+    backend.initialize = () => init.promise;
+
+    const starting = manager.startWorker();
+    const stopping = manager.stopWorker();
+    init.release();
+    await Promise.all([starting, stopping]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(manager.activeWorkerQueues).toEqual([]);
+    expect(backend.claimCalls).toBe(0);
+
+    await manager.startWorker();
+    expect(manager.activeWorkerQueues).toEqual(["default"]);
+  });
+
+  it("cron 등록 중 stopWorker()가 마지막 요청이면 startWorker()가 worker를 다시 켜지 않는다", async () => {
+    const cronStart = gate();
+    const entered = gate();
+    const { manager } = setup({ ...queueTasks, scheduler: { enabled: true } }, () =>
+      fakeTask({
+        start: async () => {
+          entered.release();
+          await cronStart.promise;
+        },
+      }),
+    );
+    await manager.synchronize(new Map([["a.workflow.ts", [metadata()]]]));
+
+    const starting = manager.startWorker();
+    await entered.promise;
+    expect(manager.activeWorkerQueues).toEqual(["default", "ai"]);
+    const stopping = manager.stopWorker();
+    cronStart.release();
+    await Promise.all([starting, stopping]);
+    expect(manager.activeWorkerQueues).toEqual([]);
+  });
+
+  it("backend 초기화에 실패하면 정리 후 정의와 스케줄 요청을 유지한 채 다시 시작할 수 있다", async () => {
+    const { backend, crons, manager } = setup({ ...queueTasks, scheduler: { enabled: true } });
+    let failures = 1;
+    backend.initialize = async () => {
+      backend.events.push("backend.initialize");
+      if (failures-- > 0) {
+        throw new Error("init failed");
+      }
+    };
+    await manager.synchronize(new Map([["a.workflow.ts", [metadata()]]]));
+    await manager.scheduleTask(
+      { id: "direct", name: "direct", version: null },
+      { name: "direct-yearly", expression: YEARLY, input: undefined },
+    );
+
+    await expect(manager.start()).rejects.toThrow("init failed");
+    expect(await manager.rollbackFailedStart()).toBe(true);
+
+    await manager.start();
+    expect(crons).toHaveLength(2);
+    expect(manager.activeWorkerQueues).toEqual(["default", "ai"]);
+    expect(manager.workflowDefinitions.map((wf) => wf.id)).toEqual(["wf-1"]);
+    expect(backend.events).toEqual(["backend.initialize", "backend.initialize"]);
+
+    // 시작에 성공했거나 정리된 manager는 되돌리지 않는다
+    expect(await manager.rollbackFailedStart()).toBe(false);
+    expect(manager.activeWorkerQueues).toEqual(["default", "ai"]);
+    await manager.destroy();
+    expect(await manager.rollbackFailedStart()).toBe(false);
+    await expect(manager.start()).rejects.toThrow(/destroyed/);
+  });
+
+  it("cron 등록에 실패하면 먼저 뜬 worker와 cron을 정리해 되돌리고, 다시 시작하면 한 번만 등록한다", async () => {
+    let cronFailures = 1;
+    const { crons, manager } = setup({ ...queueTasks, scheduler: { enabled: true } }, () =>
+      fakeTask({
+        start: async () => {
+          if (cronFailures-- > 0) {
+            throw new Error("cron failed");
+          }
+        },
+      }),
+    );
+    await manager.synchronize(new Map([["a.workflow.ts", [metadata()]]]));
+
+    await expect(manager.start()).rejects.toThrow(/Failed to register workflow schedules/);
+    expect(manager.activeWorkerQueues).toEqual(["default", "ai"]);
+    expect(await manager.rollbackFailedStart()).toBe(true);
+    expect(manager.activeWorkerQueues).toEqual([]);
+
+    await manager.start();
+    expect(crons.map((cron) => cron.task.getStatus())).toEqual(["destroyed", "idle"]);
+    expect(manager.activeWorkerQueues).toEqual(["default", "ai"]);
+  });
+
+  it("되돌리기 중 한 정리 단계가 실패해도 나머지 정리를 계속하고 되돌린다", async () => {
+    let cronFailures = 1;
+    const { manager } = setup({ ...queueTasks, scheduler: { enabled: true } }, () =>
+      fakeTask({
+        start: async () => {
+          if (cronFailures-- > 0) {
+            throw new Error("cron failed");
+          }
+        },
+      }),
+    );
+    await manager.synchronize(new Map([["a.workflow.ts", [metadata()]]]));
+    await expect(manager.start()).rejects.toThrow(/Failed to register workflow schedules/);
+
+    vi.spyOn(manager, "stopSchedules").mockRejectedValueOnce(new Error("stop failed"));
+    expect(await manager.rollbackFailedStart()).toBe(true);
+    expect(manager.activeWorkerQueues).toEqual([]);
+    await manager.start();
+    expect(manager.activeWorkerQueues).toEqual(["default", "ai"]);
+    expect(manager.isSchedulerActive).toBe(true);
+  });
+
+  it("되돌리기에서 cron 정리가 실패해도 되돌리고, 남은 cron은 늦은 콜백을 막고 종료 시 다시 정리한다", async () => {
+    let destroyFailures = 1;
+    const tasks: (FakeTask & { status: string })[] = [];
+    const { backend, crons, manager } = setup(
+      { ...queueTasks, scheduler: { enabled: true } },
+      () => {
+        const index = tasks.length;
+        const task = fakeTask({
+          // 첫 cron은 정상 시작하지만 정리에 한 번 실패하고, 두 번째 cron은 시작에 실패합니다.
+          start: index === 1 ? () => Promise.reject(new Error("cron failed")) : undefined,
+          destroy:
+            index === 0
+              ? () => {
+                  if (destroyFailures-- > 0) {
+                    throw new Error("destroy failed");
+                  }
+                }
+              : undefined,
+        });
+        tasks.push(task);
+        return task;
+      },
+    );
+    const workflow = metadata({
+      schedules: [
+        { name: "first", expression: YEARLY, input: undefined },
+        { name: "second", expression: YEARLY, input: undefined },
+      ],
+    });
+    await manager.synchronize(new Map([["a.workflow.ts", [workflow]]]));
+    await expect(manager.start()).rejects.toThrow(/Failed to register workflow schedules/);
+
+    expect(await manager.rollbackFailedStart()).toBe(true);
+    expect(tasks[0].status).toBe("stopped");
+    await manager.start();
+    expect(tasks.map((task) => task.status)).toEqual(["stopped", "destroyed", "idle", "idle"]);
+    // 정리에 실패한 이전 cron은 실행을 만들지 않고 새 cron만 실행을 만든다
+    await crons[0].callback(cronContext(new Date()));
+    await crons[2].callback(cronContext(new Date()));
+    expect(backend.created).toHaveLength(1);
+
+    await manager.destroy();
+    expect(tasks.map((task) => task.status)).toEqual([
+      "destroyed",
+      "destroyed",
+      "destroyed",
+      "destroyed",
+    ]);
+  });
+
+  it("시작 전 destroySchedules()로 취소한 스케줄 요청은 이후 시작에서 등록하지 않는다", async () => {
+    const { crons, manager } = setup(queueTasks);
+    await manager.synchronize(new Map([["a.workflow.ts", [metadata()]]]));
+    await manager.scheduleTask(
+      { id: "direct", name: "direct", version: null },
+      { name: "direct-yearly", expression: YEARLY, input: undefined },
+    );
+    await manager.destroySchedules();
+    await manager.start();
+    expect(crons).toHaveLength(0);
+  });
+
+  it("시작 전에 호출한 stopWorker()는 이후 start()의 worker 시작을 막지 않는다", async () => {
+    const { manager } = setup(queueTasks);
+    await manager.stopWorker();
+    await manager.start();
+    expect(manager.activeWorkerQueues).toEqual(["default", "ai"]);
   });
 });
