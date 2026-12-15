@@ -8,6 +8,7 @@ import {
   applyCurrentSnapshotToProcessEnv,
   ensureServerEnvironment,
   ensureSonamuEnvironment,
+  isSourceRuntime,
   readAllEnvironmentSnapshots,
   readEnvironmentSnapshot,
   resolveSonamuEnvironment,
@@ -209,15 +210,16 @@ describe("서버/빌드 환경 판정", () => {
     expect(env.NODE_ENV).toBe("production");
   });
 
-  it.each([{ HOT: "yes" }, { VITEST: "true" }])(
-    "소스 실행(%j) 서버는 NODE_ENV가 없으면 development로 판정한다",
-    async (runtimeEnv) => {
-      const rootPath = await createRoot();
-      const env: NodeJS.ProcessEnv = { ...runtimeEnv };
+  it("프로젝트의 src에서 시작한 서버는 NODE_ENV가 없으면 development로 판정한다", async () => {
+    const rootPath = await createRoot();
+    await mkdir(path.join(rootPath, "src"));
+    await writeFile(path.join(rootPath, "src/sonamu.config.ts"), "");
+    const env: NodeJS.ProcessEnv = {};
 
-      expect(ensureServerEnvironment(rootPath, env)).toBe("development");
-    },
-  );
+    expect(ensureServerEnvironment(rootPath, env, path.join(rootPath, "src/index.ts"))).toBe(
+      "development",
+    );
+  });
 
   it("빌드 산출물 서버도 명시한 NODE_ENV는 그대로 쓴다", async () => {
     const rootPath = await createRoot();
@@ -242,5 +244,66 @@ describe("서버/빌드 환경 판정", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe("isSourceRuntime", () => {
+  const tempRoots: string[] = [];
+
+  afterEach(async () => {
+    await Promise.all(
+      tempRoots.splice(0).map((rootPath) => rm(rootPath, { recursive: true, force: true })),
+    );
+  });
+
+  async function createBuiltProject(): Promise<string> {
+    const rootPath = await mkdtemp(path.join(os.tmpdir(), "sonamu-source-runtime-"));
+    tempRoots.push(rootPath);
+    await mkdir(path.join(rootPath, "src"));
+    await mkdir(path.join(rootPath, "dist/practices"), { recursive: true });
+    await writeFile(path.join(rootPath, "src/sonamu.config.ts"), "");
+    await writeFile(path.join(rootPath, "dist/sonamu.config.js"), "");
+    return rootPath;
+  }
+
+  it("프로젝트의 dist에서 시작한 프로세스는 빌드 산출물 실행이다", async () => {
+    const rootPath = await createBuiltProject();
+
+    expect(isSourceRuntime({}, path.join(rootPath, "dist/index.js"))).toBe(false);
+    expect(isSourceRuntime({}, path.join(rootPath, "dist/practices/p1.js"))).toBe(false);
+  });
+
+  it("프로젝트의 src에서 시작한 프로세스는 소스 실행이다", async () => {
+    const rootPath = await createBuiltProject();
+
+    expect(isSourceRuntime({}, path.join(rootPath, "src/index.ts"))).toBe(true);
+  });
+
+  it.each([{}, { NODE_ENV: "development" }, { NODE_ENV: "test" }])(
+    "프로젝트 밖에서 시작한 CLI·테스트 러너는 배포 환경이 아니면(%j) 소스 실행이다",
+    async (env) => {
+      const rootPath = await createBuiltProject();
+      const cliEntryPath = path.join(rootPath, "node_modules/@sonamu-kit/cli/bin/sonamu.js");
+
+      expect(isSourceRuntime(env, cliEntryPath)).toBe(true);
+    },
+  );
+
+  it.each([{ NODE_ENV: "staging" }, { NODE_ENV: "production" }])(
+    "배포 환경(%j)에서는 어디서 시작했든 빌드 산출물 실행이다",
+    async (env) => {
+      const rootPath = await createBuiltProject();
+      const cliEntryPath = path.join(rootPath, "node_modules/@sonamu-kit/cli/bin/sonamu.js");
+
+      expect(isSourceRuntime(env, cliEntryPath)).toBe(false);
+      expect(isSourceRuntime(env, path.join(rootPath, "src/index.ts"))).toBe(false);
+    },
+  );
+
+  it("sonamu.config.js가 없는 dist는 프로젝트의 빌드 산출물로 보지 않는다", async () => {
+    const rootPath = await createBuiltProject();
+    const dependencyEntryPath = path.join(rootPath, "node_modules/vitest/dist/worker.js");
+
+    expect(isSourceRuntime({}, dependencyEntryPath)).toBe(true);
   });
 });

@@ -52,7 +52,6 @@ describe("sonamu dev --deploy 옵션", () => {
     expect(env).toMatchObject({
       PATH: "/bin",
       NODE_ENV: "development",
-      HOT: "yes",
       API_ROOT_PATH: "/tmp/api",
       SONAMU_DEPLOY: "yes",
     });

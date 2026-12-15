@@ -141,7 +141,7 @@ export function chatSearchCliSetup(): SearchCliSetup {
 | `admin` | `lifetimes`, `timeouts` and `cutover`: the same values as the application's administrative handle. `lifetimes` are recorded with the first target |
 | `workerLimits` | The worker's actual limits. The handle's `workerBounds` come from them, so retirement waits for in-flight writes correctly, and `drain` runs a worker with them |
 
-The CLI runs the built code: it reads the plugin from `dist/sonamu.config.js`, and `load` imports the built setup module. Run `sonamu build` after you register the plugin and after every change to the setup or a definition; otherwise `init` plans from the old definition. Without a build, `search` is an unknown command (exit code 2), and the error says the plugin commands could not be loaded and why.
+Outside a deployed environment the CLI runs the source: it reads the plugin from `src/sonamu.config.ts`, and `load` imports the setup module from `src`, so changes to the setup or a definition apply without a build. When `NODE_ENV` is `staging` or `production` the CLI runs the built code instead: it reads the plugin from `dist/sonamu.config.js`, and `load` imports the built setup module. There, run `sonamu build` after you register the plugin and after every change to the setup or a definition; otherwise `init` plans from the old definition. Without a build there, `search` is an unknown command (exit code 2), and the error says the plugin commands could not be loaded and why.
 
 ### Commands
 

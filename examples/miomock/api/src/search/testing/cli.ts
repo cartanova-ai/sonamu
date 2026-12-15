@@ -6,8 +6,7 @@ import { z } from "zod";
 
 /*
   Runs `sonamu search ...` through the real CLI entry as a separate process, asynchronously, so the test process's
-  worker keeps running. VITEST=true makes the CLI read src/sonamu.config.ts through the TypeScript loader instead of a
-  dist build that may be stale.
+  worker keeps running.
 */
 
 const CLI_ENTRY = path.join(process.cwd(), "node_modules/@sonamu-kit/cli/bin/sonamu.js");
@@ -55,7 +54,6 @@ export async function runCli(
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     OPENSEARCH_URL: inject("opensearchUrl"),
-    VITEST: "true",
   };
   if (options.databaseName !== undefined) {
     env.SONAMU_DB_NAME = options.databaseName;

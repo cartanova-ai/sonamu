@@ -15,8 +15,6 @@ const RUN_RESULT = {
   results: [],
 };
 
-const originalVitest = process.env.VITEST;
-const originalHot = process.env.HOT;
 const temporaryRoots: string[] = [];
 const startedServers: Server[] = [];
 
@@ -64,18 +62,7 @@ export default {
   return projectRoot;
 }
 
-function enterPlainDevShell(): void {
-  // dist 설정을 고르는 환경변수가 없는 일반 개발 셸을 재현합니다.
-  delete process.env.VITEST;
-  delete process.env.HOT;
-}
-
 afterEach(async () => {
-  if (originalVitest === undefined) delete process.env.VITEST;
-  else process.env.VITEST = originalVitest;
-  if (originalHot === undefined) delete process.env.HOT;
-  else process.env.HOT = originalHot;
-
   await Promise.all(
     startedServers.splice(0).map(
       (server) =>
@@ -93,41 +80,25 @@ describe("test-run-client의 sonamu.config 로딩", () => {
   it("dist 빌드가 없어도 status가 src/sonamu.config.ts를 읽는다", async () => {
     const port = await startDevRunnerServer();
     const projectRoot = await createSourceOnlyProject(port);
-    enterPlainDevShell();
 
     await expect(createDefaultTestRunClient(projectRoot).status()).resolves.toEqual(STATUS_PAYLOAD);
-    expect(process.env.VITEST).toBeUndefined();
   });
 
   it("dist 빌드가 없어도 run이 src/sonamu.config.ts를 읽는다", async () => {
     const port = await startDevRunnerServer();
     const projectRoot = await createSourceOnlyProject(port);
-    enterPlainDevShell();
 
     await expect(
       createDefaultTestRunClient(projectRoot).run({ files: ["a.test.ts"] }),
     ).resolves.toMatchObject({ ok: true });
-    expect(process.env.VITEST).toBeUndefined();
   });
 
-  it("기존 VITEST 값은 설정 로딩 후 원래 값으로 되돌린다", async () => {
-    const port = await startDevRunnerServer();
-    const projectRoot = await createSourceOnlyProject(port);
-    enterPlainDevShell();
-    process.env.VITEST = "false";
-
-    await expect(createDefaultTestRunClient(projectRoot).status()).resolves.toEqual(STATUS_PAYLOAD);
-    expect(process.env.VITEST).toBe("false");
-  });
-
-  it("설정 파일이 없으면 TEST_RUN_CONFIG_ERROR로 실패하고 환경변수를 복원한다", async () => {
+  it("설정 파일이 없으면 TEST_RUN_CONFIG_ERROR로 실패한다", async () => {
     const projectRoot = await createSourceOnlyProject(null);
-    enterPlainDevShell();
 
     await expect(createDefaultTestRunClient(projectRoot).status()).rejects.toMatchObject({
       code: "TEST_RUN_CONFIG_ERROR",
     });
-    expect(process.env.VITEST).toBeUndefined();
   });
 
   it("devRunner가 비활성화되어 있으면 설정 오류로 실패한다", async () => {
@@ -144,11 +115,9 @@ export default {
 };
 `,
     );
-    enterPlainDevShell();
 
     await expect(createDefaultTestRunClient(projectRoot).status()).rejects.toMatchObject({
       code: "TEST_RUN_CONFIG_ERROR",
     });
-    expect(process.env.VITEST).toBeUndefined();
   });
 });

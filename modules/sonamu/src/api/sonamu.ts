@@ -30,7 +30,12 @@ import { DB } from "../database/db";
 import { type SonamuDBConfig } from "../database/db";
 import { SD, setSDConfig } from "../dict/sd";
 import { type LocalizedString } from "../dict/types";
-import { ensureServerEnvironment, getSonamuEnvironment, readAllEnvironmentSnapshots } from "../env";
+import {
+  ensureServerEnvironment,
+  getSonamuEnvironment,
+  isSourceRuntime,
+  readAllEnvironmentSnapshots,
+} from "../env";
 import { NotFoundException, UnauthorizedException } from "../exceptions/so-exceptions";
 import { runtimeTypeOf } from "../runtime-type";
 import { BufferedFile } from "../storage/buffered-file";
@@ -549,7 +554,7 @@ class SonamuClass {
   /**
    * Fastify 서버를 만들어 라우트를 등록하고 기동합니다.
    * 초기화 전이면 `resolveSonamuEnvironment` 규칙으로 NODE_ENV를 정하며,
-   * `HOT=yes`(sonamu dev)·`VITEST=true`가 아니면 기본값은 production입니다.
+   * 프로젝트의 src에서 시작한 서버가 아니면 기본값은 production입니다.
    */
   async createServer(initOptions?: { enableSync?: boolean; doSilent?: boolean }) {
     if (!this.isInitialized) {
@@ -1347,7 +1352,7 @@ class SonamuClass {
     dependencies: SonamuHttpValidatorDependencies,
   ): Promise<HttpValidator> {
     const policy = normalizeZodCompilerPolicy(this.config.validation?.zodCompiler);
-    const sourceAot = process.env.HOT === "yes" || process.env.VITEST === "true";
+    const sourceAot = isSourceRuntime();
     if (policy.api === "aot" && !sourceAot) {
       const registry = this.aotHttpValidatorRegistry ?? (await this.loadAotHttpValidatorRegistry());
       return this.getAotHttpValidator(api, registry);
@@ -1417,7 +1422,7 @@ class SonamuClass {
     dependencies: SonamuHttpValidatorDependencies = defaultSonamuHttpValidatorDependencies,
   ): Promise<void> {
     const policy = normalizeZodCompilerPolicy(this.config.validation?.zodCompiler);
-    const sourceAot = process.env.HOT === "yes" || process.env.VITEST === "true";
+    const sourceAot = isSourceRuntime();
     const nextApis = [...this.syncer.apis];
     const nextModels = { ...this.syncer.models };
     const restApis = nextApis.filter((api) => api.websocketOptions === undefined);

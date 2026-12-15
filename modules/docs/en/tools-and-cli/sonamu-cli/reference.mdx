@@ -297,8 +297,10 @@ Sonamu afterwards, also when `run` throws. An object result is printed like any 
 JSON with `--json`. An async iterable is streamed as one JSON line per event. A thrown error is
 reported like a built-in failure; `code`, `exitCode`, `hint`, and `details` on the error are kept.
 
-The CLI reads plugins from the built config, `dist/sonamu.config.js`, so run `pnpm build` before a
-new or changed plugin command appears. Built-in commands never load the config for plugins. If the
+The CLI reads plugins from `src/sonamu.config.ts`, so a new or changed plugin command appears without
+a build. When `NODE_ENV` is `staging` or `production` it reads the built config,
+`dist/sonamu.config.js`, so run `pnpm build` first there. Built-in commands never load the config for
+plugins. If the
 plugins cannot be loaded, `pnpm sonamu --help`, completion, and the command menu still show the
 built-in commands. Help and the menu also print one line on stderr with the reason; completion stays
 silent. An unknown command explains whether plugins were loaded.
