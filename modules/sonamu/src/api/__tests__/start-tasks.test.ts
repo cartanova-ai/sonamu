@@ -157,6 +157,26 @@ describe("Sonamu.startTasks() 실패 시 자원 정리", () => {
   });
 
   describe("이번 호출에서 초기화한 경우", () => {
+    it.each([
+      [undefined, undefined, "production"],
+      ["staging", undefined, "staging"],
+      [undefined, "yes", "development"],
+    ] as const)(
+      "NODE_ENV=%s, HOT=%s일 때 초기화 전에 서버와 같은 환경(%s)을 선택한다",
+      async (nodeEnv, hot, expected) => {
+        vi.stubEnv("PNPM_SCRIPT_SRC_DIR", import.meta.dirname);
+        vi.stubEnv("NODE_ENV", nodeEnv);
+        vi.stubEnv("HOT", hot);
+        vi.stubEnv("VITEST", undefined);
+        vi.spyOn(Sonamu, "init").mockImplementation(async () => {
+          expect(process.env.NODE_ENV).toBe(expected);
+          markInitialized(makeConfig({}));
+        });
+
+        await Sonamu.startTasks({ handleSignals: false });
+      },
+    );
+
     it("역할이 모두 꺼져 있으면 초기화 자원을 정리하고 미초기화 상태로 되돌려 다시 시작할 수 있다", async () => {
       const init = mockInit(
         makeConfig({ worker: { enabled: false }, scheduler: { enabled: false } }),
