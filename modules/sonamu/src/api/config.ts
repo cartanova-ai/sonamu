@@ -22,6 +22,7 @@ import { applyCurrentSnapshotToProcessEnv } from "../env";
 import { type SonamuLoggingOptions } from "../logger/configure";
 import { type StorageConfig } from "../storage/types";
 import { type WebSocketRuntimeOptions } from "../stream/ws";
+import { type WorkflowQueueOptions } from "../tasks/runtime-options";
 import { type WorkflowOptions } from "../tasks/workflow-manager";
 import { type Executable, type SonamuFastifyConfig } from "../types/types";
 import { isFunctionValue, isObjectValue } from "../utils/runtime-value";
@@ -317,7 +318,25 @@ export type SonamuServerOptions = {
 };
 
 export type SonamuTaskOptions = {
-  // worker를 사용할지 여부, 기본적으로 daemon 모드에서만 사용됨.
+  // @sonamu-kit/tasks namespace, 생략하면 패키지 기본 namespace를 사용함.
+  namespaceId?: string;
+  // 큐별 프로세스당 동시성. default 큐를 생략하면 workerOptions.concurrency(없으면 CPU 수 - 1)를 사용함.
+  queues?: Record<string, WorkflowQueueOptions>;
+  // 이 프로세스의 worker 역할. SONAMU_WORKER_ENABLED, SONAMU_WORKER_QUEUES 환경변수가 우선함.
+  worker?: {
+    // 생략하면 enableWorker, 그다음 daemon 서버 여부(startTasks는 true)를 따름.
+    enabled?: boolean;
+    // 소비할 큐 목록. 생략하면 queues에 정의된 모든 큐를 소비함.
+    queues?: string[];
+  };
+  // 이 프로세스의 정기 실행 등록 역할. SONAMU_SCHEDULER_ENABLED 환경변수가 우선함.
+  scheduler?: {
+    // 생략하면 확정된 worker.enabled를 따름.
+    enabled?: boolean;
+    // 여러 스케줄러가 같은 회차를 등록해도 실행 행을 한 건만 남김. 기본 true.
+    deduplicate?: boolean;
+  };
+  // worker를 사용할지 여부, 기본적으로 daemon 모드에서만 사용됨. worker.enabled가 우선함.
   enableWorker?: boolean;
   workerOptions?: WorkflowOptions;
   contextProvider: (
