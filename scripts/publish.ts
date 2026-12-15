@@ -146,10 +146,10 @@ publish(
   "./modules/ts-loader",
   "./modules/hmr-hook",
   "./modules/hmr-runner",
+  "./modules/tasks",
   "./modules/sonamu",
   "./modules/cli",
   "./modules/react-components",
   "./modules/create-sonamu",
-  "./modules/tasks",
   "./modules/websocket-redis-adapter",
 );
