@@ -116,7 +116,6 @@ export class Worker {
 
   /**
    * 폴링 루프, 알림 처리, claim과 실행이 모두 끝날 때까지 기다립니다.
-   * @returns Promise resolved when drained
    */
   private async drain(): Promise<void> {
     // wait for the poll loop to stop

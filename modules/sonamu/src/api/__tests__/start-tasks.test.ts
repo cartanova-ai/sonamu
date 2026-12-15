@@ -1,5 +1,7 @@
+import { type Knex } from "knex";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DB } from "../../database/db";
 import { type WorkflowRuntimeConfigInput } from "../../tasks/runtime-options";
 import { type SonamuConfig } from "../config";
 import { Sonamu } from "../sonamu";
@@ -70,6 +72,8 @@ describe("Sonamu.startTasks() 실패 시 자원 정리", () => {
 
   let workflows: FakeWorkflows;
   let baseline: ReturnType<typeof signalListenerCounts>;
+  // 테스트가 만든 DB 설정과 풀을 테스트마다 되돌린다.
+  let restoreDBState: () => Promise<void>;
 
   // 이번 호출에서 초기화하는 경우를 흉내 낸다. 실제 init()은 DB 설정과 자동 로딩을 수행한다.
   function mockInit(config: SonamuConfig, failure?: Error) {
@@ -102,9 +106,11 @@ describe("Sonamu.startTasks() 실패 시 자원 정리", () => {
     workflows = createFakeWorkflows();
     Reflect.set(Sonamu, "workflowsValue", null);
     baseline = signalListenerCounts();
+    restoreDBState = DB.captureRollback();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await restoreDBState();
     // 테스트가 남긴 시그널 리스너가 다른 테스트에 새지 않게 한다.
     Sonamu["removeTaskSignalHandlers"]?.();
     Reflect.set(Sonamu, "removeTaskSignalHandlers", originalRemoveSignalHandlers);
@@ -120,10 +126,9 @@ describe("Sonamu.startTasks() 실패 시 자원 정리", () => {
       const init = mockInit(
         makeConfig({ worker: { enabled: false }, scheduler: { enabled: false } }),
       );
-      const destroy = vi.spyOn(Sonamu, "destroy").mockResolvedValue(undefined);
 
       await expect(Sonamu.startTasks()).rejects.toThrow(/both worker and scheduler are disabled/);
-      expect(destroy).toHaveBeenCalledTimes(1);
+      expect(workflows.destroy).toHaveBeenCalledTimes(1);
       expect(workflows.start).not.toHaveBeenCalled();
       expect(Sonamu.isInitialized).toBe(false);
       expect(Sonamu["workflowsValue"]).toBeNull();
@@ -142,10 +147,9 @@ describe("Sonamu.startTasks() 실패 시 자원 정리", () => {
     it("init() 도중 실패하면 그때까지 만든 자원을 정리하고 원래 오류를 그대로 던진다", async () => {
       const failure = new Error("init 실패");
       mockInit(makeConfig({}), failure);
-      const destroy = vi.spyOn(Sonamu, "destroy").mockResolvedValue(undefined);
 
       await expect(Sonamu.startTasks()).rejects.toBe(failure);
-      expect(destroy).toHaveBeenCalledTimes(1);
+      expect(workflows.destroy).toHaveBeenCalledTimes(1);
       expect(workflows.configure).not.toHaveBeenCalled();
       expect(Sonamu.isInitialized).toBe(false);
       expect(Sonamu["workflowsValue"]).toBeNull();
@@ -154,10 +158,9 @@ describe("Sonamu.startTasks() 실패 시 자원 정리", () => {
     it("잘못된 큐 환경변수로 실패해도 초기화 자원을 정리한다", async () => {
       vi.stubEnv("SONAMU_WORKER_QUEUES", "default,,ai");
       mockInit(makeConfig({}));
-      const destroy = vi.spyOn(Sonamu, "destroy").mockResolvedValue(undefined);
 
       await expect(Sonamu.startTasks()).rejects.toThrow(/empty queue name/);
-      expect(destroy).toHaveBeenCalledTimes(1);
+      expect(workflows.destroy).toHaveBeenCalledTimes(1);
       expect(workflows.configure).not.toHaveBeenCalled();
       expect(Sonamu.isInitialized).toBe(false);
       expect(signalListenerCounts()).toEqual(baseline);
@@ -167,12 +170,55 @@ describe("Sonamu.startTasks() 실패 시 자원 정리", () => {
       const failure = new Error("스케줄 등록 실패");
       mockInit(makeConfig({}));
       workflows.start.mockRejectedValueOnce(failure);
-      const destroy = vi.spyOn(Sonamu, "destroy").mockRejectedValue(new Error("정리 실패"));
+      vi.spyOn(DB, "captureRollback").mockReturnValue(async () => {
+        throw new Error("DB 정리 실패");
+      });
 
       await expect(Sonamu.startTasks()).rejects.toBe(failure);
-      expect(destroy).toHaveBeenCalledTimes(1);
+      expect(workflows.destroy).toHaveBeenCalledTimes(1);
       expect(Sonamu.isInitialized).toBe(false);
       expect(console.error).toHaveBeenCalled();
+    });
+
+    it("init() 전에 직접 설정한 DB 설정과 연결 풀은 초기화 실패 뒤에도 닫지 않고 복원한다", async () => {
+      const callerConfig = DB.generateDBConfig({}, "start-tasks-caller");
+      DB.setConfig(callerConfig);
+      const callerPool = DB.getDB("w");
+      const callerPoolDestroy = vi.spyOn(callerPool, "destroy");
+
+      const failure = new Error("init 실패");
+      let initPool: Knex | undefined;
+      vi.spyOn(Sonamu, "init").mockImplementation(async () => {
+        // 실제 init()처럼 DB 설정을 덮어쓰고 새 풀을 연 뒤 실패한다.
+        DB.setConfig(DB.generateDBConfig({}, "start-tasks-init"));
+        initPool = DB.getDB("fixture");
+        vi.spyOn(initPool, "destroy");
+        Reflect.set(Sonamu, "workflowsValue", workflows);
+        throw failure;
+      });
+
+      await expect(Sonamu.startTasks()).rejects.toBe(failure);
+      expect(callerPoolDestroy).not.toHaveBeenCalled();
+      expect(DB.getDB("w")).toBe(callerPool);
+      expect(DB.getDBConfig("fixture")).toBe(callerConfig.fixture);
+      expect(initPool?.destroy).toHaveBeenCalledTimes(1);
+      expect(workflows.destroy).toHaveBeenCalledTimes(1);
+      expect(Sonamu.isInitialized).toBe(false);
+    });
+
+    it("init()이 DB를 건드리기 전에 실패해도 직접 설정한 DB를 그대로 둔다", async () => {
+      const callerConfig = DB.generateDBConfig({}, "start-tasks-caller");
+      DB.setConfig(callerConfig);
+      const callerPool = DB.getDB("w");
+      const callerPoolDestroy = vi.spyOn(callerPool, "destroy");
+      const failure = new Error("설정 로딩 실패");
+      vi.spyOn(Sonamu, "init").mockRejectedValue(failure);
+
+      await expect(Sonamu.startTasks()).rejects.toBe(failure);
+      expect(callerPoolDestroy).not.toHaveBeenCalled();
+      expect(DB.getDB("w")).toBe(callerPool);
+      expect(DB.getDBConfig("fixture")).toBe(callerConfig.fixture);
+      expect(Sonamu.isInitialized).toBe(false);
     });
   });
 

@@ -54,6 +54,8 @@ interface DatabaseRow {
 }
 
 const logger = getLogger(["sonamu", "internal", "tasks"]);
+// 취소된 구독이 돌려주는 해제 함수입니다. 등록된 콜백이 없으므로 할 일이 없습니다.
+const noopDispose = () => {};
 const queryLogger = getLogger(["sonamu", "internal", "tasks", "query"]);
 
 const camelizeRow = (row: DatabaseRow) =>
@@ -138,16 +140,21 @@ export class BackendPostgres implements Backend {
 
   /**
    * 새 작업 알림을 구독합니다. PostgreSQL LISTEN을 쓰면 이 콜백만 떼어내는 동기 해제 함수를 돌려줍니다.
-   * pubsub을 쓰지 않거나 연결하는 동안 stop()이 호출되면 아무것도 돌려주지 않습니다.
+   * pubsub을 쓰지 않으면 아무것도 돌려주지 않습니다.
+   * stop()이 준비를 중단하면 등록된 것이 없으므로 아무 일도 하지 않는 해제 함수를 돌려줍니다.
+   * undefined는 해제할 수 없는 영구 구독을 뜻하므로, 취소된 구독에 쓰면 Worker가 재시작 후 다시 구독하지 않습니다.
    */
   async subscribe(callback: OnSubscribed): Promise<void | (() => void)> {
     if (!this.initialized) {
       throw new Error("Backend not initialized");
     }
 
-    // 종료 중에 새 연결을 만들면 stop()이 정리하지 못하므로 구독하지 않습니다.
-    if (!this.usePubSub || this.stopPromise) {
+    if (!this.usePubSub) {
       return;
+    }
+    // 종료 중에 새 연결을 만들면 stop()이 정리하지 못하므로 구독하지 않습니다.
+    if (this.stopPromise) {
+      return noopDispose;
     }
 
     let pubsubPromise = this.pubsubPromise;
@@ -163,11 +170,19 @@ export class BackendPostgres implements Backend {
       });
     }
 
-    const pubsub = await pubsubPromise;
+    let pubsub: PostgresPubSub;
+    try {
+      pubsub = await pubsubPromise;
+    } catch (error) {
+      // stop()이 시작된 뒤의 연결 실패는 취소로 보고, 아니면 호출자가 재시도하도록 그대로 던집니다.
+      if (this.stopPromise || !this.initialized) {
+        return noopDispose;
+      }
+      throw error;
+    }
     if (this.pubsubPromise !== pubsubPromise || pubsub.destroyed) {
       // 연결하는 동안 stop()이 호출됐다면 stop()이 연결을 정리하므로 조용히 끝냅니다.
-      // Worker는 subscribe를 기다리지 않으므로 여기서 throw하면 unhandled rejection이 됩니다.
-      return;
+      return noopDispose;
     }
     return pubsub.listenEvent(DEFAULT_LISTEN_CHANNEL, callback);
   }

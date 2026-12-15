@@ -2,16 +2,19 @@ import { EventEmitter } from "events";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { OpenWorkflow } from "../client";
 import { BackendPostgres } from "./backend";
 import { PostgresPubSub } from "./pubsub";
 import { type RawConnectionSource } from "./pubsub";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((res) => {
+  let reject!: (error: Error) => void;
+  const promise = new Promise<T>((res, rej) => {
     resolve = res;
+    reject = rej;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 // DB 없이 BackendPostgres의 구독과 종료 순서만 검증합니다. knex는 쿼리 전까지 연결하지 않습니다.
@@ -79,7 +82,7 @@ describe("BackendPostgres 구독 수명주기", () => {
     expect(knexDestroy).toHaveBeenCalledTimes(1);
   });
 
-  it("연결 중에 stop하면 만들어진 pubsub을 정리하고 subscribe는 조용히 끝난다", async () => {
+  it("연결 중에 stop하면 만들어진 pubsub을 정리하고 subscribe는 아무 일도 하지 않는 해제 함수를 돌려준다", async () => {
     const { pubsub, destroy, listenEvent } = await createPubSub();
     const pending = deferred<PostgresPubSub>();
     const create = vi.spyOn(PostgresPubSub, "create").mockReturnValue(pending.promise);
@@ -89,14 +92,66 @@ describe("BackendPostgres 구독 수명주기", () => {
     const subscribing = backend.subscribe(() => {});
     const stopping = backend.stop();
     // 종료 중에는 새 연결을 만들지 않습니다.
-    await expect(backend.subscribe(() => {})).resolves.toBeUndefined();
+    const duringStop = await backend.subscribe(() => {});
+    expect(duringStop).toBeTypeOf("function");
+    expect(duringStop?.()).toBeUndefined();
     expect(create).toHaveBeenCalledTimes(1);
 
     pending.resolve(pubsub);
     await stopping;
-    await expect(subscribing).resolves.toBeUndefined();
+    const canceled = await subscribing;
+    expect(canceled).toBeTypeOf("function");
+    canceled?.();
     expect(destroy).toHaveBeenCalledTimes(1);
     expect(listenEvent).not.toHaveBeenCalled();
+  });
+
+  it("stop 이후 pubsub 연결이 실패해도 subscribe는 reject하지 않고 해제 함수를 돌려준다", async () => {
+    const pending = deferred<PostgresPubSub>();
+    vi.spyOn(PostgresPubSub, "create").mockReturnValue(pending.promise);
+    const backend = createBackend();
+    await backend.initialize();
+
+    const subscribing = backend.subscribe(() => {});
+    const stopping = backend.stop();
+    pending.reject(new Error("connect failed"));
+    await stopping;
+    await expect(subscribing).resolves.toBeTypeOf("function");
+  });
+
+  it("연결 준비가 stop으로 취소된 뒤 backend와 같은 워커를 다시 시작하면 새로 구독한다", async () => {
+    const first = await createPubSub();
+    const second = await createPubSub();
+    const pending = deferred<PostgresPubSub>();
+    const create = vi
+      .spyOn(PostgresPubSub, "create")
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce(second.pubsub);
+    const backend = createBackend();
+    // 폴링은 DB 없이 빈 결과만 돌려줍니다.
+    vi.spyOn(backend, "claimWorkflowRun").mockResolvedValue(null);
+    await backend.initialize();
+    const worker = new OpenWorkflow({ backend }).newWorker({ usePubSub: true });
+
+    await worker.start();
+    expect(create).toHaveBeenCalledTimes(1);
+    await worker.stop();
+    const stopping = backend.stop();
+    pending.resolve(first.pubsub);
+    await stopping;
+    expect(first.destroy).toHaveBeenCalledTimes(1);
+    expect(first.listenEvent).not.toHaveBeenCalled();
+
+    await backend.initialize();
+    await worker.start();
+    await vi.waitFor(() => {
+      expect(second.listenEvent).toHaveBeenCalledTimes(1);
+    });
+    expect(create).toHaveBeenCalledTimes(2);
+
+    await worker.stop();
+    await backend.stop();
+    expect(second.destroy).toHaveBeenCalledTimes(1);
   });
 
   it("pubsub 연결이 실패하면 다음 subscribe가 다시 연결한다", async () => {

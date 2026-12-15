@@ -754,13 +754,16 @@ export class WorkflowManager {
     // 대기 중인 등록이 cron을 켜지 않도록 순서를 기다리기 전에 먼저 표시합니다.
     this.#schedulerActive = false;
     this.#schedulesStopped = true;
-    return this.runScheduleTransition(async () => {
+    const stopping = this.runScheduleTransition(async () => {
       const errors = await settleErrors(
         Array.from(this.#scheduledTasks.values()).map(async ({ task }) => task.stop()),
       );
       for (const error of errors) {
         logger.error("Failed to stop scheduled task: {error}", { error });
       }
+    });
+    // 콜백이 스케줄 해제처럼 직렬화된 작업을 기다릴 수 있으므로 콜백 대기는 순서 밖에서 합니다.
+    return stopping.then(async () => {
       while (this.#inflightCronCallbacks.size > 0) {
         await Promise.allSettled(Array.from(this.#inflightCronCallbacks));
       }

@@ -758,4 +758,40 @@ describe("WorkflowManager", () => {
     await manager.destroy();
     expect(tasks[0].status).toBe("destroyed");
   });
+
+  it("실행 중인 cron 콜백이 스스로 스케줄을 해제해도 stopSchedules()가 교착되지 않는다", async () => {
+    let releaseGate: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      releaseGate = resolve;
+    });
+    let markEntered: () => void = () => {};
+    const entered = new Promise<void>((resolve) => {
+      markEntered = resolve;
+    });
+    const { backend, crons, manager } = setup(queueTasks, () => fakeTask());
+    const oneShot = {
+      name: "one-shot",
+      expression: YEARLY,
+      input: async () => {
+        markEntered();
+        await gate;
+        await manager.unscheduleTask("one-shot");
+        return {};
+      },
+    };
+    await manager.synchronize(new Map([["a.workflow.ts", [metadata({ schedules: [oneShot] })]]]));
+    await manager.start();
+
+    const running = crons[0].callback(cronContext(new Date()));
+    await entered;
+    const stopping = manager.stopSchedules();
+    releaseGate();
+    const completed = await Promise.race([
+      Promise.all([running, stopping]).then(() => true),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1000)),
+    ]);
+    expect(completed).toBe(true);
+    // 중지 전에 발화한 회차는 등록을 마칩니다.
+    expect(backend.created).toHaveLength(1);
+  });
 });

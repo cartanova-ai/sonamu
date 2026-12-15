@@ -209,6 +209,8 @@ export const defaultSonamuHttpValidatorDependencies: SonamuHttpValidatorDependen
 type TaskStartAttempt = {
   // 이 호출에서 Sonamu.init()을 실행했는지 여부
   ownsInit: boolean;
+  // init() 직전 DB 설정과 연결 풀로 되돌리는 함수. 이 호출이 초기화할 때만 기록합니다.
+  restoreDB: (() => Promise<void>) | null;
   // 이 호출에서 등록한 종료 시그널 리스너 제거 함수
   removeSignalHandlers: (() => void) | null;
   // 이 호출에서 workflows.start()를 시도했는지 여부
@@ -2414,12 +2416,15 @@ class SonamuClass {
   private async startTasksOnce(options: { handleSignals?: boolean }): Promise<void> {
     const attempt: TaskStartAttempt = {
       ownsInit: !this.isInitialized,
+      restoreDB: null,
       removeSignalHandlers: null,
       startedWorkflows: false,
     };
 
     try {
       if (attempt.ownsInit) {
+        // init() 전에 호출자가 직접 준비한 DB 설정과 풀은 실패 정리에서 닫지 않고 복원합니다.
+        attempt.restoreDB = DB.captureRollback();
         await this.init(false, false);
       }
 
@@ -2476,12 +2481,15 @@ class SonamuClass {
    * 호출자가 원래 시작 오류를 받게 합니다.
    *
    * - 이번 호출에서 초기화했다면 destroy()로 모두 정리하고 미초기화 상태로 되돌려 재시도할 수 있게 합니다.
+   *   DB는 init() 전 설정과 풀로 복원하고 이번 호출이 만든 풀만 닫습니다.
    * - 이미 초기화된 앱이면 이번 호출이 등록한 시그널 리스너와 시작한 worker, cron만 정리합니다.
    *   워크플로 backend는 실행 중인 앱이 계속 쓰므로 닫지 않습니다.
    */
   private async rollbackTaskStart(attempt: TaskStartAttempt): Promise<void> {
     if (attempt.ownsInit) {
-      await this.destroy().catch((err) => {
+      const { restoreDB } = attempt;
+      const closeDatabase = restoreDB ?? (async () => {});
+      await this.shutdownResources(closeDatabase).catch((err) => {
         console.error("Error while cleaning up failed Sonamu.startTasks():", err);
       });
       this.isInitialized = false;
@@ -2551,8 +2559,13 @@ class SonamuClass {
   }
 
   async destroy(): Promise<void> {
-    const { hasExternalLogTapeConfiguration } = await import("../logger/configure");
     const { BaseModel } = await import("../database/base-model");
+    await this.shutdownResources(() => BaseModel.destroy());
+  }
+
+  // destroy()의 정리 순서를 유지하면서 DB 정리 방식만 바꿔 끼웁니다. startTasks() 실패 정리가 씁니다.
+  private async shutdownResources(closeDatabase: () => Promise<void>): Promise<void> {
+    const { hasExternalLogTapeConfiguration } = await import("../logger/configure");
     this.removeTaskSignalHandlers?.();
     this.removeTaskSignalHandlers = null;
     // worker가 실행 중인 워크플로우를 마칠 때까지 DB 연결을 유지해야 하므로 가장 먼저 정리합니다.
@@ -2561,7 +2574,7 @@ class SonamuClass {
       console.error("Error during workflow shutdown:", err);
     });
     // 먼저 처리해야함.
-    await BaseModel.destroy();
+    await closeDatabase();
     // WebSocket shutdown first to flush telemetry
     if (this.websocketRuntimeValue) {
       await this.websocketRuntimeValue.shutdown();
