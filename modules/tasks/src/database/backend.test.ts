@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 
+import { camelize } from "inflection";
 import knex from "knex";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
+import { type JsonValue } from "../core/json";
 import { KNEX_GLOBAL_CONFIG } from "../testing/connection";
 import { BackendPostgres } from "./backend";
 import { testBackend } from "./backend.testsuite";
@@ -484,6 +486,82 @@ describe("BackendPostgres 큐와 스케줄 키", () => {
     const manual1 = await createRun(isolated, { workflowName: "reminder" });
     const manual2 = await createRun(isolated, { workflowName: "reminder" });
     expect(manual1.id).not.toBe(manual2.id);
+  });
+
+  test("사용자 postProcessResponse가 키를 camelize해도 스케줄 키는 노출하지 않고 사용자 JSON과 후처리 결과는 유지한다", async () => {
+    const namespaceId = randomUUID();
+    const seenRawKeys = new Set<string>();
+    // 사용자가 흔히 쓰는 최상위 키 camelize 후처리기를 흉내 내고, 후처리 흔적을 남깁니다.
+    type QueryRow = { [column: string]: JsonValue | Date | undefined };
+    // 행 배열, 단일 행(first), 갱신 건수(number)를 모두 받을 수 있습니다.
+    type QueryResult = QueryRow[] | QueryRow | number;
+    const camelizeTopLevel = (row: QueryRow): QueryRow =>
+      Object.fromEntries([
+        ...Object.entries(row).map(([key, item]) => {
+          seenRawKeys.add(key);
+          return [camelize(key, true), item] as const;
+        }),
+        ["customProcessed", true] as const,
+      ]);
+    const postProcessResponse = vi.fn((result: QueryResult): QueryResult => {
+      if (Array.isArray(result)) {
+        return result.map(camelizeTopLevel);
+      }
+      if (result instanceof Object) {
+        return camelizeTopLevel(result);
+      }
+      return result;
+    });
+    const custom = new BackendPostgres(
+      { ...KNEX_GLOBAL_CONFIG, postProcessResponse },
+      { namespaceId, runMigrations: false },
+    );
+    await custom.initialize();
+    backends.push(custom);
+
+    const scheduleKey = JSON.stringify(["custom-processor", randomUUID()]);
+    // 사용자 JSON 안의 같은 이름 키는 내부 열이 아니므로 그대로 남아야 합니다.
+    const input = {
+      schedule_key: "input-value",
+      scheduleKey: "input-camel",
+      nested: { snake_case: 1 },
+    };
+    const config = { schedule_key: "config-value", scheduleKey: "config-camel" };
+    const workflowName = randomUUID();
+    const created = await createRun(custom, { workflowName, scheduleKey, input, config });
+    // 같은 키로 다시 만들면 충돌 후 기존 행을 조회하는 경로를 탑니다.
+    const duplicated = await createRun(custom, { workflowName, scheduleKey, input, config });
+    expect(duplicated.id).toBe(created.id);
+
+    const fetched = await custom.getWorkflowRun({ workflowRunId: created.id });
+    const listed = await custom.listWorkflowRuns({});
+    const claimed = await custom.claimWorkflowRun({
+      workerId: randomUUID(),
+      leaseDurationMs: 1000,
+    });
+    const completed = await custom.completeWorkflowRun({
+      workflowRunId: created.id,
+      workerId: claimed?.workerId ?? "",
+      output: { schedule_key: "output-value", scheduleKey: "output-camel" },
+    });
+    expect(claimed?.id).toBe(created.id);
+    expect(listed.data.map((run) => run.id)).toEqual([created.id]);
+
+    // 사용자 후처리기는 내부 열이 포함된 원본 행을 그대로 받습니다.
+    expect(postProcessResponse).toHaveBeenCalled();
+    expect(seenRawKeys.has("schedule_key")).toBe(true);
+
+    const runs = [created, duplicated, fetched, ...listed.data, claimed, completed];
+    for (const run of runs) {
+      expect(run).not.toBeNull();
+      expect(run).not.toHaveProperty("scheduleKey");
+      expect(run).not.toHaveProperty("schedule_key");
+      // 사용자 후처리기가 추가한 값은 유지합니다.
+      expect(run).toHaveProperty("customProcessed", true);
+      expect(run?.input).toEqual(input);
+      expect(run?.config).toEqual(config);
+    }
+    expect(completed.output).toEqual({ schedule_key: "output-value", scheduleKey: "output-camel" });
   });
 
   test("빈 큐 이름과 빈 스케줄 키는 거부한다", async () => {
