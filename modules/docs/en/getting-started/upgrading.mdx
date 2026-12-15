@@ -3,6 +3,16 @@ title: "Upgrading"
 description: "Changes required when upgrading Sonamu"
 ---
 
+## 0.16.0
+
+Upgrade `sonamu` to `^0.16.0` and `@sonamu-kit/cli` to `0.6.0` together. If you depend on `@sonamu-kit/tasks` directly, upgrade it to `^0.5.0`. Use `create-sonamu@0.7.0` for new projects.
+
+### Workflow queues and dedicated processes
+
+Use `Sonamu.startTasks()` to run workers and schedulers separately from the API server. Existing runs and runs without an explicit queue use `default`. Workers only claim runs whose workflow name and version match a registered definition.
+
+The first new tasks backend to start automatically migrates the `sonamu_tasks` schema. **Older versions cannot restart against the migrated schema.** Review the [production rollout](/en/advanced-features/workflows/worker-setup#production-rollout) before upgrading. Replace all processes before using new queues.
+
 ## 0.15.2
 
 Upgrade `sonamu` to `^0.15.2` and `@sonamu-kit/react-components` on the web to `^0.6.2` together. Keep `@sonamu-kit/cli` at 0.5.0.
