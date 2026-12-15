@@ -65,7 +65,7 @@ import {
   isStringValue,
   isSymbolValue,
 } from "../utils/runtime-value";
-import { convertFastifyHeadersToStandard } from "../utils/utils";
+import { convertFastifyHeadersToStandard, findApiRootPath } from "../utils/utils";
 import {
   normalizeZodCompilerPolicy,
   type SonamuConfig,
@@ -2425,6 +2425,8 @@ class SonamuClass {
       if (attempt.ownsInit) {
         // init() 전에 호출자가 직접 준비한 DB 설정과 풀은 실패 정리에서 닫지 않고 복원합니다.
         attempt.restoreDB = DB.captureRollback();
+        // 전용 프로세스도 API 서버와 같은 환경의 DB를 사용하도록 설정 로딩 전에 확정합니다.
+        ensureServerEnvironment(findApiRootPath());
         await this.init(false, false);
       }
 
