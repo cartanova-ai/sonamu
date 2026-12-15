@@ -81,7 +81,7 @@ describe("Worker", () => {
     expect(executionCount).toBe(1);
   });
 
-  test("marks workflow for retry when definition is missing", async () => {
+  test("등록되지 않은 워크플로의 실행은 가져가지 않는다", async () => {
     const client = new OpenWorkflow({ backend });
 
     const workflowRun = await backend.createWorkflowRun({
@@ -96,15 +96,17 @@ describe("Worker", () => {
     });
 
     const worker = client.newWorker();
-    await worker.tick();
+    expect(await worker.tick()).toBe(0);
 
     const updated = await backend.getWorkflowRun({
       workflowRunId: workflowRun.id,
     });
 
+    // 등록되지 않은 쌍은 claim 조건에서 빠지므로 실행 행을 건드리지 않습니다.
     expect(updated?.status).toBe("pending");
-    expect(updated?.error).toBeDefined();
-    expect(updated?.availableAt).not.toBeNull();
+    expect(updated?.attempts).toBe(0);
+    expect(updated?.workerId).toBeNull();
+    expect(updated?.error).toBeNull();
   });
 
   test("retries failed workflows automatically (known slow test)", async () => {
@@ -1048,7 +1050,7 @@ describe("Worker", () => {
       expect(resultV2).toBe("v2-result");
     });
 
-    test("worker fails workflow run when version is not registered", async () => {
+    test("등록되지 않은 버전의 실행은 가져가지 않는다", async () => {
       const client = new OpenWorkflow({ backend });
 
       client.defineWorkflow({ name: "version-check", version: "v1" }, () => "v1-result");
@@ -1072,10 +1074,11 @@ describe("Worker", () => {
         workflowRunId: workflowRun.id,
       });
 
+      // 등록되지 않은 쌍은 claim 조건에서 빠지므로 실행 행을 건드리지 않습니다.
       expect(updated?.status).toBe("pending");
-      expect(updated?.error).toEqual({
-        message: 'Workflow "version-check" (version: v2) is not registered',
-      });
+      expect(updated?.attempts).toBe(0);
+      expect(updated?.workerId).toBeNull();
+      expect(updated?.error).toBeNull();
     });
 
     test("unversioned workflow does not match versioned run", async () => {
@@ -1102,10 +1105,11 @@ describe("Worker", () => {
         workflowRunId: workflowRun.id,
       });
 
+      // 등록되지 않은 쌍은 claim 조건에서 빠지므로 실행 행을 건드리지 않습니다.
       expect(updated?.status).toBe("pending");
-      expect(updated?.error).toEqual({
-        message: 'Workflow "version-mismatch" (version: v1) is not registered',
-      });
+      expect(updated?.attempts).toBe(0);
+      expect(updated?.workerId).toBeNull();
+      expect(updated?.error).toBeNull();
     });
 
     test("versioned workflow does not match unversioned run", async () => {
@@ -1132,10 +1136,11 @@ describe("Worker", () => {
         workflowRunId: workflowRun.id,
       });
 
+      // 등록되지 않은 쌍은 claim 조건에서 빠지므로 실행 행을 건드리지 않습니다.
       expect(updated?.status).toBe("pending");
-      expect(updated?.error).toEqual({
-        message: 'Workflow "version-required" is not registered',
-      });
+      expect(updated?.attempts).toBe(0);
+      expect(updated?.workerId).toBeNull();
+      expect(updated?.error).toBeNull();
     });
 
     test("workflow receives run's version, not registered version", async () => {
@@ -1156,6 +1161,231 @@ describe("Worker", () => {
 
       const result = await handle.result();
       expect(result).toBe("v1");
+    });
+    test("빈 문자열 버전과 버전 없음(null)은 서로 다른 쌍으로 맞춘다", async () => {
+      const client = new OpenWorkflow({ backend });
+      client.defineWorkflow({ name: "empty-version", version: "" }, () => "empty");
+
+      const worker = client.newWorker();
+      const nullRun = await backend.createWorkflowRun({
+        workflowName: "empty-version",
+        version: null,
+        idempotencyKey: null,
+        config: {},
+        context: null,
+        input: null,
+        availableAt: null,
+        deadlineAt: null,
+      });
+      const emptyHandle = await client.runWorkflow({ name: "empty-version", version: "" });
+
+      expect(await worker.tick()).toBe(1);
+      expect(await emptyHandle.result()).toBe("empty");
+
+      const untouched = await backend.getWorkflowRun({ workflowRunId: nullRun.id });
+      expect(untouched?.status).toBe("pending");
+      expect(untouched?.attempts).toBe(0);
+    });
+  });
+
+  describe("큐", () => {
+    test("ai 슬롯이 모두 점유되고 대기 작업이 쌓여도 default 워커가 리마인더를 실행한다", async () => {
+      const client = new OpenWorkflow({ backend });
+      let releaseAi!: () => void;
+      const aiGate = new Promise<void>((resolve) => {
+        releaseAi = resolve;
+      });
+      let aiRunning = 0;
+
+      const llmCall = client.defineWorkflow({ name: "llm-call", queue: "ai" }, async () => {
+        aiRunning++;
+        await aiGate;
+        return "ai";
+      });
+      const reminder = client.defineWorkflow({ name: "reminder" }, () => "sent");
+
+      const aiWorker = client.newWorker({ queue: "ai", concurrency: 2 });
+      const defaultWorker = client.newWorker({ concurrency: 1 });
+
+      const aiHandles = await Promise.all(Array.from({ length: 5 }, () => llmCall.run()));
+      expect(aiHandles.every((handle) => handle.workflowRun.queue === "ai")).toBe(true);
+
+      expect(await aiWorker.tick()).toBe(2);
+      await waitFor(() => aiRunning === 2);
+      // ai 슬롯이 가득 찬 상태에서는 더 가져가지 않습니다.
+      expect(await aiWorker.tick()).toBe(0);
+
+      const reminderHandle = await reminder.run();
+      expect(reminderHandle.workflowRun.queue).toBe("default");
+      expect(await defaultWorker.tick()).toBe(1);
+      expect(await reminderHandle.result()).toBe("sent");
+
+      // default 워커는 쌓인 ai 작업을 가져가지 않습니다.
+      expect(await defaultWorker.tick()).toBe(0);
+      const aiRuns = await Promise.all(
+        aiHandles.map((handle) => backend.getWorkflowRun({ workflowRunId: handle.workflowRun.id })),
+      );
+      expect(aiRuns.filter((run) => run?.status === "pending")).toHaveLength(3);
+      expect(aiRuns.filter((run) => run?.status === "running")).toHaveLength(2);
+
+      releaseAi();
+      await aiWorker.stop();
+      await defaultWorker.stop();
+    });
+
+    test("API 전용 생산자가 등록한 작업은 해당 큐의 워커만 가져간다", async () => {
+      // 워크플로 구현이 없는 API 전용 프로세스
+      const producer = new OpenWorkflow({ backend });
+      // 같은 워크플로를 등록한 워커 프로세스
+      const workerProcess = new OpenWorkflow({ backend });
+      workerProcess.defineWorkflow({ name: "summarize", queue: "ai" }, () => "summary");
+
+      const handle = await producer.runWorkflow(
+        declareWorkflow({ name: "summarize", queue: "ai" }),
+      );
+      expect(handle.workflowRun.queue).toBe("ai");
+
+      const defaultWorker = workerProcess.newWorker();
+      expect(await defaultWorker.tick()).toBe(0);
+      const untouched = await backend.getWorkflowRun({ workflowRunId: handle.workflowRun.id });
+      expect(untouched?.status).toBe("pending");
+      expect(untouched?.attempts).toBe(0);
+
+      const aiWorker = workerProcess.newWorker({ queue: "ai" });
+      expect(await aiWorker.tick()).toBe(1);
+      expect(await handle.result()).toBe("summary");
+    });
+
+    test("이름과 버전만으로 실행해도 등록된 정의의 큐에 배정한다", async () => {
+      const client = new OpenWorkflow({ backend });
+      client.defineWorkflow({ name: "notify", version: "v1", queue: "notification" }, () => "ok");
+
+      const handle = await client.runWorkflow({ name: "notify", version: "v1" });
+      expect(handle.workflowRun.queue).toBe("notification");
+
+      expect(await client.newWorker().tick()).toBe(0);
+      expect(await client.newWorker({ queue: "notification" }).tick()).toBe(1);
+      expect(await handle.result()).toBe("ok");
+    });
+
+    test("큐 없이 생성된 기존 실행은 default 워커가 처리한다", async () => {
+      const client = new OpenWorkflow({ backend });
+      client.defineWorkflow({ name: "legacy" }, () => "legacy-done");
+
+      // 큐 정보 없이 생성된 기존 실행 행
+      const legacyRun = await backend.createWorkflowRun({
+        workflowName: "legacy",
+        version: null,
+        idempotencyKey: null,
+        config: {},
+        context: null,
+        input: null,
+        availableAt: null,
+        deadlineAt: null,
+      });
+      expect(legacyRun.queue).toBe("default");
+
+      expect(await client.newWorker({ queue: "ai" }).tick()).toBe(0);
+      expect(await client.newWorker().tick()).toBe(1);
+      const completed = await waitForWorkflowStatus(backend, legacyRun.id, "completed");
+      expect(completed?.output).toBe("legacy-done");
+    });
+
+    test("정의의 큐가 바뀌어도 실행 행은 생성 시점의 큐에서 처리한다", async () => {
+      const client = new OpenWorkflow({ backend });
+      // 현재 정의는 default 큐지만 실행 행은 이전 배포에서 ai 큐로 생성됨
+      client.defineWorkflow({ name: "moved" }, () => "moved-done");
+      const run = await backend.createWorkflowRun({
+        workflowName: "moved",
+        version: null,
+        queue: "ai",
+        idempotencyKey: null,
+        config: {},
+        context: null,
+        input: null,
+        availableAt: null,
+        deadlineAt: null,
+      });
+
+      expect(await client.newWorker().tick()).toBe(0);
+      expect(await client.newWorker({ queue: "ai" }).tick()).toBe(1);
+      const completed = await waitForWorkflowStatus(backend, run.id, "completed");
+      expect(completed?.queue).toBe("ai");
+    });
+
+    test("sleep에서 깨어난 실행도 최초 큐의 워커만 가져간다", async () => {
+      const client = new OpenWorkflow({ backend });
+      const workflow = client.defineWorkflow(
+        { name: "sleepy-ai", queue: "ai" },
+        async ({ step }) => {
+          await step.sleep("wait", "100ms");
+          return "awake";
+        },
+      );
+      const aiWorker = client.newWorker({ queue: "ai" });
+      const defaultWorker = client.newWorker();
+
+      const handle = await workflow.run();
+      expect(await aiWorker.tick()).toBe(1);
+      const sleeping = await waitForWorkflowStatus(backend, handle.workflowRun.id, "sleeping");
+      expect(sleeping?.queue).toBe("ai");
+
+      await sleep(250);
+      expect(await defaultWorker.tick()).toBe(0);
+      expect(await aiWorker.tick()).toBe(1);
+      expect(await handle.result()).toBe("awake");
+    });
+
+    test("같은 큐의 여러 워커가 동시에 tick해도 같은 실행을 중복으로 가져가지 않는다", async () => {
+      // 같은 DB와 namespace를 쓰는 두 프로세스
+      const processA = new OpenWorkflow({ backend });
+      const processB = new OpenWorkflow({ backend });
+      const executions: number[] = [];
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const fn = async ({ input }: { input: { index: number } }) => {
+        executions.push(input.index);
+        await gate;
+        return input.index;
+      };
+      const workflowA = processA.defineWorkflow<{ index: number }, number>(
+        { name: "shared", queue: "ai" },
+        fn,
+      );
+      processB.defineWorkflow<{ index: number }, number>({ name: "shared", queue: "ai" }, fn);
+
+      const handles = [];
+      for (let index = 0; index < 10; index++) {
+        handles.push(await workflowA.run({ index }));
+      }
+
+      const workerA = processA.newWorker({ queue: "ai", concurrency: 3 });
+      const workerB = processB.newWorker({ queue: "ai", concurrency: 3 });
+      const claimed = await Promise.all([
+        workerA.tick(),
+        workerB.tick(),
+        workerA.tick(),
+        workerB.tick(),
+      ]);
+
+      // 프로세스별 상한(3)만큼씩 가져가고 같은 실행은 한 번만 시작합니다.
+      expect(claimed.reduce((sum, count) => sum + count, 0)).toBe(6);
+      await waitFor(() => executions.length === 6);
+      expect(new Set(executions).size).toBe(6);
+
+      release();
+      await workerA.start();
+      await workerB.start();
+      const results = await Promise.all(handles.map((handle) => handle.result()));
+      await workerA.stop();
+      await workerB.stop();
+
+      expect(results).toEqual(Array.from({ length: 10 }, (_, index) => index));
+      expect(executions.toSorted((a, b) => a - b)).toEqual(
+        Array.from({ length: 10 }, (_, index) => index),
+      );
     });
   });
 });

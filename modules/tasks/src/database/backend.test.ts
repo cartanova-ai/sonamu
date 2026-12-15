@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 
 import knex from "knex";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { KNEX_GLOBAL_CONFIG } from "../testing/connection";
 import { BackendPostgres } from "./backend";
 import { testBackend } from "./backend.testsuite";
 import { DEFAULT_SCHEMA } from "./base";
+import { PostgresPubSub } from "./pubsub";
 
 testBackend<BackendPostgres>({
   setup: async () => {
@@ -167,6 +168,358 @@ describe("BackendPostgres", () => {
   });
 });
 
+describe("BackendPostgres 큐와 스케줄 키", () => {
+  const db = knex(KNEX_GLOBAL_CONFIG);
+  const backends: BackendPostgres[] = [];
+
+  async function createIsolatedBackend(namespaceId = randomUUID()) {
+    const isolated = new BackendPostgres(KNEX_GLOBAL_CONFIG, {
+      namespaceId,
+      runMigrations: false,
+    });
+    await isolated.initialize();
+    backends.push(isolated);
+    return { backend: isolated, namespaceId };
+  }
+
+  function createRun(
+    target: BackendPostgres,
+    overrides: Partial<Parameters<BackendPostgres["createWorkflowRun"]>[0]> = {},
+  ) {
+    return target.createWorkflowRun({
+      workflowName: randomUUID(),
+      version: null,
+      idempotencyKey: null,
+      config: {},
+      context: null,
+      input: null,
+      availableAt: null,
+      deadlineAt: null,
+      ...overrides,
+    });
+  }
+
+  afterAll(async () => {
+    await Promise.all(backends.map((item) => item.stop()));
+    await db.destroy();
+  });
+
+  test("큐를 지정하지 않은 실행과 큐 열 없이 삽입된 기존 행은 default 큐로 저장된다", async () => {
+    const { backend: isolated, namespaceId } = await createIsolatedBackend();
+    const created = await createRun(isolated);
+    expect(created.queue).toBe("default");
+
+    // 구버전 코드처럼 queue 열을 지정하지 않고 삽입합니다.
+    const legacyId = randomUUID();
+    await db
+      .withSchema(DEFAULT_SCHEMA)
+      .table("workflow_runs")
+      .insert({
+        namespace_id: namespaceId,
+        id: legacyId,
+        workflow_name: "legacy",
+        version: null,
+        status: "pending",
+        config: JSON.stringify({}),
+        attempts: 0,
+        available_at: db.fn.now(),
+        created_at: db.fn.now(),
+        updated_at: db.fn.now(),
+      });
+    const legacy = await isolated.getWorkflowRun({ workflowRunId: legacyId });
+    expect(legacy?.queue).toBe("default");
+
+    expect(
+      await isolated.claimWorkflowRun({
+        workerId: randomUUID(),
+        leaseDurationMs: 1000,
+        queue: "ai",
+      }),
+    ).toBeNull();
+    // queue를 생략한 기존 호출자는 default 큐만 가져갑니다.
+    const claimedIds = [
+      (await isolated.claimWorkflowRun({ workerId: randomUUID(), leaseDurationMs: 1000 }))?.id,
+      (await isolated.claimWorkflowRun({ workerId: randomUUID(), leaseDurationMs: 1000 }))?.id,
+    ];
+    expect(claimedIds.toSorted()).toEqual([created.id, legacyId].toSorted());
+  });
+
+  test("워커는 담당 큐의 실행만 가져간다", async () => {
+    const { backend: isolated } = await createIsolatedBackend();
+    const aiRun = await createRun(isolated, { queue: "ai" });
+    const defaultRun = await createRun(isolated);
+
+    const fromNotification = await isolated.claimWorkflowRun({
+      workerId: randomUUID(),
+      leaseDurationMs: 1000,
+      queue: "notification",
+    });
+    expect(fromNotification).toBeNull();
+
+    const fromAi = await isolated.claimWorkflowRun({
+      workerId: randomUUID(),
+      leaseDurationMs: 1000,
+      queue: "ai",
+    });
+    expect(fromAi?.id).toBe(aiRun.id);
+    expect(
+      await isolated.claimWorkflowRun({
+        workerId: randomUUID(),
+        leaseDurationMs: 1000,
+        queue: "ai",
+      }),
+    ).toBeNull();
+
+    const fromDefault = await isolated.claimWorkflowRun({
+      workerId: randomUUID(),
+      leaseDurationMs: 1000,
+      queue: "default",
+    });
+    expect(fromDefault?.id).toBe(defaultRun.id);
+  });
+
+  test("등록된 (이름, 버전) 쌍과 정확히 일치하는 실행만 가져간다", async () => {
+    const { backend: isolated } = await createIsolatedBackend();
+    const a = `a-${randomUUID()}`;
+    const b = `b-${randomUUID()}`;
+    const unversioned = `u-${randomUUID()}`;
+    const absent = `absent-${randomUUID()}`;
+    const matchA = await createRun(isolated, { workflowName: a, version: "v1" });
+    const matchB = await createRun(isolated, { workflowName: b, version: "v2" });
+    const matchUnversioned = await createRun(isolated, {
+      workflowName: unversioned,
+      version: null,
+    });
+    // 이름과 버전을 따로 비교하면 일치하는 교차 조합입니다.
+    await createRun(isolated, { workflowName: a, version: "v2" });
+    await createRun(isolated, { workflowName: b, version: "v1" });
+    // 버전 없는 등록은 빈 문자열 버전이나 다른 버전과 구분됩니다.
+    await createRun(isolated, { workflowName: unversioned, version: "" });
+    await createRun(isolated, { workflowName: unversioned, version: "v1" });
+    await createRun(isolated, { workflowName: absent, version: null });
+
+    const workflows = [
+      { name: a, version: "v1" },
+      { name: b, version: "v2" },
+      { name: unversioned, version: null },
+    ] as const;
+    const claimed: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      const run = await isolated.claimWorkflowRun({
+        workerId: randomUUID(),
+        leaseDurationMs: 1000,
+        workflows,
+      });
+      if (run) {
+        claimed.push(run.id);
+      }
+    }
+    expect(claimed.toSorted()).toEqual([matchA.id, matchB.id, matchUnversioned.id].toSorted());
+
+    // 빈 배열은 아무것도 가져가지 않습니다.
+    expect(
+      await isolated.claimWorkflowRun({
+        workerId: randomUUID(),
+        leaseDurationMs: 1000,
+        workflows: [],
+      }),
+    ).toBeNull();
+    // workflows를 생략한 직접 호출자는 제한 없이 가져갑니다.
+    expect(
+      await isolated.claimWorkflowRun({ workerId: randomUUID(), leaseDurationMs: 1000 }),
+    ).not.toBeNull();
+  });
+
+  test("같은 큐를 동시에 가져가는 여러 워커는 lease 기간 내 같은 행을 중복으로 가져가지 않는다", async () => {
+    const { backend: isolated } = await createIsolatedBackend();
+    const runCount = 10;
+    for (let i = 0; i < runCount; i++) {
+      await createRun(isolated, { queue: "ai" });
+    }
+    // 다른 큐의 행이 섞여 있어도 결과에 포함되지 않아야 합니다.
+    await createRun(isolated, { queue: "default" });
+
+    const results = await Promise.all(
+      Array.from({ length: runCount * 2 }, () =>
+        isolated.claimWorkflowRun({ workerId: randomUUID(), leaseDurationMs: 60_000, queue: "ai" }),
+      ),
+    );
+    const claimed = results.filter((run) => run !== null);
+    expect(claimed).toHaveLength(runCount);
+    expect(new Set(claimed.map((run) => run.id)).size).toBe(runCount);
+    expect(claimed.every((run) => run.queue === "ai")).toBe(true);
+  });
+
+  test("재시도, sleep 복귀, lease 만료 재획득 후에도 최초 큐를 유지한다", async () => {
+    const { backend: isolated } = await createIsolatedBackend();
+    const created = await createRun(isolated, { queue: "ai" });
+    const claimAi = (leaseDurationMs = 1000) =>
+      isolated.claimWorkflowRun({ workerId: randomUUID(), leaseDurationMs, queue: "ai" });
+    const claimDefault = () =>
+      isolated.claimWorkflowRun({ workerId: randomUUID(), leaseDurationMs: 1000 });
+
+    const first = await claimAi();
+    if (!first?.workerId) {
+      throw new Error("expected workflow run to be claimed");
+    }
+    const retried = await isolated.failWorkflowRun({
+      workflowRunId: created.id,
+      workerId: first.workerId,
+      error: { message: "retry" },
+      customDelayMs: 1,
+    });
+    expect(retried.status).toBe("pending");
+    expect(retried.queue).toBe("ai");
+    await sleep(10);
+    expect(await claimDefault()).toBeNull();
+
+    const second = await claimAi();
+    expect(second?.id).toBe(created.id);
+    if (!second?.workerId) {
+      throw new Error("expected retried workflow run to be claimed");
+    }
+    const slept = await isolated.sleepWorkflowRun({
+      workflowRunId: created.id,
+      workerId: second.workerId,
+      availableAt: new Date(Date.now() + 5),
+    });
+    expect(slept.queue).toBe("ai");
+    await sleep(20);
+    expect(await claimDefault()).toBeNull();
+
+    const third = await claimAi(5);
+    expect(third?.id).toBe(created.id);
+    await sleep(20);
+    expect(await claimDefault()).toBeNull();
+    const reclaimed = await claimAi();
+    expect(reclaimed?.id).toBe(created.id);
+    expect(reclaimed?.queue).toBe("ai");
+    expect(reclaimed?.workerId).not.toBe(third?.workerId);
+  });
+
+  test("마감 시각 정리는 claim한 큐의 실행에만 적용된다", async () => {
+    const { backend: isolated } = await createIsolatedBackend();
+    const expired = await createRun(isolated, {
+      queue: "ai",
+      deadlineAt: new Date(Date.now() + 5),
+    });
+    await sleep(20);
+
+    expect(
+      await isolated.claimWorkflowRun({ workerId: randomUUID(), leaseDurationMs: 1000 }),
+    ).toBeNull();
+    expect((await isolated.getWorkflowRun({ workflowRunId: expired.id }))?.status).toBe("pending");
+
+    expect(
+      await isolated.claimWorkflowRun({
+        workerId: randomUUID(),
+        leaseDurationMs: 1000,
+        queue: "ai",
+      }),
+    ).toBeNull();
+    const swept = await isolated.getWorkflowRun({ workflowRunId: expired.id });
+    expect(swept?.status).toBe("failed");
+    expect(swept?.queue).toBe("ai");
+  });
+
+  test("큐로 필터링한 목록도 페이지네이션된다", async () => {
+    const { backend: isolated } = await createIsolatedBackend();
+    const aiRuns = [];
+    for (let i = 0; i < 3; i++) {
+      aiRuns.push(await createRun(isolated, { queue: "ai" }));
+      await createRun(isolated);
+      await sleep(2);
+    }
+
+    const page1 = await isolated.listWorkflowRuns({ queue: "ai", limit: 2 });
+    expect(page1.data.map((run) => run.id)).toEqual([aiRuns[0]?.id, aiRuns[1]?.id]);
+    expect(page1.pagination.next).not.toBeNull();
+    const page2 = await isolated.listWorkflowRuns({
+      queue: "ai",
+      limit: 2,
+      after: page1.pagination.next ?? undefined,
+    });
+    expect(page2.data.map((run) => run.id)).toEqual([aiRuns[2]?.id]);
+    expect(page2.pagination.next).toBeNull();
+
+    const all = await isolated.listWorkflowRuns({});
+    expect(all.data).toHaveLength(6);
+  });
+
+  test("같은 스케줄 키를 동시에 등록하면 한 행만 생성되고 모두 같은 행을 받는다", async () => {
+    const { backend: isolated, namespaceId } = await createIsolatedBackend();
+    // 서로 다른 프로세스의 스케줄러를 흉내 내기 위해 같은 namespace의 backend를 여러 개 사용합니다.
+    const peers = await Promise.all(
+      Array.from({ length: 3 }, () => createIsolatedBackend(namespaceId)),
+    );
+    const scheduleKey = JSON.stringify(["reminder", "every-minute", new Date().toISOString()]);
+
+    const results = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        createRun(i % 4 === 0 ? isolated : (peers[i % 3]?.backend ?? isolated), {
+          workflowName: "reminder",
+          queue: "default",
+          scheduleKey,
+        }),
+      ),
+    );
+    expect(new Set(results.map((run) => run.id)).size).toBe(1);
+    // schedule_key는 DB 내부 값이라 WorkflowRun으로 노출하지 않습니다.
+    expect(results[0]).not.toHaveProperty("scheduleKey");
+
+    const rows = await db
+      .withSchema(DEFAULT_SCHEMA)
+      .table("workflow_runs")
+      .where("namespace_id", namespaceId)
+      .where("schedule_key", scheduleKey)
+      .count<{ count: string }[]>("* as count");
+    expect(Number(rows[0]?.count)).toBe(1);
+
+    // 다른 namespace는 같은 키를 써도 독립적으로 생성합니다.
+    const { backend: other } = await createIsolatedBackend();
+    const otherRun = await createRun(other, { workflowName: "reminder", scheduleKey });
+    expect(otherRun.id).not.toBe(results[0]?.id);
+
+    // 스케줄 키 없는 수동 실행은 중복을 막지 않습니다.
+    const manual1 = await createRun(isolated, { workflowName: "reminder" });
+    const manual2 = await createRun(isolated, { workflowName: "reminder" });
+    expect(manual1.id).not.toBe(manual2.id);
+  });
+
+  test("빈 큐 이름과 빈 스케줄 키는 거부한다", async () => {
+    const { backend: isolated } = await createIsolatedBackend();
+    await expect(createRun(isolated, { queue: "" })).rejects.toThrow("Invalid workflow queue name");
+    await expect(createRun(isolated, { scheduleKey: "" })).rejects.toThrow("scheduleKey");
+    await expect(
+      isolated.claimWorkflowRun({ workerId: randomUUID(), leaseDurationMs: 1000, queue: "" }),
+    ).rejects.toThrow("Invalid workflow queue name");
+  });
+
+  test("여러 Worker가 같은 backend에 동시에 subscribe해도 pubsub 연결은 하나만 만든다", async () => {
+    const createSpy = vi.spyOn(PostgresPubSub, "create");
+    try {
+      const { backend: isolated } = await createIsolatedBackend();
+      const received: number[] = [];
+      await Promise.all(
+        Array.from({ length: 5 }, (_, i) =>
+          isolated.subscribe((result) => {
+            if (result.ok) {
+              received.push(i);
+            }
+          }),
+        ),
+      );
+      expect(createSpy).toHaveBeenCalledTimes(1);
+
+      await isolated.publish();
+      await vi.waitFor(() => {
+        expect(received.toSorted()).toEqual([0, 1, 2, 3, 4]);
+      });
+    } finally {
+      createSpy.mockRestore();
+    }
+  });
+});
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }

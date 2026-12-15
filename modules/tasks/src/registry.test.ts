@@ -108,6 +108,84 @@ describe("WorkflowRegistry", () => {
       expect(registry.get("my-workflow", null)).toBe(workflow);
     });
   });
+
+  describe("정확한 이름과 버전 구분", () => {
+    test("구분자가 들어간 이름과 버전 조합이 서로 충돌하지 않는다", () => {
+      const registry = new WorkflowRegistry();
+      const atName = createMockWorkflow("a@b");
+      const versioned = createMockWorkflow("a", "b");
+
+      registry.register(atName);
+      registry.register(versioned);
+
+      expect(registry.get("a@b", null)).toBe(atName);
+      expect(registry.get("a", "b")).toBe(versioned);
+      expect(registry.get("a", null)).toBeUndefined();
+    });
+
+    test("빈 문자열 버전은 버전 없음(null)과 다른 쌍으로 취급한다", () => {
+      const registry = new WorkflowRegistry();
+      const emptyVersion = defineWorkflow({ name: "empty-version", version: "" }, async () => {});
+      const unversioned = createMockWorkflow("empty-version");
+
+      registry.register(emptyVersion);
+      registry.register(unversioned);
+
+      expect(registry.get("empty-version", "")).toBe(emptyVersion);
+      expect(registry.get("empty-version", null)).toBe(unversioned);
+      expect(registry.snapshot().workflows).toEqual([
+        { name: "empty-version", version: "" },
+        { name: "empty-version", version: null },
+      ]);
+    });
+
+    test("잘못된 큐 이름은 등록 시점에 거부한다", () => {
+      const registry = new WorkflowRegistry();
+
+      expect(() =>
+        registry.register(defineWorkflow({ name: "bad-queue", queue: "" }, async () => {})),
+      ).toThrow("Invalid workflow queue name");
+      expect(() =>
+        registry.register(defineWorkflow({ name: "bad-queue", queue: " ai" }, async () => {})),
+      ).toThrow("Invalid workflow queue name");
+      expect(registry.has("bad-queue", null)).toBe(false);
+    });
+  });
+
+  describe("snapshot", () => {
+    test("등록 변경이 없으면 같은 복사본을 재사용한다", () => {
+      const registry = new WorkflowRegistry();
+      registry.register(createMockWorkflow("cached"));
+
+      expect(registry.snapshot()).toBe(registry.snapshot());
+    });
+
+    test("이후의 등록 해제나 재등록이 기존 복사본에 반영되지 않는다", () => {
+      const registry = new WorkflowRegistry();
+      const original = createMockWorkflow("hmr", "v1");
+      registry.register(original);
+      const snapshot = registry.snapshot();
+
+      registry.remove("hmr", "v1");
+      const replaced = createMockWorkflow("hmr", "v1");
+      registry.register(replaced);
+
+      expect(snapshot.get("hmr", "v1")).toBe(original);
+      expect(snapshot.workflows).toEqual([{ name: "hmr", version: "v1" }]);
+      expect(registry.snapshot()).not.toBe(snapshot);
+      expect(registry.snapshot().get("hmr", "v1")).toBe(replaced);
+    });
+
+    test("없는 워크플로를 해제해도 복사본을 무효화하지 않는다", () => {
+      const registry = new WorkflowRegistry();
+      registry.register(createMockWorkflow("kept"));
+      const snapshot = registry.snapshot();
+
+      registry.remove("missing", null);
+
+      expect(registry.snapshot()).toBe(snapshot);
+    });
+  });
 });
 
 function createMockWorkflow(name: string, version?: string) {
