@@ -3,6 +3,16 @@ title: "Upgrading"
 description: "Changes required when upgrading Sonamu"
 ---
 
+## 0.16.1
+
+Upgrade `sonamu` to `^0.16.1`. Other packages stay as they are.
+
+### Nested select aliases longer than 63 bytes
+
+When a flattened nested select alias (`a__b__c`) exceeded PostgreSQL's 63-byte identifier limit, the truncated name made relation values come back as `{}` or empty. Such aliases are now sent to SQL as a hashed alias (`prefix_hash8`), and results come back in their original nested shape. This affected subsets and loaders that load deep relations.
+
+Referring to a flattened alias longer than 63 bytes by name inside a query (`orderBy`, `groupBy`, `where`, `having`, `pluck`, or `sq.key` outside a subquery) is not supported. It did not work before either, because of truncation; PostgreSQL now reports it as "column does not exist". When you execute with `rawQuery()` directly, result keys for those columns are the hashed aliases. Aliases of 63 bytes or less are unchanged.
+
 ## 0.16.0
 
 Upgrade `sonamu` to `^0.16.0` and `@sonamu-kit/cli` to `0.6.0` together. If you depend on `@sonamu-kit/tasks` directly, upgrade it to `^0.5.0`. Use `create-sonamu@0.7.0` for new projects.
