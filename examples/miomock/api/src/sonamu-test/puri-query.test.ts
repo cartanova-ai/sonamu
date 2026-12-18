@@ -46,6 +46,45 @@ async function expectConflictJsonValue(value: ConflictJsonValue) {
 }
 
 describe("Puri Query", () => {
+  test("63바이트를 넘는 중첩 select도 관계 값과 null을 복원한다", async () => {
+    type AliasSchema = {
+      roots: { id: number };
+      groups: { id: number; root_id: number; name: string };
+    };
+    const knex = UserModel.getPuri("r").knex;
+    const base = new Puri<AliasSchema, { roots: AliasSchema["roots"] }, AliasSchema["roots"]>(
+      knex,
+      "roots",
+    );
+    base
+      .rawQuery()
+      .with("roots", knex.raw("SELECT * FROM (VALUES (1), (2)) AS fixture(id)"))
+      .with("groups", knex.raw("SELECT 7 AS id, 1 AS root_id, '거래처 그룹'::text AS name"));
+    const joined = base.leftJoin("groups", "roots.id", "groups.root_id").orderBy("roots.id");
+
+    // subset 생성기가 만드는 깊은 중첩 select와 같은 모양으로 실제 PostgreSQL에서 확인합니다.
+    for (const groupKey of ["business_partner_group_long", "거래처그룹이름이아주긴관계"]) {
+      const selection = {
+        sales_return_order: {
+          business_partner: { [groupKey]: { id: "groups.id", name: "groups.name" } },
+        },
+      } as const;
+      expect(
+        Buffer.byteLength(`sales_return_order__business_partner__${groupKey}__name`),
+      ).toBeGreaterThan(63);
+      const expected = [
+        {
+          sales_return_order: { business_partner: { [groupKey]: { id: 7, name: "거래처 그룹" } } },
+        },
+        { sales_return_order: { business_partner: { [groupKey]: null } } },
+      ];
+      const selected = joined.clone().select(selection);
+      expect(await selected).toEqual(expected);
+      expect(await selected.clone().first()).toEqual(expected[0]);
+      expect(await joined.clone().appendSelect(selection)).toEqual(expected);
+    }
+  });
+
   test("이름이 다른 담당자 관계는 원시 집계 표현식과 함께여도 id로 nullable 계약을 지킨다", async () => {
     type ManagerSchema = {
       roots: { id: number };
