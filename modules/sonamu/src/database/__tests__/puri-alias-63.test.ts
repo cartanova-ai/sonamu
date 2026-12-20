@@ -146,3 +146,44 @@ describe("63바이트를 넘는 펼친 select 별칭", () => {
     expect(sql).toContain(`order by "${LONG_PATH}__name"`);
   });
 });
+
+describe("63바이트를 넘는 조인 별칭", () => {
+  const PARENT = "sales_shipment_item__request_item__sales_order_item__product__brand";
+  const CHILD = `${PARENT}__brand_group`;
+  type JoinRow = { id: number; name: string; group_id: number };
+  type JoinSchema = { groups: JoinRow };
+
+  it("조인·ON·select가 같은 해시 별칭을 쓰고, 중첩 그룹의 null 판정은 원래 별칭을 따른다", async () => {
+    // SAFETY: 변수로 만든 별칭은 타입이 좁혀지지 않지만, 바로 위 조인에서 등록한 별칭의 칼럼입니다.
+    const puri = new Puri<JoinSchema, { groups: JoinRow }, JoinRow>(db, "groups")
+      .leftJoin({ [PARENT]: "groups" }, "groups.group_id", `${PARENT}.id`)
+      .leftJoin({ [CHILD]: "groups" }, `${PARENT}.group_id` as never, `${CHILD}.id`)
+      .select({
+        id: "groups.id",
+        brand: { id: `${PARENT}.id`, brand_group: { id: `${CHILD}.id`, name: `${CHILD}.name` } },
+      } as never);
+    const sql = puri.toQuery();
+    const [parent, child] = [...sql.matchAll(/left join "groups" as "([^"]+)"/g)].map((m) => m[1]!);
+
+    expect(parent).toMatch(/^sales_shipment_item__request_item__sales_order_item__p_[0-9a-f]{8}$/);
+    expect(child).not.toBe(parent);
+    expect(Buffer.byteLength(child!)).toBeLessThanOrEqual(PG_IDENTIFIER_MAX_BYTES);
+    expect(sql).toContain(`on "${parent}"."group_id" = "${child}"."id"`);
+    expect(sql).toContain(`"${child}"."name" as "brand__brand_group__name"`);
+    expect(sql).not.toContain(PARENT);
+
+    stubRows(puri, [
+      { id: 1, brand__id: 2, brand__brand_group__id: null, brand__brand_group__name: null },
+    ]);
+    expect(await puri).toEqual([{ id: 1, brand: { id: 2, brand_group: null } }]);
+  });
+
+  it("63바이트 이하 별칭과 raw ON은 그대로 둔다", () => {
+    const alias = "a".repeat(PG_IDENTIFIER_MAX_BYTES);
+    // SAFETY: 생성 코드의 customJoinClause처럼 ON 자리에 Raw 하나만 넘기는 런타임 모양을 봅니다.
+    const sql = new Puri<JoinSchema, { groups: JoinRow }, JoinRow>(db, "groups")
+      .leftJoin({ [alias]: "groups" }, db.raw("1 = 1") as never, undefined as never)
+      .toQuery();
+    expect(sql).toContain(`left join "groups" as "${alias}" on 1 = 1`);
+  });
+});
