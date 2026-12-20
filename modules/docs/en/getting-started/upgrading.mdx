@@ -3,6 +3,16 @@ title: "Upgrading"
 description: "Changes required when upgrading Sonamu"
 ---
 
+## 0.16.2
+
+Upgrade `sonamu` to `^0.16.2`. Other packages stay as they are, and you don't need to run `sonamu sync` again.
+
+### Join aliases longer than 63 bytes
+
+When a join alias (`a__b__c`) in a subset or loader with a deep relation path exceeded PostgreSQL's 63-byte identifier limit, truncated names could collide and the query failed with "table name specified more than once". Such aliases are now sent to SQL as a hashed alias (`prefix_hash8`), and both ON columns and the select columns use the same name. Generated code and aliases of 63 bytes or less are unchanged.
+
+Referring to a join alias longer than 63 bytes by name in `where`, `orderBy`, `groupBy`, `having`, SQL expressions such as `Puri.count`, ON callbacks, `customJoinClause`, or raw SQL is not supported. It used to work as long as the truncated names did not collide; PostgreSQL now reports "missing FROM-clause entry". Type checking does not catch this, so if you have such code, add your own join with an alias of 63 bytes or less.
+
 ## 0.16.1
 
 Upgrade `sonamu` to `^0.16.1`. Other packages stay as they are.

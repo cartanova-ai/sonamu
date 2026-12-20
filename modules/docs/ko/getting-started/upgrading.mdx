@@ -3,6 +3,16 @@ title: "업그레이드 안내"
 description: "Sonamu 버전을 올릴 때 필요한 변경 사항"
 ---
 
+## 0.16.2
+
+`sonamu`를 `^0.16.2`로 올리세요. 다른 패키지는 그대로 쓰고, `sonamu sync`를 다시 돌릴 필요도 없습니다.
+
+### 63바이트를 넘는 조인 별칭
+
+관계 경로가 깊은 서브셋·로더에서 조인 별칭(`a__b__c`)이 PostgreSQL 식별자 한도(63바이트)를 넘으면, 이전에는 잘린 이름이 겹쳐 "table name specified more than once" 오류가 날 수 있었습니다. 이제 그런 별칭은 SQL에 해시 별칭(`앞부분_해시8`)으로 나가고, ON의 두 칼럼과 select 칼럼도 같은 이름을 씁니다. 생성 코드와 63바이트 이하 별칭은 그대로입니다.
+
+63바이트를 넘는 조인 별칭을 `where`·`orderBy`·`groupBy`·`having`, SQL 식(`Puri.count` 등), ON 콜백, `customJoinClause`, raw SQL에서 이름으로 부르는 것은 지원하지 않습니다. 이전에는 잘린 이름이 겹치지 않으면 동작했지만, 이제는 PostgreSQL이 "missing FROM-clause entry" 오류를 냅니다. 타입 검사로는 드러나지 않으니, 이런 코드가 있으면 63바이트 이하의 별칭으로 직접 조인하세요.
+
 ## 0.16.1
 
 `sonamu`를 `^0.16.1`로 올리세요. 다른 패키지는 그대로 씁니다.
