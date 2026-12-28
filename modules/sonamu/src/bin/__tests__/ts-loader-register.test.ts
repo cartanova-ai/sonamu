@@ -32,6 +32,7 @@ describe("ensureTsLoaderRegistered", () => {
   it("중복 등록하지 않는다", async () => {
     const registerFake = vi.fn();
     const dependencies = {
+      hasTypeScriptLoader: () => false,
       registerLoader: registerFake,
       resolveLoaderPath: () => "/modules/ts-loader/dist/loader.js",
     };
@@ -51,5 +52,17 @@ describe("ensureTsLoaderRegistered", () => {
     await ensureTsLoaderRegistered("/tmp/another-api", dependencies);
 
     expect(registerFake).toHaveBeenCalledTimes(1);
+  });
+
+  it("tsx처럼 이미 TypeScript 로더가 있는 프로세스에는 등록하지 않는다", async () => {
+    const registerFake = vi.fn();
+
+    await ensureTsLoaderRegistered("/tmp/fixture-api", {
+      hasTypeScriptLoader: () => true,
+      registerLoader: registerFake,
+      resolveLoaderPath: () => "/modules/ts-loader/dist/loader.js",
+    });
+
+    expect(registerFake).not.toHaveBeenCalled();
   });
 });
