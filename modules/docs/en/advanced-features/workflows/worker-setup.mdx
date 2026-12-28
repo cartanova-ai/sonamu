@@ -170,7 +170,7 @@ Sonamu.startTasks().catch((error) => {
 }
 ```
 
-The default build config compiles `src/**/*.ts` to `dist/**/*.js`, so `pnpm sonamu build` produces `dist/tasks.js`. If the project has its own `tsdown.config.ts`, make sure `src/tasks.ts` is an entry. Unless `HOT=yes`, Sonamu loads `dist/sonamu.config.js` and `dist/application/**/*.workflow.js`, so even `tsx src/tasks.ts` needs the build output. Set environment variables such as `NODE_ENV` as you would for `sonamu start`.
+The default build config compiles `src/**/*.ts` to `dist/**/*.js`, so `pnpm sonamu build` produces `dist/tasks.js`. If the project has its own `tsdown.config.ts`, make sure `src/tasks.ts` is an entry. When the process starts from a file in `dist`, or `NODE_ENV` is `staging` or `production`, Sonamu loads `dist/sonamu.config.js` and `dist/application/**/*.workflow.js`. In development, `tsx src/tasks.ts` reads `src` directly, so it needs no build. Set environment variables such as `NODE_ENV` as you would for `sonamu start`.
 
 - Calls `Sonamu.init()` if Sonamu is not initialized, without syncing or file watching.
 - With a `tasks` section and no role settings or environment variables, enables both the worker and the scheduler. Set `SONAMU_SCHEDULER_ENABLED=false` explicitly on worker-only processes.
