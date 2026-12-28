@@ -96,7 +96,13 @@ describe("아직 생성되지 않은 타입을 코드에서 쓰는 프로젝트�
   }
 
   async function sync(...options: string[]): Promise<{ output: string; schema: string }> {
-    const { NODE_ENV: _nodeEnv, ...env } = process.env;
+    // vitest와 pnpm이 넣은 값이 넘어가면 임시 프로젝트가 아니라 이 패키지를 프로젝트로 잡는다.
+    const {
+      NODE_ENV: _nodeEnv,
+      INIT_CWD: _initCwd,
+      PNPM_SCRIPT_SRC_DIR: _scriptDirectory,
+      ...env
+    } = process.env;
     const { stdout, stderr } = await execFileAsync(
       process.execPath,
       [path.join(cliRoot, "bin/sonamu.js"), "sync", ...options],
