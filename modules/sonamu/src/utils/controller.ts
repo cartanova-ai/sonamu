@@ -1,3 +1,4 @@
+import { isHmrHookInitialized } from "../bin/hmr-hook-registration";
 import {
   isDevelopmentEnvironment,
   isProductionEnvironment,
@@ -30,5 +31,5 @@ export function isTest(): boolean {
   return isTestEnvironment();
 }
 export function isHotReloadServer(): boolean {
-  return process.env.HOT === "yes";
+  return isHmrHookInitialized();
 }

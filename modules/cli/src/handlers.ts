@@ -115,7 +115,6 @@ export function createDevEnvironment(
   const environment: NodeJS.ProcessEnv = {
     ...baseEnv,
     NODE_ENV: "development",
-    HOT: "yes",
     API_ROOT_PATH: apiRootPath,
   };
   if (options.apiOnly) {

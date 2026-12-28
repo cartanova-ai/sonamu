@@ -3,6 +3,10 @@ import { type Knex } from "knex";
 import { createTask } from "node-cron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  startProcessFromBuiltProject,
+  startProcessFromSourceProject,
+} from "../../__tests__/helpers/process-entry";
 import { getCacheManagerRef, setCacheManagerRef } from "../../cache/decorator";
 import { DB } from "../../database/db";
 import { type WorkflowMetadata } from "../../tasks/decorator";
@@ -158,22 +162,27 @@ describe("Sonamu.startTasks() 실패 시 자원 정리", () => {
 
   describe("이번 호출에서 초기화한 경우", () => {
     it.each([
-      [undefined, undefined, "production"],
-      ["staging", undefined, "staging"],
-      [undefined, "yes", "development"],
+      [undefined, "dist", "production"],
+      ["staging", "dist", "staging"],
+      [undefined, "src", "development"],
     ] as const)(
-      "NODE_ENV=%s, HOT=%s일 때 초기화 전에 서버와 같은 환경(%s)을 선택한다",
-      async (nodeEnv, hot, expected) => {
+      "NODE_ENV=%s이고 프로젝트의 %s에서 시작하면 초기화 전에 서버와 같은 환경(%s)을 선택한다",
+      async (nodeEnv, entry, expected) => {
         vi.stubEnv("PNPM_SCRIPT_SRC_DIR", import.meta.dirname);
         vi.stubEnv("NODE_ENV", nodeEnv);
-        vi.stubEnv("HOT", hot);
-        vi.stubEnv("VITEST", undefined);
         vi.spyOn(Sonamu, "init").mockImplementation(async () => {
           expect(process.env.NODE_ENV).toBe(expected);
           markInitialized(makeConfig({}));
         });
+        const restoreProcessEntry = await (entry === "src"
+          ? startProcessFromSourceProject()
+          : startProcessFromBuiltProject());
 
-        await Sonamu.startTasks({ handleSignals: false });
+        try {
+          await Sonamu.startTasks({ handleSignals: false });
+        } finally {
+          await restoreProcessEntry();
+        }
       },
     );
 

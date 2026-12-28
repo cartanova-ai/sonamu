@@ -36,7 +36,7 @@ HMR boundary is configured in `hmr-hook-register.ts`:
 
 ```typescript
 // src/bin/hmr-hook-register.ts
-if (process.env.HOT === "yes" && process.env.API_ROOT_PATH) {
+if (process.env.API_ROOT_PATH) {
   const { hot } = await import("@sonamu-kit/hmr-hook");
 
   await hot.init({
@@ -198,7 +198,7 @@ Modify boundary pattern in `hmr-hook-register.ts`:
 
 ```typescript
 // src/bin/hmr-hook-register.ts
-if (process.env.HOT === "yes" && process.env.API_ROOT_PATH) {
+if (process.env.API_ROOT_PATH) {
   const { hot } = await import("@sonamu-kit/hmr-hook");
 
   await hot.init({

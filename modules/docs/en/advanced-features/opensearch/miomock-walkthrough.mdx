@@ -488,7 +488,7 @@ The global setup (`src/search/testing/global-setup.ignore.ts`) does the followin
 3. Adopts that database with `adoptCopiedStore`, then plans and registers the first target. The clone inherits the source's store identity and coexists with the source, so it is a copy: without adoption the worker and administrative operations would stop, and confirming ownership instead would make two databases claim the same index. The first build stays open; the tests backfill it and cut it over.
 4. Clones that database again into `miomock_search_it_copy` and leaves it unadopted for the store binding tests. Teardown drops the cloned databases (including the name `miomock_search_it_copy_moved`, which a test renames the copy to) and stops the container.
 
-The two CLI test files run `sonamu search` through the CLI's real entry point (`node_modules/@sonamu-kit/cli/bin/sonamu.js`) in a separate process, so the worker in the test process keeps running. `src/search/testing/cli.ts` adds `--json --non-interactive`, and `--execute --confirm` where a command needs approval. It also sets `VITEST=true`, which makes the CLI read `src/sonamu.config.ts` through the TypeScript loader instead of the build, so these tests need no `pnpm build`.
+The two CLI test files run `sonamu search` through the CLI's real entry point (`node_modules/@sonamu-kit/cli/bin/sonamu.js`) in a separate process, so the worker in the test process keeps running. `src/search/testing/cli.ts` adds `--json --non-interactive`, and `--execute --confirm` where a command needs approval. Outside a deployed environment the CLI reads `src/sonamu.config.ts` through the TypeScript loader instead of the build, so these tests need no `pnpm build`.
 
 | File | What it covers |
 | --- | --- |

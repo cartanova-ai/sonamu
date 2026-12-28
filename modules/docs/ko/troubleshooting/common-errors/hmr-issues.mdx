@@ -36,7 +36,7 @@ HMR 경계는 `hmr-hook-register.ts`에서 설정됩니다:
 
 ```typescript
 // src/bin/hmr-hook-register.ts
-if (process.env.HOT === "yes" && process.env.API_ROOT_PATH) {
+if (process.env.API_ROOT_PATH) {
   const { hot } = await import("@sonamu-kit/hmr-hook");
 
   await hot.init({
@@ -198,7 +198,7 @@ Command Palette
 
 ```typescript
 // src/bin/hmr-hook-register.ts
-if (process.env.HOT === "yes" && process.env.API_ROOT_PATH) {
+if (process.env.API_ROOT_PATH) {
   const { hot } = await import("@sonamu-kit/hmr-hook");
 
   await hot.init({

@@ -488,7 +488,7 @@ global setup(`src/search/testing/global-setup.ignore.ts`)은 다음을 합니다
 3. 그 데이터베이스를 `adoptCopiedStore`로 채택한 뒤 첫 대상을 계획하고 등록합니다. 복제본은 원본의 저장소 식별자를 물려받고 원본과 함께 존재하므로 복사본입니다. 채택하지 않으면 워커와 관리 작업이 멈추고, 대신 소유를 확인하면 두 데이터베이스가 같은 인덱스를 자기 것이라고 주장하게 됩니다. 첫 빌드는 열린 채로 남고, 테스트가 그 빌드를 backfill하고 cutover합니다.
 4. 그 데이터베이스를 다시 `miomock_search_it_copy`로 복제하고, 저장소 결속 테스트를 위해 채택하지 않은 채 둡니다. teardown은 복제한 데이터베이스들(테스트가 복사본을 옮긴 이름 `miomock_search_it_copy_moved` 포함)을 지우고 컨테이너를 멈춥니다.
 
-두 CLI 테스트 파일은 CLI의 실제 진입점(`node_modules/@sonamu-kit/cli/bin/sonamu.js`)으로 `sonamu search`를 별도 프로세스에서 실행하므로, 테스트 프로세스의 워커는 계속 돕니다. `src/search/testing/cli.ts`가 `--json --non-interactive`를 붙이고, 승인이 필요한 명령에는 `--execute --confirm`을 붙입니다. `VITEST=true`도 설정하는데, 이때 CLI는 빌드 대신 TypeScript 로더로 `src/sonamu.config.ts`를 읽으므로 이 테스트에는 `pnpm build`가 필요 없습니다.
+두 CLI 테스트 파일은 CLI의 실제 진입점(`node_modules/@sonamu-kit/cli/bin/sonamu.js`)으로 `sonamu search`를 별도 프로세스에서 실행하므로, 테스트 프로세스의 워커는 계속 돕니다. `src/search/testing/cli.ts`가 `--json --non-interactive`를 붙이고, 승인이 필요한 명령에는 `--execute --confirm`을 붙입니다. CLI는 배포 환경이 아니면 빌드 대신 TypeScript 로더로 `src/sonamu.config.ts`를 읽으므로 이 테스트에는 `pnpm build`가 필요 없습니다.
 
 | 파일 | 다루는 것 |
 | --- | --- |

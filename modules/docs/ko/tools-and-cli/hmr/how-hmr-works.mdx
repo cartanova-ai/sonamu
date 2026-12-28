@@ -349,7 +349,7 @@ Sonamu의 HMR 시스템은 세 가지 핵심 컴포넌트로 구성됩니다:
 
 ```typescript
 // hmr-hook-register.ts
-if (process.env.HOT === "yes" && process.env.API_ROOT_PATH) {
+if (process.env.API_ROOT_PATH) {
   const { hot } = await import("@sonamu-kit/hmr-hook");
 
   await hot.init({
@@ -581,17 +581,7 @@ Nodemon 재시작 시그널을 받아도 싱크가 완료될 때까지 20초간 
 개발 모드에서 자동으로 활성화됩니다:
 
 ```bash
-pnpm dev  # HOT=yes가 자동 설정됨
-```
-
-환경변수로 제어할 수도 있습니다:
-
-```bash
-# HMR 활성화
-HOT=yes pnpm dev
-
-# HMR 비활성화 (디버깅 시)
-HOT=no pnpm dev
+pnpm dev  # HMR 훅이 자동으로 등록됨
 ```
 
 <Note>프로덕션 빌드에서는 HMR이 자동으로 비활성화되며, 정적 빌드가 생성됩니다.</Note>

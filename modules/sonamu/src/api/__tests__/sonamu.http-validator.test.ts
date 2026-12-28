@@ -6,6 +6,7 @@ import { type FastifyReply, type FastifyRequest } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z, ZodError } from "zod";
 
+import { startProcessFromBuiltProject } from "../../__tests__/helpers/process-entry";
 import { type SonamuFastifyConfig } from "../../types/types";
 import { type Context } from "../context";
 import { type ExtendedApi } from "../decorators";
@@ -71,8 +72,7 @@ function createRequest<Query extends object>(query: Query): FastifyRequest {
 
 describe("REST HTTP validator 생명주기", () => {
   const originalState = Sonamu.captureTestingSnapshot();
-  const originalVitest = process.env.VITEST;
-  const originalHot = process.env.HOT;
+  let restoreProcessEntry: (() => Promise<void>) | undefined;
   const tempRoots: string[] = [];
 
   beforeEach(() => {
@@ -92,16 +92,8 @@ describe("REST HTTP validator 생명주기", () => {
 
   afterEach(async () => {
     Sonamu.restoreTestingSnapshot(originalState);
-    if (originalVitest === undefined) {
-      delete process.env.VITEST;
-    } else {
-      process.env.VITEST = originalVitest;
-    }
-    if (originalHot === undefined) {
-      delete process.env.HOT;
-    } else {
-      process.env.HOT = originalHot;
-    }
+    await restoreProcessEntry?.();
+    restoreProcessEntry = undefined;
     vi.restoreAllMocks();
     await Promise.all(
       tempRoots.splice(0).map((rootPath) => rm(rootPath, { recursive: true, force: true })),
@@ -301,7 +293,6 @@ describe("REST HTTP validator 생명주기", () => {
   });
 
   it("HMR source에서 opt-out에서 AOT로 전환하면 새 metadata를 fallback validator로 교체한다", async () => {
-    process.env.VITEST = "true";
     const firstApi = createApi("number");
     const revisedApi = createApi("string");
     const reply = /* SAFETY: API 데코레이터와 Zod 검증기 등록 계약이 이 값의 타입을 보장한다. */ {
@@ -353,7 +344,6 @@ describe("REST HTTP validator 생명주기", () => {
   });
 
   it("HMR refresh는 API, validator, model registry를 준비 완료 snapshot으로 함께 공개한다", async () => {
-    process.env.VITEST = "true";
     const previousApi = createApi("number");
     const revisedApi = {
       ...createApi("string"),
@@ -446,8 +436,7 @@ describe("REST HTTP validator 생명주기", () => {
   });
 
   it("built AOT refresh는 metadata revision마다 registry를 한 번만 검증하고 plain validator를 만들지 않는다", async () => {
-    delete process.env.VITEST;
-    delete process.env.HOT;
+    restoreProcessEntry = await startProcessFromBuiltProject();
     const config = /* SAFETY: API 데코레이터와 Zod 검증기 등록 계약이 이 값의 타입을 보장한다. */ {
       contextProvider(defaultContext: Context) {
         return defaultContext;

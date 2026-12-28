@@ -170,7 +170,7 @@ Sonamu.startTasks().catch((error) => {
 }
 ```
 
-기본 빌드 설정은 `src/**/*.ts`를 `dist/**/*.js`로 컴파일하므로 `pnpm sonamu build` 뒤 `dist/tasks.js`가 생깁니다. 프로젝트에 `tsdown.config.ts`가 있으면 `src/tasks.ts`가 entry에 포함되는지 확인하세요. `HOT=yes`가 아니면 Sonamu는 `dist/sonamu.config.js`와 `dist/application/**/*.workflow.js`를 읽습니다. `tsx src/tasks.ts`로 실행해도 빌드 산출물이 필요합니다. `NODE_ENV` 같은 환경변수는 `sonamu start`와 같게 설정하세요.
+기본 빌드 설정은 `src/**/*.ts`를 `dist/**/*.js`로 컴파일하므로 `pnpm sonamu build` 뒤 `dist/tasks.js`가 생깁니다. 프로젝트에 `tsdown.config.ts`가 있으면 `src/tasks.ts`가 entry에 포함되는지 확인하세요. `dist`의 파일로 시작하거나 `NODE_ENV`가 `staging`·`production`이면 Sonamu는 `dist/sonamu.config.js`와 `dist/application/**/*.workflow.js`를 읽습니다. 개발 환경에서 `tsx src/tasks.ts`로 실행하면 `src`를 바로 읽으므로 빌드하지 않아도 됩니다. `NODE_ENV` 같은 환경변수는 `sonamu start`와 같게 설정하세요.
 
 - 초기화되지 않았으면 `Sonamu.init()`을 호출합니다. 동기화와 파일 감시는 하지 않습니다.
 - `tasks` 섹션이 있고 역할 설정과 환경변수가 없으면 Worker와 스케줄러가 모두 켜집니다. Worker 전용 프로세스는 `SONAMU_SCHEDULER_ENABLED=false`를 명시하세요.

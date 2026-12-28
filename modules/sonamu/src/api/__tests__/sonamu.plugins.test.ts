@@ -106,14 +106,12 @@ describe("Sonamu 서버 플러그인 등록 순서", () => {
   const originalForTesting = Sonamu.forTesting;
   const originalServer = Sonamu.server;
   const originalNodeEnv = process.env.NODE_ENV;
-  const originalHot = process.env.HOT;
   const servers: FastifyInstance[] = [];
   const tempRoots: string[] = [];
   let apiRootPath: string;
 
   beforeEach(async () => {
     process.env.NODE_ENV = "production";
-    delete process.env.HOT;
     Sonamu.isInitialized = true;
     Sonamu.forTesting = false;
     const tempRoot = await mkdtemp(path.join(os.tmpdir(), "sonamu-plugin-registration-"));
@@ -145,11 +143,6 @@ describe("Sonamu 서버 플러그인 등록 순서", () => {
         delete process.env.NODE_ENV;
       } else {
         process.env.NODE_ENV = originalNodeEnv;
-      }
-      if (originalHot === undefined) {
-        delete process.env.HOT;
-      } else {
-        process.env.HOT = originalHot;
       }
       await Promise.all(
         tempRoots.splice(0).map(async (tempRoot) => {

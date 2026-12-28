@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { startProcessFromBuiltProject } from "../../__tests__/helpers/process-entry";
 import { Sonamu } from "../../api/sonamu";
 import { DB } from "../../database/db";
 import { EntityManager } from "../../entity/entity-manager";
@@ -77,14 +78,13 @@ describe("CLI 플러그인 로딩", () => {
 
   it("빌드되지 않은 프로젝트는 빌드가 필요하다는 오류로 실패한다", async () => {
     const root = await createProject();
-    // Without VITEST or HOT the loader reads dist/sonamu.config.js, which this project lacks.
-    delete process.env.VITEST;
-    delete process.env.HOT;
+    const restoreProcessEntry = await startProcessFromBuiltProject();
 
     await expect(loadCliPlugins(root)).rejects.toMatchObject({
       code: "CONFIG_NOT_BUILT",
       message: expect.stringMatching(/Build the project first/),
     });
+    await restoreProcessEntry();
   });
 
   it("미리 로딩해도 이후 Sonamu.init의 dbConfig와 process.env가 달라지지 않는다", async () => {

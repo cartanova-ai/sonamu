@@ -7,6 +7,8 @@ import inflection from "inflection";
 import { prettifyError, z } from "zod";
 
 import { Sonamu } from "../api/sonamu";
+import { ensureTsLoaderRegistered } from "../bin/ts-loader-registration";
+import { isSourceRuntime } from "../env";
 import {
   EntityJsonSchema,
   isSearchTextJsonSourceZodType,
@@ -59,6 +61,9 @@ class EntityManagerClass {
     }
     this.explicitApiRootPath = explicitApiRootPath;
     const apiRootPath = explicitApiRootPath ?? Sonamu.apiRootPath;
+    if (isSourceRuntime()) {
+      await ensureTsLoaderRegistered(apiRootPath);
+    }
     const pathPattern = path.join(apiRootPath, "/src/application/**/*.entity.json");
 
     for await (const file of glob(path.resolve(pathPattern))) {
