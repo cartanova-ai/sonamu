@@ -28,9 +28,14 @@ class TemplateManagerClass {
     );
 
     for (const templateFile of templateFiles) {
-      const templates = await importMembers<unknown>(templateFile);
-      if (templates.length === 1 && this.isTemplateClass(templates[0].value)) {
-        const instance = new templates[0].value();
+      // 절대 경로로 import하면 모노레포에서는 ts-loader가 dist 대신 옆에 있는 src를 읽습니다.
+      // 그러면 한 프로세스에 sonamu의 dist와 src가 섞이므로 상대 경로로 불러옵니다.
+      const templates = Object.values<unknown>(
+        await import(/* @vite-ignore */ `./implementations/${path.basename(templateFile)}`),
+      );
+      const [template] = templates;
+      if (templates.length === 1 && this.isTemplateClass(template)) {
+        const instance = new template();
         this.templates.set(instance.key, instance);
       } else {
         throw new Error(
