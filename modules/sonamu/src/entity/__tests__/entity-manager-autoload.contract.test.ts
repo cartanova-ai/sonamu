@@ -1,6 +1,6 @@
 /// <reference types="node" />
 
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -48,6 +48,27 @@ describe("EntityManager 명시적 API 루트", () => {
     try {
       await expect(EntityManager.autoload(true, apiRootPath)).resolves.toBeUndefined();
       expect(EntityManager.isAutoloaded).toBe(true);
+    } finally {
+      EntityManager.isAutoloaded = previousAutoloaded;
+    }
+  });
+
+  it("validator registry를 import하지 않아 registry가 옛 타입 이름을 써도 autoload한다", async () => {
+    const { EntityManager } = await importProduction<EntityManagerModule>("../entity-manager.ts");
+    const apiRootPath = await mkdtemp(path.join(os.tmpdir(), "sonamu-entity-autoload-"));
+    temporaryRoots.push(apiRootPath);
+    const applicationPath = path.join(apiRootPath, "src/application");
+    await mkdir(applicationPath, { recursive: true });
+    // 없는 이름을 import하는 registry는 Node에서 모듈을 읽는 즉시 실패하므로 같은 시점에 던지게 한다.
+    await writeFile(
+      path.join(applicationPath, "sonamu.validators.generated.ts"),
+      'throw new Error("registry를 import했습니다");',
+    );
+    const previousAutoloaded = EntityManager.isAutoloaded;
+    EntityManager.isAutoloaded = false;
+
+    try {
+      await expect(EntityManager.autoload(true, apiRootPath)).resolves.toBeUndefined();
     } finally {
       EntityManager.isAutoloaded = previousAutoloaded;
     }

@@ -50,27 +50,32 @@ export const processOrder = workflow(
 
 ## Configuration (sonamu.config.ts)
 
-Workflows store their state in the main PostgreSQL database (the `w` preset), so no separate connection is needed. Configure the Worker in `tasks`:
+Workflows store their state in the main PostgreSQL database (the `w` preset), so no separate connection is needed. Configure queues, the worker, and the scheduler in `tasks`:
 
 ```typescript
 import { defineConfig } from "sonamu";
 
 export default defineConfig({
   tasks: {
-    enableWorker: true, // Default: true only when NODE_TYPE=daemon
+    queues: {
+      default: { concurrency: 2 }, // Falls back to workerOptions.concurrency
+      ai: { concurrency: 2 }, // Per-process concurrency for each queue
+    },
+    worker: { enabled: true }, // Default: true only when NODE_TYPE=daemon. Omitted queues: consume all
+    scheduler: { enabled: true }, // Default: follows the worker. deduplicate defaults to true
     workerOptions: {
       concurrency: 4, // Default: CPU core count - 1
       usePubSub: true, // Use PostgreSQL LISTEN/NOTIFY
       listenDelay: 500,
     },
-    // Context available inside workflows
-    contextProvider: (defaultContext) => ({
-      ...defaultContext,
-    }),
+    // Context available inside workflows. Extend it with Object.assign(defaultContext, ...), not spread
+    contextProvider: (defaultContext) => defaultContext,
   },
   // ...
 });
 ```
+
+The `SONAMU_WORKER_ENABLED`, `SONAMU_WORKER_QUEUES`, and `SONAMU_SCHEDULER_ENABLED` environment variables override the config file. To run only the worker or scheduler without an HTTP server, use `Sonamu.startTasks()`. See [Worker Setup](/en/advanced-features/workflows/worker-setup) for defaults, deployment examples, and the production rollout.
 
 ## Options
 
@@ -154,6 +159,23 @@ export const processOrder = workflow(
 );
 ```
 
+### queue
+
+Sets the queue that runs are assigned to.
+
+**Default:** `"default"`
+
+```typescript
+export const summarizeDocument = workflow(
+  { name: "summarize_document", queue: "ai" },
+  async ({ input }) => {
+    /* ... */
+  },
+);
+```
+
+The queue is stored when a run is created and does not change across retries or resumption. Scheduled runs and `Sonamu.workflows.run()` calls without an explicit `queue` use it. Define every queue other than `default` in `tasks.queues`; an undefined queue fails at startup.
+
 ### schedules
 
 Defines schedules using Cron expressions.
@@ -208,6 +230,8 @@ export const weeklyBackup = workflow(
 0 9 * * 1-5  - Weekdays at 9am
 */5 * * * *  - Every 5 minutes
 ```
+
+Schedules are registered only in scheduler-enabled processes and use the `api.timezone` timezone. With `scheduler.deduplicate` set to `true` (the default), one run is created per occurrence even when several processes run the scheduler.
 
 ## Workflow Function
 

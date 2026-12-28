@@ -903,14 +903,24 @@ export async function sonamuUIApiPlugin(fastify: FastifyInstance) {
           order?: "asc" | "desc";
           status?: string;
           workflowName?: string;
+          queue?: string;
           createdAfter?: string;
           createdBefore?: string;
         };
       }>("/api/tasks/workflowRuns", (request) =>
         forwardAsyncErrors(async () => {
           const backend = Sonamu.workflows.backend;
-          const { limit, after, before, order, status, workflowName, createdAfter, createdBefore } =
-            request.query;
+          const {
+            limit,
+            after,
+            before,
+            order,
+            status,
+            workflowName,
+            queue,
+            createdAfter,
+            createdBefore,
+          } = request.query;
           return backend.listWorkflowRuns({
             limit: limit ? Number.parseInt(limit, 10) : undefined,
             after,
@@ -918,6 +928,8 @@ export async function sonamuUIApiPlugin(fastify: FastifyInstance) {
             order,
             status: status ? status.split(",") : undefined,
             workflowName: workflowName || undefined,
+            // 빈 문자열은 필터 미지정으로 취급해 전체 큐를 조회합니다.
+            queue: queue?.trim() || undefined,
             createdAfter: createdAfter ? new Date(createdAfter) : undefined,
             createdBefore: createdBefore ? new Date(createdBefore) : undefined,
           });

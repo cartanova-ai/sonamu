@@ -208,6 +208,21 @@ export const sendWelcomeEmail = workflow(
   코드를 삭제하기 전에 모든 실행이 완료되었는지 확인하세요.
 </Warning>
 
+## 큐 지정
+
+실행 시간이 긴 Workflow는 별도 큐에 두면 다른 큐의 실행 슬롯을 차지하지 않습니다. `queue`를 생략하면 `default` 큐를 사용합니다.
+
+```typescript
+export const summarizeDocument = workflow(
+  { name: "summarize_document", queue: "ai" },
+  async ({ input, step }) => {
+    // LLM 호출처럼 오래 걸리는 작업
+  },
+);
+```
+
+`default`가 아닌 큐는 `tasks.queues`에 정의해야 하며, 그 큐를 소비하는 Worker가 있어야 실행됩니다. 자세한 내용은 [Worker 설정](/ko/advanced-features/workflows/worker-setup#큐)을 참고하세요.
+
 ## 스케줄링
 
 Cron 표현식을 사용하면 Workflow를 **정기적으로 자동 실행**할 수 있습니다. 매일 리포트 생성, 주기적 데이터 백업 등에 활용합니다.
@@ -259,6 +274,11 @@ export const dailyReport = workflow(
 | `0 0 1 * *` | 매월 1일 자정   | 월간 정산   |
 
 <Tip>`input` 파라미터에 함수를 제공하면 **실행 시점의 데이터**를 동적으로 생성할 수 있습니다.</Tip>
+
+<Info>
+  스케줄은 스케줄러가 켜진 프로세스에서만 등록됩니다. 기본 설정에서는 여러 프로세스가 스케줄러를 켜도 회차당
+  실행이 한 건만 생성됩니다. [스케줄러](/ko/advanced-features/workflows/worker-setup#스케줄러)를 참고하세요.
+</Info>
 
 ### 여러 스케줄 등록
 
@@ -549,11 +569,7 @@ export async function handleExternalApiRecovery() {
 <Warning>
 **Workflow 사용 시 주의사항**:
 
-1. **Worker 필수**: Workflow를 실행하려면 Worker 프로세스가 실행 중이어야 합니다.
-
-   ```bash
-   pnpm worker
-   ```
+1. **Worker 필수**: Workflow를 실행하려면 그 큐를 소비하는 Worker가 실행 중이어야 합니다. 없으면 실행은 대기 상태로 남습니다. [Worker 설정](/ko/advanced-features/workflows/worker-setup)을 참고하세요.
 
 2. **Step으로 나누기**: 긴 작업은 여러 Step으로 분할하세요. 실패 시 전체를 재실행하지 않아도 됩니다.
 

@@ -3,6 +3,7 @@ export type * from "./client";
 export { loadConfig } from "./config";
 export type { DurationString } from "./core/duration";
 export type { JsonValue } from "./core/json";
+export { resolveQueueName } from "./core/queue";
 export type {
   DynamicRetryPolicy,
   MergedDynamicRetryPolicy,

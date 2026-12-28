@@ -809,6 +809,7 @@ export namespace SonamuUIService {
     before?: string;
     status?: string;
     workflowName?: string;
+    queue?: string;
     createdAfter?: string;
     createdBefore?: string;
     order: "desc";
@@ -820,6 +821,7 @@ export namespace SonamuUIService {
     before?: string;
     status?: string[];
     workflowName?: string;
+    queue?: string;
     createdAfter?: string;
     createdBefore?: string;
   }) {
@@ -832,6 +834,7 @@ export namespace SonamuUIService {
         if (params?.before) queryParams.before = params.before;
         if (params?.status?.length) queryParams.status = params.status.join(",");
         if (params?.workflowName) queryParams.workflowName = params.workflowName;
+        if (params?.queue) queryParams.queue = params.queue;
         if (params?.createdAfter) queryParams.createdAfter = params.createdAfter;
         if (params?.createdBefore) queryParams.createdBefore = params.createdBefore;
 
@@ -998,6 +1001,8 @@ export interface WorkflowRun {
   id: string;
   workflowName: string;
   version: string | null;
+  /** 실행이 배정된 큐. 기존 실행 행은 "default"입니다. */
+  queue: string;
   status: WorkflowRunStatus;
   idempotencyKey: string | null;
   config: unknown;
@@ -1040,6 +1045,8 @@ export interface WorkflowDefinitionInfo {
   id: string;
   name: string;
   version: string | null;
+  /** 워크플로 정의에 지정된 큐. 미지정이면 "default"로 취급합니다. */
+  queue?: string;
   schedules: { name: string; expression: string }[];
   retryPolicy?: {
     maxAttempts?: number;

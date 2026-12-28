@@ -8,7 +8,7 @@ export interface OpenWorkflowConfig {
   worker?: WorkerConfig;
 }
 
-export type WorkerConfig = Pick<WorkerOptions, "concurrency">;
+export type WorkerConfig = Pick<WorkerOptions, "concurrency" | "queue">;
 
 /**
  * Create a typed OpenWorkflow configuration.

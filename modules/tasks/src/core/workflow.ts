@@ -23,6 +23,7 @@ export interface WorkflowRun {
   id: string;
   workflowName: string;
   version: string | null;
+  queue: string; // 실행을 처리할 큐 이름 (기존 실행은 "default")
   status: WorkflowRunStatus;
   idempotencyKey: string | null;
   config: JsonValue; // user-defined config

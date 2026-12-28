@@ -1,9 +1,9 @@
 ---
 title: "Task"
-description: "Workflow 및 백그라운드 작업 설정"
+description: "Workflow 큐, Worker, 스케줄러 설정"
 ---
 
-Sonamu는 비동기 백그라운드 작업을 처리하는 Workflow 시스템을 제공합니다. 긴 작업을 백그라운드로 분리하여 API 응답 속도를 개선하고, Worker 프로세스로 작업을 분산 처리할 수 있습니다.
+Sonamu는 PostgreSQL에 실행 상태를 저장하는 Workflow 시스템을 제공합니다. 긴 작업을 백그라운드 실행으로 분리하고, 큐별로 Worker를 나누거나 정기 실행을 등록할 수 있습니다. 이 문서는 `tasks` 설정 항목을 정리합니다. 배포 구성과 운영 배포 순서는 [Worker 설정](/ko/advanced-features/workflows/worker-setup)을 참고하세요.
 
 ## 기본 구조
 
@@ -12,73 +12,156 @@ import { defineConfig } from "sonamu";
 
 export default defineConfig({
   tasks: {
-    enableWorker: true,
+    queues: {
+      default: { concurrency: 2 },
+      ai: { concurrency: 2 },
+    },
+    worker: {
+      enabled: true,
+      queues: ["default", "ai"],
+    },
+    scheduler: {
+      enabled: true,
+      deduplicate: true,
+    },
     workerOptions: {
-      concurrency: 1,
       usePubSub: true,
       listenDelay: 500,
     },
-    contextProvider: (defaultContext) => ({
-      ...defaultContext,
-      ip: "127.0.0.1",
-    }),
+    contextProvider: (defaultContext) => defaultContext,
   },
   // ...
 });
 ```
 
+| 옵션                        | 타입                                  | 기본값                                  |
+| --------------------------- | ------------------------------------- | --------------------------------------- |
+| `namespaceId`               | `string`                              | `@sonamu-kit/tasks` 기본 namespace      |
+| `queues`                    | `Record<string, { concurrency }>`     | `default` 큐만 존재                     |
+| `worker.enabled`            | `boolean`                             | [설정 우선순위](#설정-우선순위) 참고    |
+| `worker.queues`             | `string[]`                            | 정의된 모든 큐                          |
+| `scheduler.enabled`         | `boolean`                             | 최종 Worker 실행 여부를 따름            |
+| `scheduler.deduplicate`     | `boolean`                             | `true`                                  |
+| `enableWorker`              | `boolean`                             | `worker.enabled`가 없을 때만 사용       |
+| `workerOptions.concurrency` | `number`                              | CPU 코어 수 - 1 (최소 `1`)              |
+| `workerOptions.usePubSub`   | `boolean`                             | `true`                                  |
+| `workerOptions.listenDelay` | `number` (ms)                         | `500`                                   |
+| `contextProvider`           | `(defaultContext) => Context \| Promise<Context>` | 필수                       |
+
+## namespaceId
+
+실행을 구분하는 namespace입니다. 같은 값을 쓰는 프로세스끼리만 실행을 주고받고, Sonamu UI도 서버 프로세스의 namespace에 속한 실행만 표시합니다.
+
+```typescript
+tasks: {
+  namespaceId: "billing",
+  // ...
+}
+```
+
+빈 문자열이거나 앞뒤 공백이 있으면 초기화 오류입니다. 생략하면 `@sonamu-kit/tasks`의 기본 namespace를 사용합니다. 운영 중에 값을 바꾸면 이전 namespace의 실행은 새 프로세스가 가져가지 않습니다.
+
+## queues
+
+큐별 프로세스당 동시성입니다.
+
+```typescript
+tasks: {
+  queues: {
+    default: { concurrency: 2 },
+    ai: { concurrency: 2 },
+    notification: { concurrency: 5 },
+  },
+}
+```
+
+- `default` 큐는 항상 존재합니다. `queues.default`를 생략하면 `workerOptions.concurrency`를, 그것도 없으면 CPU 코어 수 - 1(최소 1)을 동시성으로 씁니다.
+- 큐 이름은 비어 있거나 앞뒤 공백을 포함할 수 없습니다. `concurrency`는 양의 정수여야 합니다. 어기면 초기화 오류입니다.
+- 워크플로는 `workflow({ queue: "ai" })`로 큐를 지정합니다. 생략하면 `default`입니다. `tasks.queues`에 없는 큐를 쓰는 워크플로가 있으면 시작할 때 오류가 납니다.
+- 동시성은 프로세스 하나의 상한입니다. `ai` 동시성이 2인 프로세스가 3개면 최대 6건을 동시에 처리합니다.
+
+큐 사용법과 Worker가 실행을 가져가는 규칙은 [Worker 설정의 큐](/ko/advanced-features/workflows/worker-setup#큐)를 참고하세요.
+
+## worker
+
+이 프로세스의 Worker 역할입니다.
+
+```typescript
+tasks: {
+  worker: {
+    enabled: true,
+    queues: ["default", "notification"],
+  },
+}
+```
+
+- `enabled`: Worker 실행 여부. 생략하면 [설정 우선순위](#설정-우선순위)를 따릅니다.
+- `queues`: 이 프로세스가 소비할 큐 목록. 생략하면 `tasks.queues`에 정의된 모든 큐를 소비합니다. 빈 배열이나 정의되지 않은 큐 이름은 초기화 오류입니다. Worker가 꺼져 있으면 무시합니다.
+
+Worker는 큐마다 따로 동작하므로 한 큐의 슬롯이 모두 차도 다른 큐의 실행은 계속 처리됩니다.
+
+## scheduler
+
+`schedules`에 선언한 Cron 일정에 맞춰 실행을 등록하는 역할입니다.
+
+```typescript
+tasks: {
+  scheduler: {
+    enabled: true,
+    deduplicate: true,
+  },
+}
+```
+
+- `enabled`: 생략하면 최종 Worker 실행 여부를 따릅니다. Worker가 켜진 프로세스는 따로 끄지 않으면 스케줄러도 켜집니다.
+- `deduplicate`: `true`(기본값)면 여러 프로세스에서 스케줄러를 켜도 회차당 실행이 한 건만 남습니다. `false`면 스케줄러를 켠 프로세스마다 회차당 한 건씩 생깁니다.
+
+Cron은 API 서버가 listen을 시작한 뒤 또는 `Sonamu.startTasks()` 호출 뒤에만 등록됩니다. 자세한 동작은 [Worker 설정의 스케줄러](/ko/advanced-features/workflows/worker-setup#스케줄러)를 참고하세요.
+
 ## enableWorker
 
-Worker 프로세스를 활성화할지 결정합니다.
+이전 버전의 Worker 스위치입니다. `worker.enabled`가 있으면 무시합니다. 새 설정에서는 `worker.enabled`나 환경변수 `SONAMU_WORKER_ENABLED`를 사용하세요.
 
-**타입**: `boolean` (선택적)
+## 설정 우선순위
 
-**기본값**: 프로세스가 `NODE_TYPE=daemon`으로 실행되면 `true`, 아니면 `false`
+각 값은 아래 목록에서 먼저 정해진 것을 사용합니다.
 
-```typescript
-export default defineConfig({
-  tasks: {
-    enableWorker: true, // Worker 활성화
-  },
-});
-```
+| 값                  | 우선순위                                                                                                   |
+| ------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Worker 실행 여부    | `SONAMU_WORKER_ENABLED` > `tasks.worker.enabled` > `tasks.enableWorker` > 진입점 기본값                    |
+| 소비 큐             | `SONAMU_WORKER_QUEUES` > `tasks.worker.queues` > `tasks.queues`에 정의된 모든 큐                           |
+| 스케줄러 실행 여부  | `SONAMU_SCHEDULER_ENABLED` > `tasks.scheduler.enabled` > 최종 Worker 실행 여부                             |
+| `default` 큐 동시성 | `tasks.queues.default.concurrency` > `workerOptions.concurrency` > CPU 코어 수 - 1 (최소 1)                |
 
-**Worker란?**
+진입점 기본값은 `tasks` 섹션이 있을 때만 적용됩니다.
 
-- 별도 프로세스에서 작업을 처리
-- 메인 API 서버에 영향 없음
-- 여러 Worker를 실행하여 분산 처리 가능
+| 상황                                        | API 서버                                         | `Sonamu.startTasks()`                        |
+| ------------------------------------------- | ------------------------------------------------ | -------------------------------------------- |
+| `tasks` 있음, 역할 설정과 환경변수 없음     | `NODE_TYPE=daemon`일 때만 Worker와 스케줄러 켬   | Worker와 스케줄러 모두 켬                    |
+| `tasks` 없음, 환경변수 없음                 | Worker와 스케줄러 모두 끔                        | 둘 다 꺼지므로 오류를 던짐                   |
 
-<Tip>
-  프로덕션 환경에서는 `enableWorker: true`로 설정하여 Worker 전용 프로세스를 실행하는 것을
-  권장합니다.
-</Tip>
+진입점마다 기본값이 다르므로 배포하는 프로세스에는 `SONAMU_WORKER_ENABLED`와 `SONAMU_SCHEDULER_ENABLED`를 명시하는 것을 권장합니다.
 
-### 환경 변수로 제어
+## 환경변수
 
-```typescript
-export default defineConfig({
-  tasks: {
-    enableWorker: !["true", "1"].includes(process.env.DISABLE_WORKER ?? "false"),
-  },
-});
-```
+공통 설정은 `sonamu.config.ts`에 두고, 프로세스별 역할과 소비 큐는 환경변수로 바꿉니다. 환경변수가 설정 파일보다 우선합니다.
 
-**.env**:
+| 변수                       | 값                                                                      |
+| -------------------------- | ----------------------------------------------------------------------- |
+| `SONAMU_WORKER_ENABLED`    | `true`, `1`, `yes`, `on` 또는 `false`, `0`, `no`, `off` (대소문자 무시) |
+| `SONAMU_SCHEDULER_ENABLED` | `SONAMU_WORKER_ENABLED`와 같음                                          |
+| `SONAMU_WORKER_QUEUES`     | 쉼표로 구분한 큐 이름. 예: `default,notification`                       |
 
 ```bash
-# Worker 비활성화 (개발)
-DISABLE_WORKER=true
-
-# Worker 활성화 (프로덕션)
-DISABLE_WORKER=false
+# AI 큐만 처리하는 Worker 프로세스
+SONAMU_WORKER_ENABLED=true SONAMU_WORKER_QUEUES=ai SONAMU_SCHEDULER_ENABLED=false pnpm tasks
 ```
+
+빈 값은 설정하지 않은 것으로 봅니다. 그 밖의 값, 빈 큐 이름, 정의되지 않은 큐 이름은 초기화 오류입니다. `SONAMU_WORKER_QUEUES`는 Worker가 켜진 프로세스에서만 읽습니다.
 
 ## workerOptions
 
-Worker의 동작 방식을 설정합니다.
-
-**타입**: `WorkflowOptions` (선택적)
+모든 큐의 Worker에 공통으로 적용되는 옵션입니다.
 
 ```typescript
 type WorkflowOptions = {
@@ -90,21 +173,9 @@ type WorkflowOptions = {
 
 ### concurrency
 
-Worker가 동시에 처리할 작업 수입니다.
+`tasks.queues.default`가 없을 때 `default` 큐의 동시성입니다. 다른 큐에는 적용되지 않습니다. 큐 설정이 없는 기존 프로젝트는 이 값을 그대로 사용합니다.
 
-**타입**: `number`
-
-**기본값**: CPU 코어 수 - 1 (최소 `1`)
-
-```typescript
-export default defineConfig({
-  tasks: {
-    workerOptions: {
-      concurrency: 1, // 한 번에 1개 작업만
-    },
-  },
-});
-```
+**기본값**: CPU 코어 수 - 1 (최소 `1`). 양의 정수가 아니면 초기화 오류입니다.
 
 **권장값**:
 
@@ -113,236 +184,147 @@ export default defineConfig({
 - `10+` - 가벼운 I/O 위주 작업
 
 <Note>
-  `concurrency`를 높이면 더 많은 작업을 동시에 처리하지만, CPU와 메모리 사용량이 증가합니다.
+  동시성을 높이면 더 많은 실행을 동시에 처리하지만 CPU, 메모리, PostgreSQL 연결 사용량이 늘어납니다.
 </Note>
 
 ### usePubSub
 
-다중 Worker 간 작업 분산을 위해 Pub/Sub을 사용합니다.
-
-**타입**: `boolean`
+PostgreSQL `LISTEN`/`NOTIFY`로 새 실행 알림을 받을지 정합니다.
 
 **기본값**: `true`
 
-```typescript
-export default defineConfig({
-  tasks: {
-    workerOptions: {
-      usePubSub: true, // PostgreSQL LISTEN/NOTIFY 사용
-    },
-  },
-});
-```
-
-**동작 방식**:
-
-- `false`: 각 Worker가 독립적으로 작업 풀링
-- `true`: PostgreSQL LISTEN/NOTIFY로 새 작업 알림을 즉시 전파
+- `true`: 새 실행 알림을 받으면 `listenDelay`만큼 기다린 뒤 실행을 한 번 더 가져가 봅니다. 주기적 확인은 그대로 계속합니다. `LISTEN` 연결이 끊기면 자동으로 다시 연결하며, 끊긴 동안의 알림은 다시 받지 않지만 대기 중인 실행은 주기적 확인으로 가져갑니다.
+- `false`: 알림 없이 주기적 확인으로만 실행을 가져갑니다.
 
 <Tip>
-  Pub/Sub은 PostgreSQL의 내장 LISTEN/NOTIFY 메커니즘을 사용하므로, 별도의 인프라(Redis 등) 설치가
-  필요하지 않습니다. 이미 구성된 데이터베이스 연결을 그대로 활용합니다.
+  Pub/Sub은 PostgreSQL의 내장 기능을 사용하므로 Redis 같은 별도 인프라가 필요하지 않습니다.
 </Tip>
 
 ### listenDelay
 
-작업을 확인하는 주기(밀리초)입니다.
+Pub/Sub 알림을 받은 뒤 실행을 가져가기 전에 기다리는 시간(ms)입니다. 주기적 확인 간격이 아닙니다.
 
-**타입**: `number` (ms)
-
-**기본값**: `500` (0.5초)
-
-```typescript
-export default defineConfig({
-  tasks: {
-    workerOptions: {
-      listenDelay: 500, // 0.5초마다 작업 확인
-    },
-  },
-});
-```
-
-**권장값**:
-
-- `100-500ms` - 빠른 응답이 필요한 작업
-- `500-1000ms` - 일반적인 백그라운드 작업
-- `1000-5000ms` - 긴급하지 않은 작업
+**기본값**: `500`
 
 ## contextProvider
 
-Worker에서 실행되는 작업의 Context를 생성합니다.
+실행마다 Workflow Context를 만듭니다. `tasks` 섹션을 쓰면 필수입니다. 반환한 Context는 Workflow 안의 `Sonamu.getContext()`로 읽습니다.
 
 **타입**: `(defaultContext) => Context | Promise<Context>`
 
-```typescript
-export default defineConfig({
-  tasks: {
-    contextProvider: (defaultContext) => {
-      return {
-        ...defaultContext,
-        ip: "127.0.0.1",
-      };
-    },
-  },
-});
-```
+**defaultContext 필드**:
 
-**defaultContext 포함 필드**:
+| 필드                    | Workflow에서의 값                       |
+| ----------------------- | --------------------------------------- |
+| `transport`             | `"http"`                                |
+| `request`, `reply`      | 접근하면 오류를 던지는 getter           |
+| `headers`               | 빈 객체                                 |
+| `createSSE`             | 아무 데도 전송하지 않는 SSE 팩토리      |
+| `naiteStore`            | 실행마다 새로 만든 Naite 스토어         |
+| `locale`                | 빈 문자열                               |
+| `user`, `session`       | `null`                                  |
 
-- `reply` - Fastify reply 객체 (null in worker)
-- `request` - Fastify request 객체 (null in worker)
-- `headers` - 요청 헤더
-- `createSSE` - SSE 스트림 생성
-- `naiteStore` - Naite 로깅 스토어
+<Warning>
+  `...defaultContext`처럼 스프레드로 복사하면 `request`와 `reply` getter가 호출되어 오류가 납니다. 필드를 추가할 때는 `Object.assign(defaultContext, { ... })`을 사용하세요. 추가한 필드는 `ContextExtend`에 선언해야 타입이 맞습니다.
+</Warning>
 
 ### 커스텀 Context
 
 ```typescript
 export default defineConfig({
   tasks: {
-    contextProvider: (defaultContext) => {
-      return {
-        ...defaultContext,
+    contextProvider: (defaultContext) =>
+      Object.assign(defaultContext, {
         ip: "worker",
         config: {
           apiUrl: process.env.API_URL,
         },
-        logger: console,
-      };
-    },
+      }),
   },
 });
 ```
 
-<Warning>
-  Worker Context에서는 `request`와 `reply`가 `null`입니다. HTTP 관련 기능은 사용할 수 없습니다.
-</Warning>
-
-## 기본 예시
-
-### 단일 Worker (개발)
-
-```typescript
-import { defineConfig } from "sonamu";
-
-export default defineConfig({
-  tasks: {
-    enableWorker: process.env.NODE_ENV === "production",
-    workerOptions: {
-      concurrency: 1,
-      usePubSub: false, // 단일 Worker
-      listenDelay: 500,
-    },
-    contextProvider: (defaultContext) => ({
-      ...defaultContext,
-      ip: "127.0.0.1",
-    }),
-  },
-});
-```
-
-### 다중 Worker (프로덕션)
-
-```typescript
-import { defineConfig } from "sonamu";
-
-export default defineConfig({
-  tasks: {
-    enableWorker: true,
-    workerOptions: {
-      concurrency: 5,
-      usePubSub: true, // PostgreSQL LISTEN/NOTIFY로 분산
-      listenDelay: 500,
-    },
-    contextProvider: (defaultContext) => ({
-      ...defaultContext,
-      ip: "worker",
-    }),
-  },
-});
-```
-
-## 실전 예시
-
-### 환경별 설정
-
-```typescript
-import { defineConfig } from "sonamu";
-
-const isDev = process.env.NODE_ENV === "development";
-const isProd = process.env.NODE_ENV === "production";
-
-export default defineConfig({
-  tasks: {
-    // 개발: Worker 없음 (메인 프로세스에서 처리)
-    // 프로덕션: Worker 활성화
-    enableWorker: isProd,
-
-    workerOptions: {
-      concurrency: isProd ? 5 : 1,
-      usePubSub: isProd,
-      listenDelay: isDev ? 100 : 500, // 개발: 빠른 응답
-    },
-
-    contextProvider: (defaultContext) => ({
-      ...defaultContext,
-      ip: isProd ? "worker" : "127.0.0.1",
-    }),
-  },
-});
-```
-
-### 고부하 워크플로우
+### 비동기 초기화
 
 ```typescript
 export default defineConfig({
   tasks: {
-    enableWorker: true,
-    workerOptions: {
-      concurrency: 10, // 동시에 10개 작업
-      usePubSub: true, // 다중 Worker 지원
-      listenDelay: 1000, // 1초 간격
-    },
-    contextProvider: (defaultContext) => ({
-      ...defaultContext,
-      ip: "worker",
-      logger: {
-        info: (msg) => console.log(`[Worker] ${msg}`),
-        error: (msg) => console.error(`[Worker Error] ${msg}`),
-      },
-    }),
-  },
-});
-```
-
-### 커스텀 Context
-
-```typescript
-export default defineConfig({
-  tasks: {
-    enableWorker: true,
-    workerOptions: {
-      concurrency: 3,
-      usePubSub: true,
-      listenDelay: 500,
-    },
     contextProvider: async (defaultContext) => {
-      // 비동기 초기화
       const config = await loadConfig();
 
-      return {
-        ...defaultContext,
+      return Object.assign(defaultContext, {
         ip: "worker",
         config,
         services: {
           email: new EmailService(),
           notification: new NotificationService(),
         },
-      };
+      });
     },
   },
 });
 ```
+
+## 시작 시 검증
+
+설정 오류는 Worker를 띄우기 전에 드러납니다.
+
+- **초기화할 때**: `namespaceId`, 큐 이름, `concurrency`, 환경변수 값, `worker.queues`와 `SONAMU_WORKER_QUEUES`의 큐 참조를 검사합니다.
+- **워크플로를 등록할 때**: 서버 시작과 개발 서버의 HMR에서 모든 워크플로 정의를 먼저 검사합니다. 아래 중 하나라도 있으면 등록을 하나도 바꾸지 않고 오류를 던지므로, HMR에서는 이전에 등록된 상태가 유지됩니다.
+  - `tasks.queues`에 없는 큐를 쓰는 워크플로
+  - 잘못된 Cron 표현식
+  - 한 워크플로 정의 안에서 겹치는 스케줄 이름. `name`을 생략한 스케줄은 `<워크플로 이름>[<cron 표현식>]`이 이름이 되므로, 같은 표현식을 두 번 쓰려면 `name`을 지정합니다.
+  - 이름과 버전이 같은 워크플로 정의가 둘 이상(다른 파일 포함)
+
+## 설정 예시
+
+### 단일 서버
+
+API 서버 하나가 모든 큐를 처리하고 정기 실행도 등록합니다.
+
+```typescript
+export default defineConfig({
+  tasks: {
+    queues: {
+      default: { concurrency: 2 },
+    },
+    worker: { enabled: true },
+    contextProvider: (defaultContext) => defaultContext,
+  },
+});
+```
+
+### 역할 분리
+
+공통 설정은 같게 두고, 프로세스마다 환경변수로 역할만 바꿉니다.
+
+```typescript
+export default defineConfig({
+  tasks: {
+    queues: {
+      default: { concurrency: 5 },
+      ai: { concurrency: 2 },
+    },
+    contextProvider: (defaultContext) => Object.assign(defaultContext, { ip: "worker" }),
+  },
+});
+```
+
+```bash
+# API 서버: 실행 등록만 함
+SONAMU_WORKER_ENABLED=false SONAMU_SCHEDULER_ENABLED=false pnpm sonamu start
+
+# default 큐 Worker
+SONAMU_WORKER_ENABLED=true SONAMU_WORKER_QUEUES=default SONAMU_SCHEDULER_ENABLED=false pnpm tasks
+
+# AI 큐 Worker
+SONAMU_WORKER_ENABLED=true SONAMU_WORKER_QUEUES=ai SONAMU_SCHEDULER_ENABLED=false pnpm tasks
+
+# 스케줄러 전용
+SONAMU_WORKER_ENABLED=false SONAMU_SCHEDULER_ENABLED=true pnpm tasks
+```
+
+`pnpm tasks`는 `Sonamu.startTasks()`를 호출하는 진입점입니다. 만드는 방법은 [Worker 설정의 실행 진입점](/ko/advanced-features/workflows/worker-setup#실행-진입점)을 참고하세요.
 
 ## Workflow 사용
 
@@ -380,80 +362,15 @@ await Sonamu.workflows.run({ name: "send_welcome_email", version: null }, { user
 
 → [Workflow 사용법](/ko/advanced-features/workflows/workflow-decorator)
 
-## Worker 실행
-
-### 개발 환경
-
-개발 환경에서는 `enableWorker: false`로 두고 메인 프로세스에서 처리:
-
-```bash
-pnpm dev
-```
-
-### 프로덕션 환경
-
-Worker 전용 프로세스를 별도로 실행:
-
-```bash
-# API 서버
-pnpm start
-
-# Worker 프로세스 (별도 터미널)
-pnpm start:worker
-```
-
-**package.json**:
-
-```json
-{
-  "scripts": {
-    "start": "node dist/server.js",
-    "start:worker": "ENABLE_WORKER=true node dist/worker.js"
-  }
-}
-```
-
-### 다중 Worker
-
-여러 Worker를 실행하여 처리량 증가:
-
-```bash
-# Worker 1
-ENABLE_WORKER=true node dist/worker.js
-
-# Worker 2
-ENABLE_WORKER=true node dist/worker.js
-
-# Worker 3
-ENABLE_WORKER=true node dist/worker.js
-```
-
-<Tip>PM2나 Docker를 사용하면 여러 Worker를 쉽게 관리할 수 있습니다.</Tip>
-
-## Pub/Sub 동작 방식
-
-`usePubSub: true`(기본값)일 때, Worker는 PostgreSQL의 내장 `LISTEN`/`NOTIFY` 메커니즘을 사용하여 새 작업 알림을 수신합니다. 별도의 메시지 브로커(Redis 등)가 필요하지 않으며, 이미 구성된 데이터베이스 연결을 그대로 활용합니다.
-
-```typescript
-export default defineConfig({
-  tasks: {
-    enableWorker: true,
-    workerOptions: {
-      usePubSub: true, // PostgreSQL LISTEN/NOTIFY 사용 (기본값)
-    },
-  },
-});
-```
-
 ## 주의사항
 
 ### 1. Worker Context 제한
 
 ```typescript
-// ❌ 나쁜 예: Worker에서 HTTP 응답 시도
+// ❌ 나쁜 예: Workflow에서 HTTP 응답 시도
 export const processData = workflow({ name: "process_data" }, async () => {
   const ctx = Sonamu.getContext();
-  ctx.reply.send({ done: true }); // Worker에서는 null!
+  ctx.reply.send({ done: true }); // reply 접근 시 오류
 });
 
 // ✅ 좋은 예: 결과를 DB에 저장
@@ -463,27 +380,21 @@ export const processData = workflow({ name: "process_data" }, async () => {
 });
 ```
 
-### 2. enableWorker 설정
+### 2. 큐를 소비하는 Worker 필요
 
-```typescript
-// ❌ 나쁜 예: 프로덕션에서 Worker 없음
-enableWorker: false; // 모든 작업이 메인 프로세스에서!
-
-// ✅ 좋은 예: 환경별로 다르게
-enableWorker: process.env.NODE_ENV === "production";
-```
+Worker가 꺼져 있으면 실행은 메인 프로세스에서 대신 처리되지 않고 대기 상태로 남습니다. 각 큐를 소비하는 Worker가 하나 이상 실행 중인지 확인하세요.
 
 ### 3. concurrency 과다 설정
 
 ```typescript
 // ❌ 나쁜 예: 너무 높은 동시성
-workerOptions: {
-  concurrency: 100,  // CPU와 메모리 부족 위험
+queues: {
+  default: { concurrency: 100 }, // CPU, 메모리, DB 연결 부족 위험
 }
 
-// ✅ 좋은 예: 적절한 수준
-workerOptions: {
-  concurrency: 5,  // 서버 리소스에 맞게
+// ✅ 좋은 예: 서버 리소스에 맞게
+queues: {
+  default: { concurrency: 5 },
 }
 ```
 
@@ -491,6 +402,7 @@ workerOptions: {
 
 Task 설정을 완료했다면:
 
+- [Worker 설정](/ko/advanced-features/workflows/worker-setup) - 배포 구성과 운영 배포 순서
 - [workflows](/ko/advanced-features/workflows/workflow-decorator) - Workflow 정의하기
 - [steps](/ko/advanced-features/workflows/steps) - Step으로 작업 분리
 - [error-handling](/ko/advanced-features/workflows/error-handling) - 에러 처리 및 재시도

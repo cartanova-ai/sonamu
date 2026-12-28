@@ -7,6 +7,11 @@ export interface WorkflowSpec<Input, Output, RawInput> {
   readonly name: string;
   /** The version of the workflow. */
   readonly version?: string;
+  /**
+   * 실행을 배정할 큐 이름입니다. 지정하지 않으면 "default" 큐를 사용합니다.
+   * 실행 행은 생성 시점의 큐를 유지하므로 재시도나 sleep 복귀 후에도 같은 큐에서 처리됩니다.
+   */
+  readonly queue?: string;
   /** The schema used to validate inputs. */
   readonly schema?: StandardSchemaV1<RawInput, Input>;
   /** The retry policy for the workflow. */

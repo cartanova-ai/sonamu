@@ -87,6 +87,7 @@ export default {
   "menu.fileUploadTest": "파일 업로드 테스트",
   "menu.home": "홈",
   "menu.selectTest": "Select 테스트",
+  "menu.workflows": "워크플로 테스트",
   "menu.project": "프로젝트 관리",
   "menu.tag": "태그 관리",
   "menu.auditLog": "감사 로그",

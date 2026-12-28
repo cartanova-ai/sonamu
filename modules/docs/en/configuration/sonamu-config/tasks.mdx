@@ -1,9 +1,9 @@
 ---
-title: "Tasks"
-description: "Workflow and background job settings"
+title: "Task"
+description: "Workflow queue, worker, and scheduler settings"
 ---
 
-Sonamu provides a Workflow system for handling asynchronous background jobs. You can separate long-running tasks to the background to improve API response times and distribute work across Worker processes.
+Sonamu provides a Workflow system that stores run state in PostgreSQL. You can move slow work into background runs, split workers by queue, and enqueue scheduled runs. This page is the reference for the `tasks` settings. For deployment layouts and the production rollout, see [Worker Setup](/en/advanced-features/workflows/worker-setup).
 
 ## Basic Structure
 
@@ -12,73 +12,156 @@ import { defineConfig } from "sonamu";
 
 export default defineConfig({
   tasks: {
-    enableWorker: true,
+    queues: {
+      default: { concurrency: 2 },
+      ai: { concurrency: 2 },
+    },
+    worker: {
+      enabled: true,
+      queues: ["default", "ai"],
+    },
+    scheduler: {
+      enabled: true,
+      deduplicate: true,
+    },
     workerOptions: {
-      concurrency: 1,
       usePubSub: true,
       listenDelay: 500,
     },
-    contextProvider: (defaultContext) => ({
-      ...defaultContext,
-      ip: "127.0.0.1",
-    }),
+    contextProvider: (defaultContext) => defaultContext,
   },
   // ...
 });
 ```
 
+| Option                      | Type                                  | Default                                  |
+| --------------------------- | ------------------------------------- | ---------------------------------------- |
+| `namespaceId`               | `string`                              | `@sonamu-kit/tasks` default namespace    |
+| `queues`                    | `Record<string, { concurrency }>`     | Only the `default` queue                 |
+| `worker.enabled`            | `boolean`                             | See [Precedence](#precedence)            |
+| `worker.queues`             | `string[]`                            | All defined queues                       |
+| `scheduler.enabled`         | `boolean`                             | Follows the effective worker setting     |
+| `scheduler.deduplicate`     | `boolean`                             | `true`                                   |
+| `enableWorker`              | `boolean`                             | Used only when `worker.enabled` is unset |
+| `workerOptions.concurrency` | `number`                              | CPU core count - 1 (at least `1`)        |
+| `workerOptions.usePubSub`   | `boolean`                             | `true`                                   |
+| `workerOptions.listenDelay` | `number` (ms)                         | `500`                                    |
+| `contextProvider`           | `(defaultContext) => Context \| Promise<Context>` | Required                    |
+
+## namespaceId
+
+The namespace that partitions runs. Only processes sharing the value exchange runs, and Sonamu UI shows only runs in the server process's namespace.
+
+```typescript
+tasks: {
+  namespaceId: "billing",
+  // ...
+}
+```
+
+An empty string or a value with surrounding whitespace fails initialization. When omitted, the `@sonamu-kit/tasks` default namespace is used. If you change the value in production, new processes do not claim runs left in the previous namespace.
+
+## queues
+
+Per-process concurrency for each queue.
+
+```typescript
+tasks: {
+  queues: {
+    default: { concurrency: 2 },
+    ai: { concurrency: 2 },
+    notification: { concurrency: 5 },
+  },
+}
+```
+
+- The `default` queue always exists. Without `queues.default`, its concurrency is `workerOptions.concurrency`, or CPU core count - 1 (at least 1).
+- Queue names cannot be empty or have surrounding whitespace. `concurrency` must be a positive integer. Violations fail initialization.
+- A workflow picks its queue with `workflow({ queue: "ai" })` and defaults to `default`. A workflow that names a queue missing from `tasks.queues` fails at startup.
+- Concurrency caps a single process. Three processes with `ai` concurrency 2 run up to six `ai` runs at once.
+
+For queue usage and the rules workers follow when claiming runs, see [Queues in Worker Setup](/en/advanced-features/workflows/worker-setup#queues).
+
+## worker
+
+The worker role of this process.
+
+```typescript
+tasks: {
+  worker: {
+    enabled: true,
+    queues: ["default", "notification"],
+  },
+}
+```
+
+- `enabled`: whether this process runs a worker. When omitted, see [Precedence](#precedence).
+- `queues`: queues this process consumes. When omitted, it consumes every queue defined in `tasks.queues`. An empty array or an undefined queue name fails initialization. Ignored when the worker is off.
+
+Each queue gets its own worker, so a full queue does not block runs in other queues.
+
+## scheduler
+
+The role that enqueues runs on the cron schedules declared in `schedules`.
+
+```typescript
+tasks: {
+  scheduler: {
+    enabled: true,
+    deduplicate: true,
+  },
+}
+```
+
+- `enabled`: when omitted, follows the effective worker setting. A worker-enabled process also runs the scheduler unless you turn it off.
+- `deduplicate`: with `true` (the default), one run remains per occurrence however many processes run the scheduler. With `false`, every scheduler-enabled process creates its own run per occurrence.
+
+Cron jobs are registered only after the API server starts listening or after `Sonamu.startTasks()`. For details, see [Scheduler in Worker Setup](/en/advanced-features/workflows/worker-setup#scheduler).
+
 ## enableWorker
 
-Determines whether to enable the Worker process.
+The legacy worker switch. Ignored when `worker.enabled` is set. In new configurations, use `worker.enabled` or the `SONAMU_WORKER_ENABLED` environment variable.
 
-**Type**: `boolean` (optional)
+## Precedence
 
-**Default**: `true` when the process runs with `NODE_TYPE=daemon`, otherwise `false`
+Each value uses the first source defined in this list.
 
-```typescript
-export default defineConfig({
-  tasks: {
-    enableWorker: true, // Enable Worker
-  },
-});
-```
+| Value                     | Precedence                                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------------------- |
+| Worker enabled            | `SONAMU_WORKER_ENABLED` > `tasks.worker.enabled` > `tasks.enableWorker` > entry point default        |
+| Consumed queues           | `SONAMU_WORKER_QUEUES` > `tasks.worker.queues` > every queue defined in `tasks.queues`              |
+| Scheduler enabled         | `SONAMU_SCHEDULER_ENABLED` > `tasks.scheduler.enabled` > effective worker setting                   |
+| `default` queue concurrency | `tasks.queues.default.concurrency` > `workerOptions.concurrency` > CPU core count - 1 (at least 1) |
 
-**What is a Worker?**
+Entry point defaults apply only when the `tasks` section exists.
 
-- Processes tasks in a separate process
-- No impact on main API server
-- Can run multiple Workers for distributed processing
+| Situation                                        | API server                                          | `Sonamu.startTasks()`                     |
+| ------------------------------------------------ | --------------------------------------------------- | ----------------------------------------- |
+| `tasks` present, no role settings or env vars    | Worker and scheduler on only when `NODE_TYPE=daemon` | Worker and scheduler both on              |
+| `tasks` absent, no env vars                      | Worker and scheduler both off                       | Throws because both roles are off         |
 
-<Tip>
-  In production environments, we recommend setting `enableWorker: true` and running a dedicated
-  Worker process.
-</Tip>
+Because defaults differ by entry point, set `SONAMU_WORKER_ENABLED` and `SONAMU_SCHEDULER_ENABLED` explicitly on every deployed process.
 
-### Control via Environment Variable
+## Environment Variables
 
-```typescript
-export default defineConfig({
-  tasks: {
-    enableWorker: !["true", "1"].includes(process.env.DISABLE_WORKER ?? "false"),
-  },
-});
-```
+Keep shared settings in `sonamu.config.ts` and change each process's roles and queues with environment variables. Environment variables take precedence over the config file.
 
-**.env**:
+| Variable                   | Value                                                                    |
+| -------------------------- | ------------------------------------------------------------------------ |
+| `SONAMU_WORKER_ENABLED`    | `true`, `1`, `yes`, `on` or `false`, `0`, `no`, `off` (case-insensitive) |
+| `SONAMU_SCHEDULER_ENABLED` | Same as `SONAMU_WORKER_ENABLED`                                          |
+| `SONAMU_WORKER_QUEUES`     | Comma-separated queue names, for example `default,notification`         |
 
 ```bash
-# Disable Worker (development)
-DISABLE_WORKER=true
-
-# Enable Worker (production)
-DISABLE_WORKER=false
+# A worker process that handles only the ai queue
+SONAMU_WORKER_ENABLED=true SONAMU_WORKER_QUEUES=ai SONAMU_SCHEDULER_ENABLED=false pnpm tasks
 ```
+
+An empty value counts as unset. Any other value, an empty queue name, or an undefined queue name fails initialization. `SONAMU_WORKER_QUEUES` is read only in worker-enabled processes.
 
 ## workerOptions
 
-Configures how the Worker operates.
-
-**Type**: `WorkflowOptions` (optional)
+Options shared by the workers of every queue.
 
 ```typescript
 type WorkflowOptions = {
@@ -90,263 +173,162 @@ type WorkflowOptions = {
 
 ### concurrency
 
-The number of tasks the Worker will process simultaneously.
+Concurrency of the `default` queue when `tasks.queues.default` is absent. It does not apply to other queues. Existing projects without queue settings keep using this value.
 
-**Type**: `number`
+**Default**: CPU core count - 1 (at least `1`). A value that is not a positive integer fails initialization.
 
-**Default**: CPU core count - 1 (at least `1`)
+**Recommended Values**:
 
-```typescript
-export default defineConfig({
-  tasks: {
-    workerOptions: {
-      concurrency: 1, // Process 1 task at a time
-    },
-  },
-});
-```
-
-**Recommended values**:
-
-- `1` - Simple tasks, sequential processing required
+- `1` - Simple tasks requiring sequential processing
 - `2-5` - General background tasks
-- `10+` - Lightweight I/O-bound tasks
+- `10+` - Lightweight I/O-intensive tasks
 
 <Note>
-  Higher `concurrency` processes more tasks simultaneously but increases CPU and memory usage.
+  Higher concurrency processes more runs at once but uses more CPU, memory, and PostgreSQL connections.
 </Note>
 
 ### usePubSub
 
-Uses Pub/Sub for distributing work among multiple Workers.
-
-**Type**: `boolean`
+Whether to receive new-run notifications through PostgreSQL `LISTEN`/`NOTIFY`.
 
 **Default**: `true`
 
-```typescript
-export default defineConfig({
-  tasks: {
-    workerOptions: {
-      usePubSub: true, // Use PostgreSQL LISTEN/NOTIFY
-    },
-  },
-});
-```
-
-**Behavior**:
-
-- `false`: Each Worker polls independently
-- `true`: New task notifications propagated instantly via PostgreSQL LISTEN/NOTIFY
+- `true`: on a new-run notification, the worker makes one extra claim attempt after `listenDelay`. Ordinary polling continues. If the `LISTEN` connection drops, it reconnects automatically; notifications sent while disconnected are not replayed, but queued runs are still found by polling.
+- `false`: the worker claims runs by polling only.
 
 <Tip>
-  Pub/Sub uses PostgreSQL's built-in LISTEN/NOTIFY mechanism, so no additional infrastructure (e.g.,
-  Redis) is required. It leverages the existing database connection.
+  Pub/Sub uses built-in PostgreSQL features, so no extra infrastructure such as Redis is required.
 </Tip>
 
 ### listenDelay
 
-The interval (in milliseconds) for checking tasks.
+Time (ms) the worker waits after a Pub/Sub notification before claiming. It is not the polling interval.
 
-**Type**: `number` (ms)
-
-**Default**: `500` (0.5 seconds)
-
-```typescript
-export default defineConfig({
-  tasks: {
-    workerOptions: {
-      listenDelay: 500, // Check every 0.5 seconds
-    },
-  },
-});
-```
-
-**Recommended values**:
-
-- `100-500ms` - Tasks requiring fast response
-- `500-1000ms` - General background tasks
-- `1000-5000ms` - Non-urgent tasks
+**Default**: `500`
 
 ## contextProvider
 
-Creates the Context for tasks running in the Worker.
+Creates the Workflow Context for each run. Required when you use the `tasks` section. Read the returned Context inside a workflow with `Sonamu.getContext()`.
 
 **Type**: `(defaultContext) => Context | Promise<Context>`
 
-```typescript
-export default defineConfig({
-  tasks: {
-    contextProvider: (defaultContext) => {
-      return {
-        ...defaultContext,
-        ip: "127.0.0.1",
-      };
-    },
-  },
-});
-```
+**defaultContext fields**:
 
-**defaultContext includes**:
+| Field                   | Value in a workflow                       |
+| ----------------------- | ----------------------------------------- |
+| `transport`             | `"http"`                                  |
+| `request`, `reply`      | Getters that throw when accessed          |
+| `headers`               | Empty object                              |
+| `createSSE`             | SSE factory that sends nothing            |
+| `naiteStore`            | A new Naite store for each run            |
+| `locale`                | Empty string                              |
+| `user`, `session`       | `null`                                    |
 
-- `reply` - Fastify reply object (null in worker)
-- `request` - Fastify request object (null in worker)
-- `headers` - Request headers
-- `createSSE` - SSE stream creator
-- `naiteStore` - Naite logging store
+<Warning>
+  Spreading `...defaultContext` calls the `request` and `reply` getters and throws. To add fields, use `Object.assign(defaultContext, { ... })`. Declare added fields in `ContextExtend` to keep types correct.
+</Warning>
 
 ### Custom Context
 
 ```typescript
 export default defineConfig({
   tasks: {
-    contextProvider: (defaultContext) => {
-      return {
-        ...defaultContext,
+    contextProvider: (defaultContext) =>
+      Object.assign(defaultContext, {
         ip: "worker",
         config: {
           apiUrl: process.env.API_URL,
         },
-        logger: console,
-      };
-    },
+      }),
   },
 });
 ```
 
-<Warning>
-  In Worker Context, `request` and `reply` are `null`. HTTP-related features cannot be used.
-</Warning>
-
-## Basic Examples
-
-### Single Worker (Development)
-
-```typescript
-import { defineConfig } from "sonamu";
-
-export default defineConfig({
-  tasks: {
-    enableWorker: process.env.NODE_ENV === "production",
-    workerOptions: {
-      concurrency: 1,
-      usePubSub: false, // Single Worker
-      listenDelay: 500,
-    },
-    contextProvider: (defaultContext) => ({
-      ...defaultContext,
-      ip: "127.0.0.1",
-    }),
-  },
-});
-```
-
-### Multiple Workers (Production)
-
-```typescript
-import { defineConfig } from "sonamu";
-
-export default defineConfig({
-  tasks: {
-    enableWorker: true,
-    workerOptions: {
-      concurrency: 5,
-      usePubSub: true, // Distribute via PostgreSQL LISTEN/NOTIFY
-      listenDelay: 500,
-    },
-    contextProvider: (defaultContext) => ({
-      ...defaultContext,
-      ip: "worker",
-    }),
-  },
-});
-```
-
-## Practical Examples
-
-### Environment-based Configuration
-
-```typescript
-import { defineConfig } from "sonamu";
-
-const isDev = process.env.NODE_ENV === "development";
-const isProd = process.env.NODE_ENV === "production";
-
-export default defineConfig({
-  tasks: {
-    // Development: No Worker (process in main)
-    // Production: Enable Worker
-    enableWorker: isProd,
-
-    workerOptions: {
-      concurrency: isProd ? 5 : 1,
-      usePubSub: isProd,
-      listenDelay: isDev ? 100 : 500, // Development: fast response
-    },
-
-    contextProvider: (defaultContext) => ({
-      ...defaultContext,
-      ip: isProd ? "worker" : "127.0.0.1",
-    }),
-  },
-});
-```
-
-### High-Load Workflow
+### Async Initialization
 
 ```typescript
 export default defineConfig({
   tasks: {
-    enableWorker: true,
-    workerOptions: {
-      concurrency: 10, // 10 concurrent tasks
-      usePubSub: true, // Multiple Worker support
-      listenDelay: 1000, // 1 second interval
-    },
-    contextProvider: (defaultContext) => ({
-      ...defaultContext,
-      ip: "worker",
-      logger: {
-        info: (msg) => console.log(`[Worker] ${msg}`),
-        error: (msg) => console.error(`[Worker Error] ${msg}`),
-      },
-    }),
-  },
-});
-```
-
-### Custom Context
-
-```typescript
-export default defineConfig({
-  tasks: {
-    enableWorker: true,
-    workerOptions: {
-      concurrency: 3,
-      usePubSub: true,
-      listenDelay: 500,
-    },
     contextProvider: async (defaultContext) => {
-      // Async initialization
       const config = await loadConfig();
 
-      return {
-        ...defaultContext,
+      return Object.assign(defaultContext, {
         ip: "worker",
         config,
         services: {
           email: new EmailService(),
           notification: new NotificationService(),
         },
-      };
+      });
     },
   },
 });
 ```
 
+## Startup Validation
+
+Configuration errors surface before any worker starts.
+
+- **At initialization**: checks `namespaceId`, queue names, `concurrency`, environment variable values, and queue references in `worker.queues` and `SONAMU_WORKER_QUEUES`.
+- **At workflow registration**: on server start and on dev server HMR, every workflow definition is checked first. If any of the following exists, nothing is re-registered and an error is thrown, so HMR keeps the previously registered state.
+  - A workflow that uses a queue missing from `tasks.queues`
+  - An invalid cron expression
+  - Duplicate schedule names within one workflow definition. A schedule without `name` is named `<workflow name>[<cron expression>]`, so set `name` to use the same expression twice.
+  - Two or more workflow definitions with the same name and version, including across files
+
+## Configuration Examples
+
+### Single Server
+
+One API server handles every queue and enqueues scheduled runs.
+
+```typescript
+export default defineConfig({
+  tasks: {
+    queues: {
+      default: { concurrency: 2 },
+    },
+    worker: { enabled: true },
+    contextProvider: (defaultContext) => defaultContext,
+  },
+});
+```
+
+### Split Roles
+
+Keep the shared settings identical and change only the roles per process with environment variables.
+
+```typescript
+export default defineConfig({
+  tasks: {
+    queues: {
+      default: { concurrency: 5 },
+      ai: { concurrency: 2 },
+    },
+    contextProvider: (defaultContext) => Object.assign(defaultContext, { ip: "worker" }),
+  },
+});
+```
+
+```bash
+# API server: only enqueues runs
+SONAMU_WORKER_ENABLED=false SONAMU_SCHEDULER_ENABLED=false pnpm sonamu start
+
+# default queue worker
+SONAMU_WORKER_ENABLED=true SONAMU_WORKER_QUEUES=default SONAMU_SCHEDULER_ENABLED=false pnpm tasks
+
+# ai queue worker
+SONAMU_WORKER_ENABLED=true SONAMU_WORKER_QUEUES=ai SONAMU_SCHEDULER_ENABLED=false pnpm tasks
+
+# Scheduler only
+SONAMU_WORKER_ENABLED=false SONAMU_SCHEDULER_ENABLED=true pnpm tasks
+```
+
+`pnpm tasks` is an entry point that calls `Sonamu.startTasks()`. To create one, see [Entry Points in Worker Setup](/en/advanced-features/workflows/worker-setup#entry-points).
+
 ## Using Workflows
 
-After tasks configuration, define background jobs with the `workflow()` function.
+After configuring tasks, define background tasks with the `workflow()` function.
 
 ```typescript
 import { workflow } from "sonamu";
@@ -374,116 +356,45 @@ export const sendWelcomeEmail = workflow(
 ```typescript
 import { Sonamu } from "sonamu";
 
-// Runs in background
+// Execute in background
 await Sonamu.workflows.run({ name: "send_welcome_email", version: null }, { userId: 123 });
 ```
 
 → [Workflow Usage](/en/advanced-features/workflows/workflow-decorator)
-
-## Running Workers
-
-### Development Environment
-
-In development, keep `enableWorker: false` and process in main:
-
-```bash
-pnpm dev
-```
-
-### Production Environment
-
-Run a dedicated Worker process:
-
-```bash
-# API server
-pnpm start
-
-# Worker process (separate terminal)
-pnpm start:worker
-```
-
-**package.json**:
-
-```json
-{
-  "scripts": {
-    "start": "node dist/server.js",
-    "start:worker": "ENABLE_WORKER=true node dist/worker.js"
-  }
-}
-```
-
-### Multiple Workers
-
-Run multiple Workers to increase throughput:
-
-```bash
-# Worker 1
-ENABLE_WORKER=true node dist/worker.js
-
-# Worker 2
-ENABLE_WORKER=true node dist/worker.js
-
-# Worker 3
-ENABLE_WORKER=true node dist/worker.js
-```
-
-<Tip>Using PM2 or Docker makes it easy to manage multiple Workers.</Tip>
-
-## Pub/Sub Behavior
-
-When `usePubSub: true` (the default), the Worker receives new task notifications using PostgreSQL's built-in `LISTEN`/`NOTIFY` mechanism. No separate message broker (e.g., Redis) is required — it leverages the existing database connection.
-
-```typescript
-export default defineConfig({
-  tasks: {
-    enableWorker: true,
-    workerOptions: {
-      usePubSub: true, // Use PostgreSQL LISTEN/NOTIFY (default)
-    },
-  },
-});
-```
 
 ## Cautions
 
 ### 1. Worker Context Limitations
 
 ```typescript
-// ❌ Bad: Trying HTTP response in Worker
+// ❌ Bad: attempting an HTTP response in a workflow
 export const processData = workflow({ name: "process_data" }, async () => {
   const ctx = Sonamu.getContext();
-  ctx.reply.send({ done: true }); // null in Worker!
+  ctx.reply.send({ done: true }); // Accessing reply throws
 });
 
-// ✅ Good: Save results to DB
+// ✅ Good: save results to the DB
 export const processData = workflow({ name: "process_data" }, async () => {
   const result = await heavyProcessing();
   await ResultModel.save({ data: result });
 });
 ```
 
-### 2. enableWorker Setting
+### 2. A Worker Must Consume Each Queue
+
+When no worker runs, the main process does not execute runs in its place; they stay pending. Make sure at least one worker consumes each queue.
+
+### 3. Excessive Concurrency
 
 ```typescript
-// ❌ Bad: No Worker in production
-enableWorker: false; // All tasks run in main process!
-
-// ✅ Good: Different per environment
-enableWorker: process.env.NODE_ENV === "production";
-```
-
-### 3. Excessive concurrency
-
-```typescript
-// ❌ Bad: Too high concurrency
-workerOptions: {
-  concurrency: 100,  // Risk of CPU and memory shortage
+// ❌ Bad: concurrency too high
+queues: {
+  default: { concurrency: 100 }, // Risk of running out of CPU, memory, and DB connections
 }
 
-// ✅ Good: Appropriate level
-workerOptions: {
-  concurrency: 5,  // Match server resources
+// ✅ Good: sized to server resources
+queues: {
+  default: { concurrency: 5 },
 }
 ```
 
@@ -491,6 +402,7 @@ workerOptions: {
 
 After completing Task configuration:
 
-- [workflows](/en/advanced-features/workflows/workflow-decorator) - Defining Workflows
-- [steps](/en/advanced-features/workflows/steps) - Separating work into Steps
+- [Worker Setup](/en/advanced-features/workflows/worker-setup) - Deployment layouts and production rollout
+- [workflows](/en/advanced-features/workflows/workflow-decorator) - Define Workflows
+- [steps](/en/advanced-features/workflows/steps) - Separate work with Steps
 - [error-handling](/en/advanced-features/workflows/error-handling) - Error handling and retries

@@ -3,12 +3,13 @@ title: "Tasks Tab"
 description: "Monitor and manage workflow execution"
 ---
 
-The Tasks tab provides **functionality to monitor and manage workflow execution status**. You can view registered workflow definitions, track running workflows, and cancel executions when needed.
+The Tasks tab provides **functionality to monitor and manage workflow execution status**. You can view registered workflow definitions, track running workflows, filter execution history by queue and status, and pause, resume, or cancel runs.
 
 <Info>
   The Tasks tab integrates with the
   [@sonamu-kit/tasks](https://github.com/ping-alive/sonamu/tree/master/modules/tasks) module. If no
-  workflows are defined, an empty screen will be displayed.
+  workflows are defined, an empty screen will be displayed. Execution history shows only runs in the
+  server process's `tasks.namespaceId`.
 </Info>
 
 ## Screen Layout
@@ -17,15 +18,17 @@ The Tasks tab consists of three main sections:
 
 ### 1. Active Workflows
 
-This section is only displayed when there are currently running workflows.
+This section is only displayed when there are runs in the `PENDING`, `RUNNING`, `SLEEPING`, or `PAUSED` state.
 
-| Information       | Description                             |
-| ----------------- | --------------------------------------- |
-| **Workflow Name** | Click to navigate to detail view        |
-| **Status**        | One of `PENDING`, `RUNNING`, `SLEEPING` |
-| **Step Progress** | Timeline of executed steps so far       |
-| **Elapsed Time**  | Real-time updating elapsed time         |
-| **Cancel Button** | Cancel the running workflow             |
+| Information                | Description                                                        |
+| -------------------------- | ------------------------------------------------------------------ |
+| **Workflow Name**          | Click to navigate to detail view                                   |
+| **Status**                 | One of `PENDING`, `RUNNING`, `SLEEPING`, `PAUSED`                  |
+| **Queue Badge**            | Queue the run is assigned to. Click to filter the history by it    |
+| **Step Progress**          | Timeline of executed steps so far                                  |
+| **Elapsed Time**           | Real-time updating elapsed time                                    |
+| **Pause, Resume Buttons**  | Pause appears on runs not `PAUSED`; Resume appears on `PAUSED` runs |
+| **Cancel Button**          | Cancel the running workflow                                        |
 
 <Warning>
   Workflow cancellation may not take effect immediately. It will be cancelled after the currently
@@ -34,29 +37,52 @@ This section is only displayed when there are currently running workflows.
 
 ### 2. Workflow Definitions
 
-Displays a list of all workflows defined in the project.
+Displays every workflow registered in the server process.
 
-| Column           | Description                                              |
-| ---------------- | -------------------------------------------------------- |
-| **Workflow**     | Workflow name                                            |
-| **Version**      | Workflow version (`(unversioned)` if none)               |
-| **Schedule**     | Schedule defined by cron expression (if any)             |
-| **Retry Policy** | Max attempts, initial interval, backoff multiplier, etc. |
+| Column           | Description                                                             |
+| ---------------- | ----------------------------------------------------------------------- |
+| **Workflow**     | Workflow name                                                           |
+| **Version**      | Workflow version (`(unversioned)` if none)                              |
+| **Queue**        | Queue badge of the workflow (`default` if unset). Click to filter by it |
+| **Schedule**     | Schedule name and cron expression (if any)                              |
+| **Retry Policy** | Max attempts, initial interval, backoff multiplier, etc.                |
 
 ### 3. Workflow Runs
 
 Displays all workflow execution history in chronological order.
 
-| Column       | Description                                                          |
-| ------------ | -------------------------------------------------------------------- |
-| **Workflow** | Click to navigate to detail view                                     |
-| **Version**  | Version of the executed workflow                                     |
-| **Status**   | `PENDING`, `RUNNING`, `SLEEPING`, `SUCCEEDED`, `FAILED`, `CANCELLED` |
-| **Attempts** | Retry count                                                          |
-| **Created**  | Time when workflow was created                                       |
-| **Started**  | Time when execution actually started                                 |
-| **Finished** | Time when execution completed                                        |
-| **Duration** | Time from start to finish                                            |
+| Column       | Description                                                                  |
+| ------------ | ---------------------------------------------------------------------------- |
+| **Workflow** | Click to navigate to detail view                                             |
+| **Version**  | Version of the executed workflow                                             |
+| **Queue**    | Queue badge stored when the run was created. Click to filter by it           |
+| **Status**   | `PENDING`, `RUNNING`, `SLEEPING`, `PAUSED`, `COMPLETED`, `FAILED`, `CANCELED` |
+| **Attempts** | Retry count                                                                  |
+| **Created**  | Time when workflow was created                                               |
+| **Started**  | Time when execution actually started                                         |
+| **Finished** | Time when execution completed                                                |
+| **Duration** | Time from start to finish                                                    |
+
+## Filters
+
+The filters above the history narrow the list. Changing a filter reloads from the first page. While any filter is active, a **Reset** button appears and clears every filter.
+
+| Filter             | Behavior                                   |
+| ------------------ | ------------------------------------------ |
+| **Status**         | Select several statuses at once            |
+| **Workflow**       | Select one registered workflow name        |
+| **Queue**          | Show only runs whose queue matches exactly |
+| **Start, End Date** | Range of run creation time                |
+
+### Queue Filter
+
+Type a queue name or pick an autocomplete suggestion.
+
+- Suggestions are `default`, the queues of registered workflows, the queues of runs on the current page, and the applied filter value.
+- You can enter a queue that is not suggested. Use this to look up past runs in a queue after a workflow moved to another queue or the queue was removed.
+- Typing alone does not query. The value applies when you press **Enter**, click outside the input (blur), pick a suggestion, or clear the input.
+- Surrounding whitespace is trimmed before applying. An empty value shows every queue.
+- Clicking any queue badge on the screen also applies that queue as the filter.
 
 ## Workflow Detail View
 
@@ -68,8 +94,9 @@ The top of the detail view displays the following information:
 
 - **Workflow name** and **ID**
 - **Current status** (color-coded by status)
-- **Version**, **attempt count**, **created/started/finished time**, **duration**
+- **Version**, **queue**, **attempt count**, **created/started/finished time**, **duration**
 - **Worker ID**, **Namespace**
+- **Pause**, **Resume**, and **Cancel** buttons depending on the status
 
 ### Input/Output
 
@@ -109,9 +136,10 @@ Cursor-based pagination is applied when there are many execution records. Use th
 | `PENDING`   | Yellow | Waiting to execute     |
 | `RUNNING`   | Blue   | Currently executing    |
 | `SLEEPING`  | Purple | Executing sleep Step   |
-| `SUCCEEDED` | Green  | Completed successfully |
+| `PAUSED`    | Orange | Paused                 |
+| `COMPLETED` | Green  | Completed successfully |
 | `FAILED`    | Red    | Failed                 |
-| `CANCELLED` | Gray   | Cancelled by user      |
+| `CANCELED`  | Gray   | Cancelled by user      |
 
 ## Related Documentation
 
@@ -125,5 +153,8 @@ Cursor-based pagination is applied when there are many execution records. Use th
     href="/en/advanced-features/workflows/steps"
   >
     How to write workflows
+  </Card>
+  <Card title="Worker Setup" icon="gear" href="/en/advanced-features/workflows/worker-setup">
+    Configure queues, workers, and schedulers
   </Card>
 </CardGroup>

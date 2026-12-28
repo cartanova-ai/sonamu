@@ -414,6 +414,66 @@ export namespace TagService {
       url: `/api/tag/runWorkflow`,
     });
   }
+
+  export async function workflowStatus(): Promise<{
+    queues: { name: string; concurrency: number }[];
+    worker: { enabled: boolean; queues: string[] };
+    scheduler: { enabled: boolean; deduplicate: boolean };
+    definitions: {
+      id: string;
+      name: string;
+      version: string | null;
+      queue: string;
+      schedules: { name: string; expression: string }[];
+    }[];
+  }> {
+    return fetch({
+      method: "GET",
+      url: `/api/tag/workflowStatus`,
+    });
+  }
+
+  export const workflowStatusQueryOptions = () =>
+    queryOptions({
+      queryKey: ["Tag", "workflowStatus"],
+      queryFn: () => workflowStatus(),
+    });
+
+  export const useWorkflowStatus = (options?: { enabled?: boolean }) =>
+    useRefreshable(
+      useQuery({
+        ...workflowStatusQueryOptions(),
+        ...options,
+      }),
+    );
+
+  export async function runSingleWorkflow(
+    workflowName: string,
+    version: string | null = null,
+    queue?: string,
+    label?: string,
+    delayMs?: number,
+  ): Promise<{ id: string; workflowName: string; version: string | null; queue: string }> {
+    return fetch({
+      method: "POST",
+      url: `/api/tag/runSingleWorkflow`,
+      data: { workflowName, version, queue, label, delayMs },
+    });
+  }
+
+  export async function runQueueDemo(
+    aiCount: number = 3,
+    notificationCount: number = 3,
+    aiDelayMs: number = 3000,
+  ): Promise<{
+    runs: { id: string; workflowName: string; version: string | null; queue: string }[];
+  }> {
+    return fetch({
+      method: "POST",
+      url: `/api/tag/runQueueDemo`,
+      data: { aiCount, notificationCount, aiDelayMs },
+    });
+  }
 }
 
 export namespace SyncFixtureSubService {

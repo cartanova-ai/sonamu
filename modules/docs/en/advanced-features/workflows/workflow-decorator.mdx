@@ -206,6 +206,21 @@ export const sendWelcomeEmail = workflow(
   the code** to complete. Verify all executions are completed before deleting old version code.
 </Warning>
 
+## Queues
+
+Put long-running workflows on a separate queue so they do not take execution slots from other queues. Omitting `queue` uses the `default` queue.
+
+```typescript
+export const summarizeDocument = workflow(
+  { name: "summarize_document", queue: "ai" },
+  async ({ input, step }) => {
+    // Slow work such as an LLM call
+  },
+);
+```
+
+Define every queue other than `default` in `tasks.queues`, and run a worker that consumes it. See [Worker Setup](/en/advanced-features/workflows/worker-setup#queues).
+
 ## Scheduling
 
 Using Cron expressions, you can **automatically run Workflows on a schedule**. Use this for daily report generation, periodic data backups, and more.
@@ -260,6 +275,11 @@ export const dailyReport = workflow(
   Providing a function for the `input` parameter allows you to dynamically generate **data at
   execution time**.
 </Tip>
+
+<Info>
+  Schedules are registered only in scheduler-enabled processes. By default, one run is created per occurrence even
+  when several processes run the scheduler. See [Scheduler](/en/advanced-features/workflows/worker-setup#scheduler).
+</Info>
 
 ### Multiple Schedules
 
@@ -550,11 +570,7 @@ export async function handleExternalApiRecovery() {
 <Warning>
 **Workflow Best Practices**:
 
-1. **Worker Required**: A Worker process must be running to execute Workflows.
-
-   ```bash
-   pnpm worker
-   ```
+1. **Worker Required**: A worker consuming the workflow's queue must be running. Otherwise the run stays pending. See [Worker Setup](/en/advanced-features/workflows/worker-setup).
 
 2. **Divide into Steps**: Split long tasks into multiple Steps. On failure, you don't need to re-run everything.
 

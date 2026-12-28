@@ -45,7 +45,7 @@ import { TagListParams, TagSaveParams } from "./tag/tag.types";
 import { TelemetryQueryParams } from "./telemetry/telemetry.types";
 import { UserListParams, UserSaveParams } from "./user/user.types";
 
-export const fingerprint = "e95ad0c6a41839db50e5a343ccc763879708fc784b0e4c27a3f00a70b6f74f0e";
+export const fingerprint = "bdb27bc5368435cf31b7693a2811a6c90d14ec26e868418f69795f5c880f9fcc";
 export const routeIds = {
   '["AuditEventModel","del","POST","/auditEvent/del"]':
     "167a3b99f09bee1d82f7dff5188522d7d10cc77f541484728120dd644a884e6f",
@@ -165,10 +165,16 @@ export const routeIds = {
     "5f0ea045f1204ded14d9fe917f1ebfbcc0e2bb2a1f4bc0cba2fbf31d4c311c8c",
   '["TagModel","findMany","GET","/tag/findMany"]':
     "3ab81e94719adb6eee665ff27265c584360371d18bd25294c9b56ff6c7b40abb",
+  '["TagModel","runQueueDemo","POST","/tag/runQueueDemo"]':
+    "93d01c4288c10fa956525f655c37d1ef65e1fca86528465b030cf1c4f5f5caab",
+  '["TagModel","runSingleWorkflow","POST","/tag/runSingleWorkflow"]':
+    "bbfec4788b95df5b085c4c4b8f47c9f02dd79d97a2d25e4b8c75d4708bf9ffcc",
   '["TagModel","runWorkflow","POST","/tag/runWorkflow"]':
     "45526a22b484fa4d4c9353f226c99ebde47f381998c031950c0ce379dbc69957",
   '["TagModel","save","POST","/tag/save"]':
     "13f5251ef10b1812e13298ce82446e8685b3c3d9d4ed32db4663c8a7374b26d3",
+  '["TagModel","workflowStatus","GET","/tag/workflowStatus"]':
+    "5c507443c6d1301176fdb3492d6ef86b32454d294eab450be601a4f482ed372b",
   '["TelemetryFrame","getSnapshot","GET","/telemetry/getSnapshot"]':
     "b2c2b9110f91b40eb964084979958c6c643c7e8fdf7a485061041406f4c59459",
   '["UserModel","del","POST","/user/del"]':
@@ -1428,6 +1434,53 @@ export const validator_3ab81e94719adb6eee665ff27265c584360371d18bd25294c9b56ff6c
     ),
   ),
 );
+export const validator_93d01c4288c10fa956525f655c37d1ef65e1fca86528465b030cf1c4f5f5caab = compile(
+  fastifyCaster(
+    getZodObjectFromApi(
+      {
+        modelName: "TagModel",
+        methodName: "runQueueDemo",
+        path: "/tag/runQueueDemo",
+        options: { httpMethod: "POST" },
+        typeParameters: [],
+        parameters: [
+          { name: "aiCount", type: "number", optional: true, defaultDef: "3" },
+          { name: "notificationCount", type: "number", optional: true, defaultDef: "3" },
+          { name: "aiDelayMs", type: "number", optional: true, defaultDef: "3000" },
+        ],
+        returnType: "unknown",
+      },
+      { ...types },
+    ),
+  ),
+);
+export const validator_bbfec4788b95df5b085c4c4b8f47c9f02dd79d97a2d25e4b8c75d4708bf9ffcc = compile(
+  fastifyCaster(
+    getZodObjectFromApi(
+      {
+        modelName: "TagModel",
+        methodName: "runSingleWorkflow",
+        path: "/tag/runSingleWorkflow",
+        options: { httpMethod: "POST" },
+        typeParameters: [],
+        parameters: [
+          { name: "workflowName", type: "string", optional: false },
+          {
+            name: "version",
+            type: { t: "union", types: ["string", "null"] },
+            optional: true,
+            defaultDef: "null",
+          },
+          { name: "queue", type: "string", optional: true },
+          { name: "label", type: "string", optional: true },
+          { name: "delayMs", type: "number", optional: true },
+        ],
+        returnType: "unknown",
+      },
+      { ...types },
+    ),
+  ),
+);
 export const validator_45526a22b484fa4d4c9353f226c99ebde47f381998c031950c0ce379dbc69957 = compile(
   fastifyCaster(
     getZodObjectFromApi(
@@ -1460,6 +1513,22 @@ export const validator_13f5251ef10b1812e13298ce82446e8685b3c3d9d4ed32db4663c8a73
             optional: false,
           },
         ],
+        returnType: "unknown",
+      },
+      { ...types },
+    ),
+  ),
+);
+export const validator_5c507443c6d1301176fdb3492d6ef86b32454d294eab450be601a4f482ed372b = compile(
+  fastifyCaster(
+    getZodObjectFromApi(
+      {
+        modelName: "TagModel",
+        methodName: "workflowStatus",
+        path: "/tag/workflowStatus",
+        options: { httpMethod: "GET" },
+        typeParameters: [],
+        parameters: [],
         returnType: "unknown",
       },
       { ...types },
@@ -1837,12 +1906,24 @@ export const validators = new Map([
     validator_3ab81e94719adb6eee665ff27265c584360371d18bd25294c9b56ff6c7b40abb,
   ],
   [
+    '["TagModel","runQueueDemo","POST","/tag/runQueueDemo"]',
+    validator_93d01c4288c10fa956525f655c37d1ef65e1fca86528465b030cf1c4f5f5caab,
+  ],
+  [
+    '["TagModel","runSingleWorkflow","POST","/tag/runSingleWorkflow"]',
+    validator_bbfec4788b95df5b085c4c4b8f47c9f02dd79d97a2d25e4b8c75d4708bf9ffcc,
+  ],
+  [
     '["TagModel","runWorkflow","POST","/tag/runWorkflow"]',
     validator_45526a22b484fa4d4c9353f226c99ebde47f381998c031950c0ce379dbc69957,
   ],
   [
     '["TagModel","save","POST","/tag/save"]',
     validator_13f5251ef10b1812e13298ce82446e8685b3c3d9d4ed32db4663c8a7374b26d3,
+  ],
+  [
+    '["TagModel","workflowStatus","GET","/tag/workflowStatus"]',
+    validator_5c507443c6d1301176fdb3492d6ef86b32454d294eab450be601a4f482ed372b,
   ],
   [
     '["TelemetryFrame","getSnapshot","GET","/telemetry/getSnapshot"]',

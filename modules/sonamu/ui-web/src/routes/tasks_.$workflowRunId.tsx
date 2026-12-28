@@ -22,7 +22,7 @@ import { useSonamuContext } from "../contexts/sonamu-provider";
 import { useLocale } from "../i18n";
 import { SonamuUIService } from "../services/sonamu-ui.service";
 import { defaultCatch } from "../services/sonamu.shared";
-import { formatDateTime, formatDuration, STATUS_STYLES } from "../utils/tasks";
+import { formatDateTime, formatDuration, QUEUE_BADGE_STYLE, STATUS_STYLES } from "../utils/tasks";
 
 export const Route = createFileRoute("/tasks_/$workflowRunId")({
   component: WorkflowRunDetailPage,
@@ -186,6 +186,10 @@ function WorkflowRunDetailPage() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 p-4 bg-gray-50 rounded-md text-sm">
           <div>
             <span className="text-gray-500">{SD("tasks.version")}:</span> {run.version ?? "-"}
+          </div>
+          <div>
+            <span className="text-gray-500">{SD("tasks.queue")}:</span>{" "}
+            <span className={QUEUE_BADGE_STYLE}>{run.queue}</span>
           </div>
           <div>
             <span className="text-gray-500">{SD("tasks.attempts")}:</span> {run.attempts}

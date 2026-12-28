@@ -50,27 +50,32 @@ export const processOrder = workflow(
 
 ## 설정 (sonamu.config.ts)
 
-워크플로우는 상태를 메인 PostgreSQL 데이터베이스(`w` preset)에 저장하므로 별도 연결 설정이 필요 없습니다. Worker는 `tasks`에서 설정합니다:
+워크플로우는 상태를 메인 PostgreSQL 데이터베이스(`w` preset)에 저장하므로 별도 연결 설정이 필요 없습니다. 큐, Worker, 스케줄러는 `tasks`에서 설정합니다:
 
 ```typescript
 import { defineConfig } from "sonamu";
 
 export default defineConfig({
   tasks: {
-    enableWorker: true, // 기본값: NODE_TYPE=daemon일 때만 true
+    queues: {
+      default: { concurrency: 2 }, // 생략 시 workerOptions.concurrency
+      ai: { concurrency: 2 }, // 큐별 프로세스당 동시성
+    },
+    worker: { enabled: true }, // 기본값: NODE_TYPE=daemon일 때만 true. queues 생략 시 모든 큐 소비
+    scheduler: { enabled: true }, // 기본값: worker 설정을 따름. deduplicate 기본값 true
     workerOptions: {
       concurrency: 4, // 기본값: CPU 코어 수 - 1
       usePubSub: true, // PostgreSQL LISTEN/NOTIFY 사용
       listenDelay: 500,
     },
-    // 워크플로우 안에서 쓸 Context
-    contextProvider: (defaultContext) => ({
-      ...defaultContext,
-    }),
+    // 워크플로우 안에서 쓸 Context. 확장할 때는 스프레드 대신 Object.assign(defaultContext, ...) 사용
+    contextProvider: (defaultContext) => defaultContext,
   },
   // ...
 });
 ```
+
+환경변수 `SONAMU_WORKER_ENABLED`, `SONAMU_WORKER_QUEUES`, `SONAMU_SCHEDULER_ENABLED`가 설정 파일보다 우선합니다. HTTP 서버 없이 Worker나 스케줄러만 실행하려면 `Sonamu.startTasks()`를 사용합니다. 기본값, 배포 구성, 운영 배포 순서는 [Worker 설정](/ko/advanced-features/workflows/worker-setup)을 참고하세요.
 
 ## 옵션
 
@@ -154,6 +159,23 @@ export const processOrder = workflow(
 );
 ```
 
+### queue
+
+실행을 배정할 큐를 지정합니다.
+
+**기본값:** `"default"`
+
+```typescript
+export const summarizeDocument = workflow(
+  { name: "summarize_document", queue: "ai" },
+  async ({ input }) => {
+    /* ... */
+  },
+);
+```
+
+큐는 실행을 만들 때 저장되며 재시도와 재개 후에도 바뀌지 않습니다. 정기 실행과 `queue`를 명시하지 않은 `Sonamu.workflows.run()`은 이 큐를 사용합니다. `default`가 아닌 큐는 `tasks.queues`에 정의해야 하며, 정의되지 않은 큐는 시작할 때 오류가 납니다.
+
 ### schedules
 
 Cron 표현식으로 스케줄을 정의합니다.
@@ -208,6 +230,8 @@ export const weeklyBackup = workflow(
 0 9 * * 1-5  - 평일 오전 9시
 */5 * * * *  - 5분마다
 ```
+
+스케줄은 스케줄러가 켜진 프로세스에서만 등록되고, 시간대는 `api.timezone`을 따릅니다. `scheduler.deduplicate`가 `true`(기본값)이면 여러 프로세스가 스케줄러를 켜도 회차당 실행은 한 건입니다.
 
 ## 워크플로우 함수
 

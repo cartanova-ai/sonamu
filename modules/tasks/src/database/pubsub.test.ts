@@ -9,29 +9,39 @@ import { type OnSubscribed } from "./pubsub";
 
 describe("PostgresPubSub", () => {
   let knexInstance: Knex;
+  // 테스트마다 만든 LISTEN 연결을 닫아 raw 연결이 남지 않게 합니다.
+  let pubsubs: PostgresPubSub[];
+
+  async function createPubSub() {
+    const pubsub = await PostgresPubSub.create(knexInstance);
+    pubsubs.push(pubsub);
+    return pubsub;
+  }
 
   beforeEach(async () => {
     knexInstance = knex(KNEX_GLOBAL_CONFIG);
+    pubsubs = [];
   });
 
   afterEach(async () => {
+    await Promise.all(pubsubs.map((pubsub) => pubsub.destroy()));
     await knexInstance.destroy();
   });
 
   it("should create a new pubsub and connect to the database", async () => {
-    const pubsub = await PostgresPubSub.create(knexInstance);
+    const pubsub = await createPubSub();
     expect(pubsub.destroyed).toBe(false);
   });
 
   it("should destroy the pubsub and close the connection", async () => {
-    const pubsub = await PostgresPubSub.create(knexInstance);
+    const pubsub = await createPubSub();
     expect(pubsub.destroyed).toBe(false);
     await pubsub.destroy();
     expect(pubsub.destroyed).toBe(true);
   });
 
   it("should not add the same pubsub multiple times", async () => {
-    const pubsub = await PostgresPubSub.create(knexInstance);
+    const pubsub = await createPubSub();
     const results: Result<string | null>[] = [];
     const callback: OnSubscribed = async (result) => {
       results.push(result);
@@ -48,7 +58,7 @@ describe("PostgresPubSub", () => {
   });
 
   it("should route notifications to the correct pubsubs by channel", async () => {
-    const pubsub = await PostgresPubSub.create(knexInstance);
+    const pubsub = await createPubSub();
     const results1: Result<string | null>[] = [];
     const results2: Result<string | null>[] = [];
 
@@ -75,7 +85,7 @@ describe("PostgresPubSub", () => {
   });
 
   it("should payload be null if the payload is empty string", async () => {
-    const pubsub = await PostgresPubSub.create(knexInstance);
+    const pubsub = await createPubSub();
     const results: Result<string | null>[] = [];
     const callback: OnSubscribed = async (result) => {
       results.push(result);

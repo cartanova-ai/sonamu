@@ -47,6 +47,7 @@ export function testBackend<BackendType extends Backend>(
           id: "", // -
           workflowName: randomUUID(),
           version: randomUUID(),
+          queue: "default",
           status: "pending",
           idempotencyKey: randomUUID(),
           config: { key: "val" },

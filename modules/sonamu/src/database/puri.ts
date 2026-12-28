@@ -1,6 +1,7 @@
 /* oxlint-disable @typescript-eslint/no-explicit-any */ // Puri는 다양한 타입을 사용하고 있습니다.
 
 import assert from "assert";
+import { createHash } from "node:crypto";
 
 import chalk from "chalk";
 import inflection from "inflection";
@@ -362,6 +363,37 @@ function hydrateSelectResult(
   return Array.isArray(result) ? result.map(hydrateRow) : hydrateRow(result);
 }
 
+/**
+ * SQL 별칭입니다. PostgreSQL 식별자 한도(63바이트)를 넘는 이름만 앞 54바이트 + `_` + sha256 앞 8자로 줄입니다.
+ * 앞부분은 UTF-8 글자 경계에서 자릅니다.
+ */
+function toSqlAlias(name: string): string {
+  if (Buffer.byteLength(name) <= 63) {
+    return name;
+  }
+  let bytes = 0;
+  let end = 0;
+  for (const char of name) {
+    bytes += Buffer.byteLength(char);
+    if (bytes > 54) {
+      break;
+    }
+    end += char.length;
+  }
+  return `${name.slice(0, end)}_${createHash("sha256").update(name).digest("hex").slice(0, 8)}`;
+}
+
+/**
+ * `조인별칭.칼럼`의 조인 별칭을 SQL 별칭으로 바꿉니다. Raw처럼 문자열이 아닌 값은 그대로 둡니다.
+ */
+function toSqlColumn<T>(column: T): T | string {
+  if (!isStringValue(column) || !column.includes(".")) {
+    return column;
+  }
+  const dot = column.lastIndexOf(".");
+  return `${toSqlAlias(column.slice(0, dot))}${column.slice(dot)}`;
+}
+
 export class Puri<TSchema, TTables extends object, TResult> {
   private knexQuery: Knex.QueryBuilder;
   private tableSpec: TableSpec | null = null;
@@ -694,7 +726,12 @@ export class Puri<TSchema, TTables extends object, TResult> {
     ]);
   }
 
-  // SELECT (overwrite)
+  /**
+   * SELECT (덮어쓰기). 중첩 객체는 `a__b__c` 별칭으로 펼쳐 select하고 결과를 중첩 객체로 접습니다.
+   * 펼친 별칭이 PostgreSQL 63바이트 한도를 넘으면 SQL에는 해시 별칭(`앞부분_해시8`)으로 나갑니다.
+   * 그 긴 이름을 쿼리 안(orderBy·groupBy·where·having·pluck, 서브쿼리 바깥의 `sq.키`)에서 부르거나
+   * rawQuery()로 실행해 결과 키를 읽는 것은 지원하지 않습니다.
+   */
   select<TSelect extends StringExpressionSelect>(
     selectObj: TSelect,
   ): Puri<TSchema, TTables, StringExpressionSelectResult<TSelect>>;
@@ -717,7 +754,7 @@ export class Puri<TSchema, TTables extends object, TResult> {
       } else {
         // 일반 컬럼인 경우
         // SAFETY: 쿼리 빌더의 제네릭 계약과 선행 검증이 이 타입을 보장합니다.
-        const columnPath = columnOrFunction as string;
+        const columnPath = toSqlColumn(columnOrFunction as string);
         if (alias === columnPath) {
           // alias와 컬럼명이 같으면 alias 생략
           selectClauses.push(columnPath);
@@ -750,18 +787,27 @@ export class Puri<TSchema, TTables extends object, TResult> {
         yield* this.flattenSelectEntries(value, fieldPath);
       } else {
         if (fieldPath.length > 1) {
-          this.nestedSelectPaths.set(fullKey, fieldPath);
+          // 63바이트를 넘는 펼친 별칭은 PostgreSQL이 잘라 결과 키가 어긋나므로 해시 별칭으로 select하고, 경로로 접습니다.
+          const alias = toSqlAlias(fullKey);
+          const taken = this.nestedSelectPaths.get(alias);
+          if (alias !== fullKey && taken !== undefined && taken.join("__") !== fullKey) {
+            throw new Error(
+              `"${taken.join("__")}" and "${fullKey}" shorten to the same SQL alias "${alias}"`,
+            );
+          }
+          this.nestedSelectPaths.set(alias, fieldPath);
           this.nestedSelectSources.set(
-            fullKey,
+            alias,
             isStringValue(value) && value.includes(".")
               ? value.slice(0, value.lastIndexOf("."))
               : null,
           );
+          yield [alias, value];
         } else {
           this.nestedSelectPaths.delete(fullKey);
           this.nestedSelectSources.delete(fullKey);
+          yield [fullKey, value];
         }
-        yield [fullKey, value];
       }
     }
   }
@@ -787,7 +833,7 @@ export class Puri<TSchema, TTables extends object, TResult> {
         );
       } else {
         // SAFETY: 쿼리 빌더의 제네릭 계약과 선행 검증이 이 타입을 보장합니다.
-        const columnPath = columnOrFunction as string;
+        const columnPath = toSqlColumn(columnOrFunction as string);
         if (alias === columnPath) {
           selectClauses.push(columnPath);
         } else {
@@ -994,6 +1040,10 @@ export class Puri<TSchema, TTables extends object, TResult> {
     return this["__ensureJoin"]("leftJoin", tableNameOrSpec, left, right);
   }
 
+  /**
+   * 63바이트를 넘는 조인 별칭은 SQL에 해시 별칭으로 나가고, ON의 두 칼럼과 select 칼럼도 같이 따라갑니다.
+   * 그 긴 별칭을 where·orderBy·groupBy·SQL 식·ON 콜백·raw SQL에서 부르는 것은 지원하지 않습니다.
+   */
   __commonJoin(joinType: "join" | "leftJoin", tableNameOrSpec: any, ...args: any[]): this {
     const registration = this.createJoinRegistration(joinType, tableNameOrSpec, args);
     this.assertCorrelationAvailable(registration);
@@ -1010,7 +1060,7 @@ export class Puri<TSchema, TTables extends object, TResult> {
         });
       } else {
         // join("posts", left, right)
-        const [left, right] = args;
+        const [left, right] = args.map(toSqlColumn);
         this.knexQuery[joinType](tableName, left, right);
       }
     } else if (isObjectValue(tableNameOrSpec)) {
@@ -1020,7 +1070,8 @@ export class Puri<TSchema, TTables extends object, TResult> {
         throw new Error("Table spec must have exactly one entry");
       }
       assert(entries[0]);
-      const [[alias, spec]] = entries;
+      const [[name, spec]] = entries;
+      const alias = toSqlAlias(name);
 
       if (isStringValue(spec)) {
         // 테이블: join({ p: "posts" }, ...)
@@ -1032,7 +1083,7 @@ export class Puri<TSchema, TTables extends object, TResult> {
           });
         } else {
           // Simple
-          const [left, right] = args;
+          const [left, right] = args.map(toSqlColumn);
           this.knexQuery[joinType]({ [alias]: spec }, left, right);
         }
       } else if (spec instanceof Puri) {
@@ -1045,7 +1096,7 @@ export class Puri<TSchema, TTables extends object, TResult> {
           });
         } else {
           // Simple
-          const [left, right] = args;
+          const [left, right] = args.map(toSqlColumn);
           this.knexQuery[joinType](spec.rawQuery().as(alias), left, right);
         }
       } else {

@@ -6,13 +6,30 @@ import { type WorkflowRun } from "./core/workflow";
 import { type OnSubscribed } from "./database/pubsub";
 
 export const DEFAULT_NAMESPACE_ID = "default";
+/** 큐를 지정하지 않은 실행과 기존 실행 행이 속하는 큐 이름입니다. */
+export const DEFAULT_QUEUE = "default";
+
+/**
+ * claimWorkflowRun()이 가져갈 수 있는 워크플로 이름과 버전의 정확한 쌍입니다.
+ * version이 null이면 버전 없는 실행만 일치합니다.
+ */
+export interface ClaimableWorkflow {
+  name: string;
+  version: string | null;
+}
 
 /**
  * Backend is the interface for backend providers to implement.
  */
 export interface Backend {
-  // Listen for events on a channel
-  subscribe(callback: OnSubscribed): Promise<void>;
+  /**
+   * 실행 알림을 구독합니다.
+   * 구독 해제 함수를 반환하는 백엔드는 이 콜백만 떼어내는 동기적이고 멱등인 함수를 돌려줍니다.
+   * 해제를 지원하지 않는 기존 백엔드는 void를 반환할 수 있습니다.
+   * @param callback - 알림을 받을 콜백
+   * @returns 구독 해제 함수 또는 void
+   */
+  subscribe(callback: OnSubscribed): Promise<void | (() => void)>;
   publish(payload?: string): Promise<void>;
 
   // Workflow Runs
@@ -50,6 +67,13 @@ export interface CreateWorkflowRunParams {
   availableAt: Date | null; // null = immediately
   deadlineAt: Date | null; // null = no deadline
   retryPolicy?: SerializableRetryPolicy;
+  /** 실행을 소비할 큐입니다. 생략하면 DEFAULT_QUEUE를 사용합니다. */
+  queue?: string;
+  /**
+   * 정기 실행 회차의 중복 방지 키입니다. 같은 namespace에서 같은 키로 다시 생성하면
+   * 새 행을 만들지 않고 기존 행을 반환합니다. 수동 실행에는 지정하지 않습니다.
+   */
+  scheduleKey?: string;
 }
 
 export interface GetWorkflowRunParams {
@@ -59,6 +83,7 @@ export interface GetWorkflowRunParams {
 export interface ListWorkflowRunsParams extends PaginationOptions {
   status?: string[];
   workflowName?: string;
+  queue?: string;
   createdAfter?: Date;
   createdBefore?: Date;
 }
@@ -66,6 +91,12 @@ export interface ListWorkflowRunsParams extends PaginationOptions {
 export interface ClaimWorkflowRunParams {
   workerId: string;
   leaseDurationMs: number;
+  /** 가져올 큐입니다. 생략하면 DEFAULT_QUEUE만 가져옵니다. */
+  queue?: string;
+  /**
+   * 가져올 수 있는 워크플로 쌍입니다. 생략하면 제한하지 않고, 빈 배열이면 아무것도 가져오지 않습니다.
+   */
+  workflows?: readonly ClaimableWorkflow[];
 }
 
 export interface ExtendWorkflowRunLeaseParams {
