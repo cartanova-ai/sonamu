@@ -1,5 +1,3 @@
-import assert from "assert";
-
 import { unique } from "radashi";
 
 import { Sonamu } from "../../api";
@@ -90,29 +88,17 @@ export class Template__generated extends Template {
     );
 
     // .types.ts의 타입을 참조하는 경우 순환참조(상호참조)가 발생하므로 타입을 가져와 인라인 처리
-    const allTypeKeys = entities.flatMap((entity) => Object.keys(entity.types));
-    const cdImportKeys = sourceCode.importKeys.filter((importKey) =>
-      allTypeKeys.includes(importKey),
-    );
-    if (cdImportKeys.length > 0) {
-      const customScalarLines = cdImportKeys.flatMap((importKey) => {
-        const entity = entities.find((candidateEntity) => candidateEntity.types[importKey]);
-        if (!entity) {
-          throw new Error(`ZodType not found ${importKey}`);
-        }
-        const zodType = entity.types[importKey];
-        assert(zodType);
-
-        return [
-          `// CustomScalar: ${importKey}`,
-          `const ${importKey} = ${zodTypeToZodCode(zodType, sourceCode.importKeys)};`,
-          `type ${importKey} = z.infer<typeof ${importKey}>`,
-          "",
-        ];
-      });
+    const customScalarCodes = this.getCustomScalarCodes(entities, sourceCode.importKeys);
+    if (customScalarCodes.size > 0) {
+      const customScalarLines = [...customScalarCodes].flatMap(([importKey, code]) => [
+        `// CustomScalar: ${importKey}`,
+        `const ${importKey} = ${code};`,
+        `type ${importKey} = z.infer<typeof ${importKey}>`,
+        "",
+      ]);
       sourceCode.lines = [...customScalarLines, ...sourceCode.lines];
       sourceCode.importKeys = unique(
-        sourceCode.importKeys.filter((importKey) => !cdImportKeys.includes(importKey)),
+        sourceCode.importKeys.filter((importKey) => !customScalarCodes.has(importKey)),
       );
     }
 
@@ -150,6 +136,21 @@ export class Template__generated extends Template {
         `import { ${sonamuImports.join(",")} } from "sonamu";`,
       ],
     };
+  }
+
+  /**
+   * import하지 않고 인라인할 타입의 Zod 코드를 타입 이름별로 반환합니다.
+   * 코드가 참조하는 내장 스키마 이름은 importKeys에 추가합니다.
+   */
+  protected getCustomScalarCodes(entities: Entity[], importKeys: string[]): Map<string, string> {
+    const codes = new Map<string, string>();
+    for (const importKey of [...importKeys]) {
+      const zodType = entities.find((entity) => entity.types[importKey])?.types[importKey];
+      if (zodType) {
+        codes.set(importKey, zodTypeToZodCode(zodType, importKeys));
+      }
+    }
+    return codes;
   }
 
   getEnumsSourceCode(entity: Entity): SourceCode | null {

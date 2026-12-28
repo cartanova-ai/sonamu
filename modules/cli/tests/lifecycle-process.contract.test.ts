@@ -66,6 +66,34 @@ describe("명령 수명주기", () => {
   );
 });
 
+describe("기본 Sonamu 초기화", () => {
+  it("sync만 스키마 생성물을 먼저 맞추는 초기화를 쓴다", async () => {
+    const { createDefaultLifecycle } = await importProduction("../src/runtime.ts");
+    const calls: string[] = [];
+    const loadFramework = async () => ({
+      Sonamu: {
+        init: vi.fn(async () => calls.push("init")),
+        initForSync: vi.fn(async ({ force }: { force: boolean }) =>
+          calls.push(`initForSync:${force}`),
+        ),
+        destroy: vi.fn(),
+      },
+      FixtureManager: { destroy: vi.fn() },
+    });
+
+    const migrate = await createDefaultLifecycle({ resources: ["sonamu"], loadFramework });
+    await migrate.init();
+    const sync = await createDefaultLifecycle({
+      resources: ["sonamu"],
+      sync: { force: true },
+      loadFramework,
+    });
+    await sync.init();
+
+    expect(calls).toEqual(["init", "initForSync:true"]);
+  });
+});
+
 class FakeChild extends EventEmitter {
   kill = vi.fn();
 }

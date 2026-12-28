@@ -290,7 +290,7 @@ export class Template__generated_sso extends Template {
    * sonamu.config.ts의 auth.user.additionalFields에서 SonamuUser 타입을 생성합니다.
    * @returns SourceCode | null - auth 설정이 없으면 null 반환
    */
-  private getAuthUserTypeSourceCode(): SourceCode | null {
+  protected getAuthUserTypeSourceCode(): SourceCode | null {
     const authConfig = Sonamu.config.server?.auth;
     if (!authConfig) {
       return null;
@@ -341,7 +341,7 @@ export class Template__generated_sso extends Template {
   /**
    * auth 설정이 있는지 확인합니다.
    */
-  private hasAuthConfig(): boolean {
+  protected hasAuthConfig(): boolean {
     return !!Sonamu.config.server?.auth;
   }
 }

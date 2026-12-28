@@ -120,7 +120,10 @@ export async function renderTemplate<T extends keyof TemplateOptions>(
   return [resolved, ...preTemplateResolved];
 }
 
-async function resolveRenderedTemplate(
+/**
+ * 렌더링 결과에 import 문과 헤더를 붙이고 포맷해 파일 하나의 경로와 코드로 만듭니다.
+ */
+export async function resolveRenderedTemplate(
   key: TemplateKey,
   result: RenderedTemplate,
 ): Promise<PathAndCode> {

@@ -40,12 +40,12 @@ export abstract class Template {
 
     for (const templateFile of templateFiles) {
       // oxlint-disable-next-line @typescript-eslint/no-explicit-any -- importMembers의 반환 타입을 명시적으로 지정할 수 없음
-      const templates = await importMembers<any>(templateFile);
-      if (
-        templates.length === 1 &&
-        isFunctionValue(templates[0].value) &&
-        templates[0].value.prototype instanceof Template
-      ) {
+      const members = await importMembers<any>(templateFile);
+      // 다른 모듈이 import하는 템플릿은 번들러가 모듈 초기화 함수도 함께 export하므로 클래스만 셉니다.
+      const templates = members.filter(
+        ({ value }) => isFunctionValue(value) && value.prototype instanceof Template,
+      );
+      if (templates.length === 1) {
         // 클래스의 인스턴스를 생성하여 등록
         const instance = new templates[0].value();
         Template.templates.set(instance.key, instance);

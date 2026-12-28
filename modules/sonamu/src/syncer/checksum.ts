@@ -34,6 +34,29 @@ export async function findChangedFilesUsingChecksums(): Promise<AbsolutePath[]> 
 }
 
 /**
+ * 마지막 싱크 이후 추가되거나 바뀐 entity.json 또는 types.ts가 있는지 확인합니다.
+ * 이런 파일이 있으면 sync가 sonamu.generated.ts를 다시 만듭니다.
+ *
+ * 설정을 읽기 전에 부르므로 Sonamu.config가 필요한 체크섬 패턴 그룹 대신 같은 범위의 패턴을 직접 씁니다.
+ */
+export async function hasChangedSchemaSources(): Promise<boolean> {
+  const savedChecksums = new Map(
+    (await getPreviousChecksums()).map((saved) => [String(saved.path), saved.checksum]),
+  );
+  const sourcePaths = await globAsync(
+    path.join(Sonamu.apiRootPath, "src/application/**/*.{entity.json,types.ts}"),
+    { exclude: GLOB_EXCLUDE },
+  );
+  const changes = await Promise.all(
+    sourcePaths.map(
+      async (sourcePath) =>
+        savedChecksums.get(sourcePath) !== (await getChecksumOfFile(sourcePath)),
+    ),
+  );
+  return changes.includes(true);
+}
+
+/**
  * 체크섬을 갱신합니다.
  * 현재 파일들의 체크섬을 계산해서 구한 다음, 체크섬 파일에 저장된 내용과 다르면 체크섬 파일을 갱신합니다.
  */

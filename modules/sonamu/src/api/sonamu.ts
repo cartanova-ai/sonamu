@@ -34,6 +34,7 @@ import {
   ensureServerEnvironment,
   getSonamuEnvironment,
   isSourceRuntime,
+  resolveSonamuEnvironment,
   readAllEnvironmentSnapshots,
 } from "../env";
 import { NotFoundException, UnauthorizedException } from "../exceptions/so-exceptions";
@@ -414,6 +415,47 @@ class SonamuClass {
     await this.init(true, false, undefined, true);
   }
 
+  /**
+   * `sonamu sync` 명령이 쓰는 초기화입니다.
+   * 코드가 아직 생성되지 않은 타입을 쓰고 있어도 불러올 수 있도록 스키마 생성물을 먼저 맞춥니다.
+   *
+   * @param options.force - true이면 바뀐 파일이 없어도 맞춥니다.
+   */
+  async initForSync({ force = false }: { force?: boolean } = {}) {
+    if (!this.isInitialized) {
+      const { findApiRootPath } = await import("../utils/utils");
+      this.apiRootPath = findApiRootPath();
+      await this.preloadSchemas({ force });
+    }
+    await this.init(false, false);
+  }
+
+  /**
+   * 이어지는 sync가 스키마 생성물을 다시 만들 상황이면, 프로젝트 코드를 불러오기 전에 먼저 맞춥니다.
+   *
+   * sync는 프로젝트 코드를 불러온 다음에 sonamu.generated.ts를 만듭니다. 그래서 새 엔티티나 enum을 코드에서
+   * 이미 import하고 있으면 불러오는 단계에서 실패해, 그 타입을 만들 sync까지 가지 못합니다.
+   * 이어서 sync를 실행하는 경로에서만 불러야 합니다.
+   */
+  private async preloadSchemas({ force = false }: { force?: boolean } = {}): Promise<void> {
+    // 설정을 읽을 때 .env의 NODE_ENV가 적용되므로, 그 뒤에 src를 불러올지를 같은 값으로 판단합니다.
+    const environment = resolveSonamuEnvironment(this.apiRootPath, "development");
+    if (!isSourceRuntime({ ...process.env, NODE_ENV: environment })) {
+      return;
+    }
+    const { hasChangedSchemaSources } = await import("../syncer/checksum");
+    if (force || (await hasChangedSchemaSources())) {
+      const { preloadSchemas } = await import("../syncer/schema-preload");
+      await preloadSchemas();
+    }
+  }
+
+  /** 초기화 마지막에 sync와 파일 감시를 시작하는 dev 서버인지 확인합니다. */
+  private async syncsAfterInit(enableSync: boolean): Promise<boolean> {
+    const { isLocal, isTest, isHotReloadServer } = await import("../utils/controller");
+    return isLocal() && !isTest() && isHotReloadServer() && enableSync;
+  }
+
   async init(
     doSilent: boolean = false,
     enableSync: boolean = true,
@@ -432,6 +474,11 @@ class SonamuClass {
     const { findApiRootPath } = await import("../utils/utils");
     this.apiRootPath = apiRootPath ?? findApiRootPath();
     const baseEnvBeforeConfigLoad = { ...process.env };
+
+    // sonamu.config.ts도 프로젝트 코드를 import하므로 설정보다 먼저 맞춥니다.
+    if (await this.syncsAfterInit(enableSync)) {
+      await this.preloadSchemas();
+    }
 
     // 설정을 로딩하는 것부터 시작
     const configStart = performance.now();
@@ -537,8 +584,7 @@ class SonamuClass {
     await TemplateManager.autoload();
     await this.syncer.autoloadSsrRoutes();
 
-    const { isLocal, isTest, isHotReloadServer } = await import("../utils/controller");
-    if (isLocal() && !isTest() && isHotReloadServer() && enableSync) {
+    if (await this.syncsAfterInit(enableSync)) {
       await this.syncer.sync();
       await this.startWatcher();
     }

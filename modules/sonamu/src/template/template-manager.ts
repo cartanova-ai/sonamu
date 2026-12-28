@@ -30,9 +30,11 @@ class TemplateManagerClass {
     for (const templateFile of templateFiles) {
       // 절대 경로로 import하면 모노레포에서는 ts-loader가 dist 대신 옆에 있는 src를 읽습니다.
       // 그러면 한 프로세스에 sonamu의 dist와 src가 섞이므로 상대 경로로 불러옵니다.
-      const templates = Object.values<unknown>(
+      const members = Object.values<unknown>(
         await import(/* @vite-ignore */ `./implementations/${path.basename(templateFile)}`),
       );
+      // 다른 모듈이 import하는 템플릿은 번들러가 모듈 초기화 함수도 함께 export하므로 클래스만 셉니다.
+      const templates = members.filter((member) => this.isTemplateClass(member));
       const [template] = templates;
       if (templates.length === 1 && this.isTemplateClass(template)) {
         const instance = new template();

@@ -429,6 +429,7 @@ export function createDefaultInteraction(
 interface FrameworkModule {
   readonly Sonamu: {
     init(initDatabase: boolean, sync: boolean): Promise<void>;
+    initForSync(options: { readonly force: boolean }): Promise<void>;
     destroy(): Promise<void>;
   };
   readonly FixtureManager: { destroy(): Promise<void> };
@@ -500,6 +501,8 @@ export function createDefaultCandidateProvider(
 
 export async function createDefaultLifecycle(options: {
   readonly resources: readonly string[];
+  /** `sonamu sync`를 실행할 때만 넘깁니다. 일반 초기화 대신 sync용 초기화를 씁니다. */
+  readonly sync?: { readonly force: boolean };
   readonly loadFramework?: () => Promise<FrameworkModule>;
 }): Promise<CliLifecycle> {
   const loadFramework =
@@ -510,8 +513,10 @@ export async function createDefaultLifecycle(options: {
     });
   const framework = await loadFramework();
   const usesFixture = options.resources.includes("fixture");
+  const { sync } = options;
   return {
-    init: () => framework.Sonamu.init(false, false),
+    init: () =>
+      sync === undefined ? framework.Sonamu.init(false, false) : framework.Sonamu.initForSync(sync),
     async destroy() {
       const errors: Error[] = [];
       if (usesFixture) {
@@ -1411,7 +1416,12 @@ export async function runSonamuCli(options: RunSonamuCliOptions = {}): Promise<R
       try {
         const lifecycle =
           resources.length > 0
-            ? (options.lifecycle ?? (await createDefaultLifecycle({ resources })))
+            ? (options.lifecycle ??
+              (await createDefaultLifecycle({
+                resources,
+                sync:
+                  parsed.command === "sync" ? { force: parsed.options.force === true } : undefined,
+              })))
             : undefined;
         let outcome:
           | { readonly ok: true; readonly data: HandlerResult; readonly exitCode: number }

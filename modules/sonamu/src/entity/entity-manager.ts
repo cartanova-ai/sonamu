@@ -49,6 +49,8 @@ function parseEntityJson(source: string) {
 class EntityManagerClass {
   private entities: Map<string, Entity> = new Map();
   public modulePaths: Map<string, string> = new Map();
+  /** types 모듈과 생성 파일이 export한 Zod 스키마 (타입 이름 → 스키마) */
+  public typeSchemas: Map<string, z.ZodType> = new Map();
   private tableSpecs: Map<string, TableSpec> = new Map();
   public isAutoloaded: boolean = false;
   // reload()가 Sonamu 초기화 없이도 같은 루트를 다시 읽도록 명시적 api root를 보존합니다.
@@ -64,6 +66,29 @@ class EntityManagerClass {
     if (isSourceRuntime()) {
       await ensureTsLoaderRegistered(apiRootPath);
     }
+
+    await this.registerEntityFiles(apiRootPath, { doSilent });
+    await this.registerNonEntityTypeModulePaths(apiRootPath);
+    await this.validateAllRegisteredSearchTextJsonSources(apiRootPath);
+
+    this.isAutoloaded = true;
+  }
+
+  /**
+   * 프로젝트 코드를 import하지 않고 entity.json만 등록합니다.
+   *
+   * types 모듈에 정의한 타입은 등록되지 않으므로 코드 생성 준비처럼 엔티티 정의만 필요할 때 씁니다.
+   * 다 쓴 뒤 clear()로 비우면 autoload()가 처음부터 다시 등록합니다.
+   */
+  async loadDefinitions(apiRootPath: string): Promise<void> {
+    this.clear();
+    await this.registerEntityFiles(apiRootPath, { importTypes: false });
+  }
+
+  private async registerEntityFiles(
+    apiRootPath: string,
+    { doSilent = false, importTypes = true }: { doSilent?: boolean; importTypes?: boolean },
+  ): Promise<void> {
     const pathPattern = path.join(apiRootPath, "/src/application/**/*.entity.json");
 
     for await (const file of glob(path.resolve(pathPattern))) {
@@ -83,15 +108,11 @@ class EntityManagerClass {
 
       await this.register(json, {
         deferSearchTextJsonSourceValidation: true,
+        importTypes,
         apiRootPath,
         source: path.relative(apiRootPath, file),
       });
     }
-
-    await this.registerNonEntityTypeModulePaths(apiRootPath);
-    await this.validateAllRegisteredSearchTextJsonSources(apiRootPath);
-
-    this.isAutoloaded = true;
   }
 
   schemaValidate<Value>(json: Value) {
@@ -99,11 +120,17 @@ class EntityManagerClass {
     return result.success ? null : result.error;
   }
 
-  async reload(doSilent: boolean = false, explicitApiRootPath?: string) {
+  /** 등록한 엔티티, 모듈 경로, 타입, 테이블 스펙을 모두 비웁니다. */
+  clear(): void {
     this.entities.clear();
     this.modulePaths.clear();
+    this.typeSchemas.clear();
     this.tableSpecs.clear();
     this.isAutoloaded = false;
+  }
+
+  async reload(doSilent: boolean = false, explicitApiRootPath?: string) {
+    this.clear();
 
     return await this.autoload(doSilent, explicitApiRootPath ?? this.explicitApiRootPath);
   }
@@ -112,6 +139,8 @@ class EntityManagerClass {
     json: EntityJson,
     options: {
       deferSearchTextJsonSourceValidation?: boolean;
+      /** false이면 types 모듈을 import하지 않습니다. */
+      importTypes?: boolean;
       apiRootPath?: string;
       /** 검증 오류 메시지에 표시할 출처(entity.json 경로) */
       source?: string;
@@ -121,7 +150,7 @@ class EntityManagerClass {
     assertEntityJsonCodegenSafe(json, options.source);
     const { Entity } = await import("./entity");
     const entity = new Entity(json);
-    await entity.registerModulePaths(options.apiRootPath);
+    await entity.registerModulePaths(options.apiRootPath, { importTypes: options.importTypes });
     if (!options.deferSearchTextJsonSourceValidation) {
       await this.validateSearchTextJsonSources(entity, options.apiRootPath);
     }
@@ -348,6 +377,7 @@ class EntityManagerClass {
       for (const { name, value } of importedMembers) {
         if (value instanceof z.ZodType) {
           this.setModulePath(name, modulePath);
+          this.typeSchemas.set(name, value);
         }
       }
     }

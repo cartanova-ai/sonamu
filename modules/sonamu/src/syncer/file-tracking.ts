@@ -24,3 +24,22 @@ export async function isLastChangedByMe(filePath: AbsolutePath): Promise<boolean
   const fileStat = await syncerFilesystem.stat(filePath);
   return fileStat.mtimeMs <= registered;
 }
+
+const preloadedSchemaPaths = new Set<AbsolutePath>();
+
+/**
+ * 프로젝트 코드를 불러오기 전에 먼저 써 둔 스키마 생성물을 등록합니다.
+ */
+export function trackPreloadedSchema(filePath: AbsolutePath): void {
+  preloadedSchemaPaths.add(filePath);
+}
+
+/**
+ * 먼저 써 둔 스키마 생성물의 경로를 꺼내고 목록을 비웁니다.
+ * 이어지는 sync 한 번만 이 파일들의 변경을 외부 수정(drift)으로 보지 않게 하기 위함입니다.
+ */
+export function takePreloadedSchemas(): ReadonlySet<AbsolutePath> {
+  const taken = new Set(preloadedSchemaPaths);
+  preloadedSchemaPaths.clear();
+  return taken;
+}

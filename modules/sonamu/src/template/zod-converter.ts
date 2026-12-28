@@ -694,6 +694,28 @@ export function zodTypeToTsTypeDef(zt: z.ZodType): string {
 }
 
 /**
+ * 정의를 아직 모르는 커스텀 타입의 자리에 넣을 Zod 코드를 만듭니다.
+ * sync가 프로젝트 코드를 불러오기 전에 쓰는 스키마 임시본에서 씁니다.
+ */
+export function placeholderTypeToZodCode(typeId: string): string {
+  return `z.unknown().meta({ SonamuType: ${JSON.stringify(typeId)} })`;
+}
+
+/**
+ * 스키마 임시본의 자리표시자이면 types 모듈에서 읽은 실제 타입을 반환합니다.
+ * 임시본을 import한 타입으로 최종 생성물을 만들 때 자리표시자가 결과에 남지 않게 합니다.
+ */
+export function resolvePlaceholderType(zodType: z.ZodUnknown): z.ZodType | undefined {
+  const typeId = getSonamuType(zodType);
+  if (typeId === undefined) {
+    return undefined;
+  }
+  const resolvedType = EntityManager.typeSchemas.get(typeId);
+  // 실제 정의도 z.unknown()이면 바꿀 것이 없습니다. 같은 표식이 달려 있으면 자기 자신을 끝없이 다시 찾습니다.
+  return resolvedType?.def.type === "unknown" ? undefined : resolvedType;
+}
+
+/**
  * Zod 타입 인스턴스를 해당하는 Zod 코드 문자열로 변환합니다.
  */
 export function zodTypeToZodCode(zt: z.ZodType, injectImportKeys: string[] = []): string {
@@ -720,8 +742,12 @@ export function zodTypeToZodCode(zt: z.ZodType, injectImportKeys: string[] = [])
       return "z.undefined()";
     case "any":
       return "z.any()";
-    case "unknown":
-      return "z.unknown()";
+    case "unknown": {
+      const resolvedType = resolvePlaceholderType(
+        /* SAFETY: 선행 Zod 종류 분기와 템플릿 입력 계약이 이 값의 타입을 보장한다. */ zt as z.ZodUnknown,
+      );
+      return resolvedType ? zodTypeToZodCode(resolvedType, injectImportKeys) : "z.unknown()";
+    }
     case "never":
       return "z.never()";
     case "nullable":

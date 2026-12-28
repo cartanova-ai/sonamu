@@ -914,8 +914,12 @@ export class Entity {
    * Entity가 노출하는 타입 이름과 모듈 경로를 EntityManager에 등록합니다.
    *
    * @param explicitApiRootPath - Sonamu 초기화 없이 등록할 때 사용할 API 루트 경로
+   * @param options.importTypes - false이면 types 모듈을 import하지 않고 entity.json에서 나온 이름만 등록합니다.
    */
-  async registerModulePaths(explicitApiRootPath?: string) {
+  async registerModulePaths(
+    explicitApiRootPath?: string,
+    { importTypes = true }: { importTypes?: boolean } = {},
+  ) {
     const basePath = `${this.names.parentFs}`;
 
     // base-scheme
@@ -936,6 +940,10 @@ export class Entity {
     // enums
     for (const enumId of Object.keys(this.enumLabels)) {
       EntityManager.setModulePath(enumId, `sonamu.generated`);
+    }
+
+    if (!importTypes) {
+      return;
     }
 
     // types

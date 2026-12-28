@@ -29,6 +29,7 @@ import { generateTemplate, renderTemplate } from "./code-generator";
 import { createEntity, delEntity } from "./entity-operations";
 import { getChecksumPatternGroup, getChecksumPatternGroupInAbsolutePath } from "./file-patterns";
 import { type FileType } from "./file-patterns";
+import { takePreloadedSchemas } from "./file-tracking";
 import { syncerFileExists, syncerFilesystem } from "./filesystem-dependencies";
 import { loadApis, loadModels, loadTypes, loadWorkflows } from "./module-loader";
 import { type LoadedApis, type LoadedModels, type LoadedTypes } from "./module-loader";
@@ -61,8 +62,14 @@ export class Syncer {
       path.join(Sonamu.apiRootPath, "sonamu.lock"),
     );
 
+    // 프로젝트 코드를 불러오기 전에 우리가 써 둔 스키마 생성물은 외부에서 바뀐 것이 아니므로 뺍니다.
+    // 아래에서 entity나 types 변경을 처리하면서 최종본으로 다시 만듭니다.
+    const preloadedSchemas = takePreloadedSchemas();
+
     // 바뀐 것이 없으면 그냥 넘어가요.
-    const changedFiles = await findChangedFilesUsingChecksums();
+    const changedFiles = (await findChangedFilesUsingChecksums()).filter(
+      (filePath) => !preloadedSchemas.has(filePath),
+    );
     if (changedFiles.length === 0) {
       if (await this.reconcileHttpValidatorRegistry()) {
         await renewChecksums();

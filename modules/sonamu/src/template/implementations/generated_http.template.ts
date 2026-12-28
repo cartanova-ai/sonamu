@@ -7,6 +7,7 @@ import { type ExtendedApi } from "../../api/decorators";
 import { Sonamu } from "../../api/sonamu";
 import { ApiParamType } from "../../types/types";
 import { Template } from "../template";
+import { resolvePlaceholderType } from "../zod-converter";
 
 type RequestDefaultValue =
   | null
@@ -602,7 +603,8 @@ export class Template__generated_http extends Template {
         name,
       );
     } else if (zodType instanceof z.ZodUnknown) {
-      return "unknown";
+      const resolvedType = resolvePlaceholderType(zodType);
+      return resolvedType ? this.zodTypeToReqDefault(resolvedType, name) : "unknown";
     } else if (zodType instanceof z.ZodUndefined) {
       // undefined 전용 파라미터는 보낼 값이 없으므로 z.unknown()으로 변환되던 때의 예시를 유지한다.
       return "unknown";
