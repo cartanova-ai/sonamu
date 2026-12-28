@@ -10,13 +10,24 @@ export function startProcessFrom(entryPath: string): () => void {
   };
 }
 
-export async function startProcessFromBuiltProject(): Promise<() => Promise<void>> {
-  const builtProjectRoot = await mkdtemp(path.join(os.tmpdir(), "sonamu-built-project-"));
-  await mkdir(path.join(builtProjectRoot, "dist"));
-  await writeFile(path.join(builtProjectRoot, "dist/sonamu.config.js"), "export default {};\n");
-  const restoreEntryPath = startProcessFrom(path.join(builtProjectRoot, "dist/index.js"));
+export function startProcessFromBuiltProject(): Promise<() => Promise<void>> {
+  return startProcessFromProject("dist/sonamu.config.js", "dist/index.js");
+}
+
+export function startProcessFromSourceProject(): Promise<() => Promise<void>> {
+  return startProcessFromProject("src/sonamu.config.ts", "src/index.ts");
+}
+
+async function startProcessFromProject(
+  configPath: string,
+  entryPath: string,
+): Promise<() => Promise<void>> {
+  const projectRoot = await mkdtemp(path.join(os.tmpdir(), "sonamu-project-"));
+  await mkdir(path.dirname(path.join(projectRoot, configPath)));
+  await writeFile(path.join(projectRoot, configPath), "export default {};\n");
+  const restoreEntryPath = startProcessFrom(path.join(projectRoot, entryPath));
   return async () => {
     restoreEntryPath();
-    await rm(builtProjectRoot, { recursive: true, force: true });
+    await rm(projectRoot, { recursive: true, force: true });
   };
 }
