@@ -15,10 +15,10 @@ import {
   SonamuFileSchema,
 } from "../types/types";
 import { type EntityIndex, type EntityJson } from "../types/types";
-import { globAsync } from "../utils/async-utils";
 import { importMembers } from "../utils/esm-utils";
 import { type AbsolutePath } from "../utils/path-utils";
 import { runtimePath } from "../utils/path-utils";
+import { findTypeModulePaths } from "../utils/type-module-paths";
 import { type Entity } from "./entity";
 import { assertEntityJsonCodegenSafe } from "./entity-codegen-safety";
 
@@ -337,15 +337,7 @@ class EntityManagerClass {
   }
 
   private async registerNonEntityTypeModulePaths(apiRootPath: string): Promise<void> {
-    const typePathsPatterns = [
-      path.join(apiRootPath, runtimePath("src/application/**/*.types.ts")),
-      path.join(apiRootPath, runtimePath("src/application/**/*.generated.ts")),
-    ];
-    const typePaths = (
-      await Promise.all(typePathsPatterns.map((pattern) => globAsync(pattern)))
-    ).flat();
-
-    for (const filePath of typePaths) {
+    for (const filePath of await findTypeModulePaths(apiRootPath)) {
       const modulePath = this.getModulePathFromTypeFilePath(filePath);
       const importedMembers = await importMembers<unknown>(filePath);
       for (const { name, value } of importedMembers) {

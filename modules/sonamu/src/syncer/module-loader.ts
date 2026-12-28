@@ -12,6 +12,7 @@ import { importMembers } from "../utils/esm-utils";
 import { runtimePath } from "../utils/path-utils";
 import { type AbsolutePath } from "../utils/path-utils";
 import { isFunctionValue, isObjectValue } from "../utils/runtime-value";
+import { findTypeModulePaths } from "../utils/type-module-paths";
 import { readApisFromFile } from "./api-parser";
 
 export type LoadedApis = ExtendedApi[];
@@ -91,16 +92,8 @@ export async function loadModels(): Promise<LoadedModels> {
  * *.types.ts와 *.generated.ts 파일들에서 Zod 스키마를 로드합니다.
  */
 export async function loadTypes(): Promise<LoadedTypes> {
-  const typePathsPatterns = [
-    path.join(Sonamu.apiRootPath, runtimePath("src/application/**/*.types.ts")),
-    path.join(Sonamu.apiRootPath, runtimePath("src/application/**/*.generated.ts")),
-  ];
-  const typePaths = (
-    await Promise.all(typePathsPatterns.map((pattern) => globAsync(pattern)))
-  ).flat();
-
   const types: LoadedTypes = {};
-  for (const filePath of typePaths) {
+  for (const filePath of await findTypeModulePaths(Sonamu.apiRootPath)) {
     const importedMembers = await importMembers<z.ZodType>(filePath);
     for (const { name, value } of importedMembers) {
       if (value instanceof z.ZodType) {
