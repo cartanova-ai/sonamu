@@ -3,6 +3,7 @@ import { type TestFunction, type TestOptions, type VitestUtils } from "vitest";
 
 import { type Context } from "../api/context";
 import { Sonamu } from "../api/sonamu";
+import { getCacheManagerRef } from "../cache";
 import { DB } from "../database/db";
 import { Naite } from "../naite/naite";
 import { type SerializedTrace } from "../naite/naite";
@@ -34,7 +35,13 @@ export function bootstrap(vi: VitestUtils, options?: BootstrapOptions) {
   });
   afterEach(async ({ task }) => {
     vi.useRealTimers();
-    await DB.clearTestTransaction();
+    try {
+      await DB.clearTestTransaction();
+    } finally {
+      // 롤백된 DB 상태와 어긋난 @cache 값이 다음 테스트로 새지 않도록 비웁니다.
+      // DB 정리를 먼저 수행해 캐시 초기화 실패가 DB 정리를 가리지 않게 합니다.
+      await getCacheManagerRef()?.clear();
+    }
 
     await NaiteReporter.reportTestResult({
       suiteName: task.suite?.name ?? "(no suite)",
