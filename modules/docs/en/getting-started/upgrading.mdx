@@ -3,6 +3,47 @@ title: "Upgrading"
 description: "Changes required when upgrading Sonamu"
 ---
 
+## 0.17.0
+
+Upgrade `sonamu` to `^0.17.0` and `@sonamu-kit/cli` to `0.7.0` together. If you upgrade only the CLI, `sonamu sync` fails. Other packages stay as they are, and you don't need to run `sonamu sync` again. Use `create-sonamu@0.8.0` for new projects.
+
+### CLI commands and scripts read `src` without a build
+
+Commands that run outside the dev server, such as `sonamu sync`, `migrate`, and `scaffold`, now read the config and code in `src` instead of `dist`. You no longer need to run `pnpm build` first, and a stale `dist` no longer hides new entities. When `NODE_ENV` is `staging` or `production`, they read `dist` as before.
+
+| How it runs | 0.16.x | 0.17.0 |
+| --- | --- | --- |
+| `sonamu dev`, vitest | `src` | `src` |
+| CLI commands such as `sonamu sync` and `migrate` | `dist` | `src` (`dist` in staging and production) |
+| A file in `src` run directly, such as `tsx src/scripts/job.ts` | `dist` | `src` (`dist` in staging and production) |
+| `sonamu start`, `node dist/index.js` | `dist` | `dist` |
+
+Check your project if any of these apply.
+
+- If you run the CLI where only `dist` exists, such as a deployment image or CI, set `NODE_ENV` to `staging` or `production`. Otherwise it fails because it cannot find `src/sonamu.config.ts`.
+- If you start a server from a file in `src`, such as `tsx src/index.ts`, set `NODE_ENV` explicitly. The default when it is missing changed from `production` to `development`, which opens Sonamu UI and the development APIs.
+- If you run `dist/index.js` under pm2, don't use `NODE_ENV=development`. That combination now reads `src` instead of `dist`.
+
+### `HOT` and `VITEST` are no longer read
+
+Setting `HOT=yes` or `VITEST=true` to make Sonamu read `src` no longer has any effect. You can remove them from scripts and CI.
+
+`sonamu dev` no longer sets `HOT=yes` either. If project code checks `process.env.HOT` to detect the dev server, update it: there is no error, but the check is now always false.
+
+- In API code, use `isHotReloadServer()` from `sonamu`.
+- If `vite.config.ts` reads it, change the `dev` script to `HOT=yes sonamu dev`.
+
+### `sync` and `dev` work when code already uses new types
+
+If you added an enum or prop to entity.json and your code already used it, `sonamu sync` and `sonamu dev` used to stop with an error about the missing type. Sonamu now writes an interim `sonamu.generated.ts` from entity.json alone before it loads project code, and replaces it with the final version when sync finishes.
+
+If sync fails because of another error in your code, a `sonamu.generated.ts` or `sonamu.generated.sso.ts` whose first line marks it as interim can remain. Don't commit it. Fix the error and run `sonamu sync` again.
+
+### Fixed issues
+
+- In projects without their own `tsdown.config.ts`, `sonamu build` could miss the project's `tsconfig.json` and leave decorators such as `@api` untransformed in `dist`.
+- In projects with AOT validators enabled, `sonamu dev` failed to start after a type was renamed.
+
 ## 0.16.2
 
 Upgrade `sonamu` to `^0.16.2`. Other packages stay as they are, and you don't need to run `sonamu sync` again.

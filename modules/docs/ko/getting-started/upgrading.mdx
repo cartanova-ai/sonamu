@@ -3,6 +3,47 @@ title: "업그레이드 안내"
 description: "Sonamu 버전을 올릴 때 필요한 변경 사항"
 ---
 
+## 0.17.0
+
+`sonamu`를 `^0.17.0`으로, `@sonamu-kit/cli`를 `0.7.0`으로 함께 올리세요. CLI만 올리면 `sonamu sync`가 실패합니다. 다른 패키지는 그대로 쓰고, `sonamu sync`를 다시 돌릴 필요도 없습니다. 새 프로젝트는 `create-sonamu@0.8.0`으로 만들 수 있습니다.
+
+### CLI와 스크립트가 빌드 없이 `src`를 읽음
+
+`sonamu sync`·`migrate`·`scaffold`처럼 개발 서버 밖에서 실행하는 명령은 이제 `dist` 대신 `src`의 설정과 코드를 읽습니다. 명령을 쓰기 전에 `pnpm build`를 할 필요가 없고, 오래된 `dist` 때문에 새 엔티티를 찾지 못하는 일도 없습니다. `NODE_ENV`가 `staging`이나 `production`이면 전처럼 `dist`를 읽습니다.
+
+| 실행 방법 | 0.16.x | 0.17.0 |
+| --- | --- | --- |
+| `sonamu dev`, vitest | `src` | `src` |
+| `sonamu sync`·`migrate` 같은 CLI 명령 | `dist` | `src`(staging·production이면 `dist`) |
+| `tsx src/scripts/job.ts`처럼 `src`의 파일을 직접 실행 | `dist` | `src`(staging·production이면 `dist`) |
+| `sonamu start`, `node dist/index.js` | `dist` | `dist` |
+
+다음에 해당하면 확인하세요.
+
+- 배포 이미지나 CI처럼 `dist`만 있는 곳에서 CLI를 실행한다면 `NODE_ENV`를 `staging`이나 `production`으로 설정하세요. 그대로 두면 `src/sonamu.config.ts`를 찾지 못해 실패합니다.
+- `tsx src/index.ts`처럼 `src`의 파일로 서버를 띄운다면 `NODE_ENV`를 명시하세요. 없을 때의 기본값이 `production`에서 `development`로 바뀌어, 그대로 두면 Sonamu UI와 개발용 API가 열립니다.
+- pm2로 `dist/index.js`를 띄운다면 `NODE_ENV=development`를 쓰지 마세요. 이 조합은 이제 `dist`가 아니라 `src`를 읽습니다.
+
+### `HOT`·`VITEST` 환경 변수를 보지 않음
+
+`src`를 읽게 하려고 넣던 `HOT=yes`와 `VITEST=true`는 이제 효과가 없습니다. 스크립트나 CI에 적어 두었다면 지워도 됩니다.
+
+`sonamu dev`도 더 이상 `HOT=yes`를 넣어 주지 않습니다. 프로젝트 코드에서 `process.env.HOT`으로 개발 서버인지 확인하고 있었다면 고치세요. 오류가 나지 않고 항상 개발 서버가 아닌 것으로 처리됩니다.
+
+- API 코드에서는 `sonamu`의 `isHotReloadServer()`를 쓰세요.
+- `vite.config.ts`에서 읽는다면 `dev` 스크립트를 `HOT=yes sonamu dev`로 바꾸세요.
+
+### 새 타입을 쓰는 코드가 있어도 `sync`와 `dev`가 됨
+
+entity.json에 새 enum이나 칸을 더하고 코드에서 먼저 쓰고 있으면, 전에는 없는 타입이라는 오류로 `sonamu sync`와 `sonamu dev`가 멈췄습니다. 이제 프로젝트 코드를 불러오기 전에 entity.json만으로 `sonamu.generated.ts`의 임시본을 만들고, sync가 끝나면 최종본으로 바꿉니다.
+
+코드에 다른 오류가 있어 sync가 실패하면 첫 줄에 임시본이라고 적힌 `sonamu.generated.ts`나 `sonamu.generated.sso.ts`가 남을 수 있습니다. 커밋하지 말고, 오류를 고친 뒤 `sonamu sync`를 다시 실행하세요.
+
+### 고친 문제
+
+- `tsdown.config.ts`를 따로 두지 않은 프로젝트에서 `sonamu build`가 프로젝트의 `tsconfig.json`을 읽지 못해, `@api` 같은 데코레이터가 변환되지 않은 채 `dist`에 남던 문제를 고쳤습니다.
+- AOT validator를 켠 프로젝트에서 타입 이름을 바꾼 뒤 `sonamu dev`가 시작되지 않던 문제를 고쳤습니다.
+
 ## 0.16.2
 
 `sonamu`를 `^0.16.2`로 올리세요. 다른 패키지는 그대로 쓰고, `sonamu sync`를 다시 돌릴 필요도 없습니다.

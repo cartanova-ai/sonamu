@@ -1,12 +1,12 @@
 # `@sonamu-kit/cli`
 
-The dedicated Sonamu CLI. Version 0.6.0 uses Optique 1.3.6 and requires
-`sonamu ^0.16.0`.
+The dedicated Sonamu CLI. Version 0.7.0 uses Optique 1.3.6 and requires
+`sonamu ^0.17.0`.
 
 ## Install
 
 ```sh
-pnpm add sonamu@^0.16.0 @sonamu-kit/cli@0.6.0
+pnpm add sonamu@^0.17.0 @sonamu-kit/cli@0.7.0
 ```
 
 `@sonamu-kit/cli` is the only package that provides the `sonamu` executable.
