@@ -1,10 +1,11 @@
 import path, { dirname } from "node:path";
 
-import { formatCode } from "../code-formatting";
+import { runOxfmt } from "../code-formatting";
 import { syncerFileExists, syncerFilesystem } from "./filesystem-dependencies";
 
 /**
  * Syncer 파일시스템 경계를 통해 파일을 복사하고 클라이언트용 import 경로를 변환합니다.
+ * oxlint는 돌리지 않으므로, 부르는 쪽이 toPath를 모아 나중에 한 번에 린트합니다.
  */
 export async function copyFileWithReplaceCoreToShared(
   fromPath: string,
@@ -26,7 +27,7 @@ export async function copyFileWithReplaceCoreToShared(
   }
 
   if (toPath.endsWith(".ts") || toPath.endsWith(".tsx")) {
-    newFileContent = await formatCode(newFileContent, toPath);
+    newFileContent = await runOxfmt(newFileContent, toPath);
   }
 
   await syncerFilesystem.writeFile(toPath, newFileContent);

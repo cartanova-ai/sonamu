@@ -60,13 +60,16 @@ export async function preloadSchemas(): Promise<void> {
     await EntityManager.loadDefinitions(Sonamu.apiRootPath);
     await registerImportedTypes(applicationPath, previousSchema);
 
+    // 이어지는 sync가 최종본을 만들어 린트하므로 여기서는 린트하지 않습니다.
     const schema = await resolveRenderedTemplate(
       "generated",
       new PreloadGeneratedTemplate(previousSchema).render(),
+      { deferLint: true },
     );
     const ssoSchema = await resolveRenderedTemplate(
       "generated_sso",
       new PreloadGeneratedSsoTemplate(previousSsoSchema).render(),
+      { deferLint: true },
     );
 
     await writePreloadedSchema(schemaPath, schema.code, previousSchema);

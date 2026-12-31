@@ -2,9 +2,10 @@ import assert from "assert";
 import path, { dirname } from "path";
 
 import chalk from "chalk";
+import { unique } from "radashi";
 
 import { Sonamu } from "../api/sonamu";
-import { formatCode } from "../code-formatting";
+import { formatCode, runOxfmt, runOxlint } from "../code-formatting";
 import { type EntityNamesRecord } from "../entity/entity-manager";
 import { AlreadyProcessedException } from "../exceptions/so-exceptions";
 import { Naite } from "../naite/naite";
@@ -17,21 +18,42 @@ import { copyFileWithReplaceCoreToShared } from "./file-copy";
 import { trackWritten } from "./file-tracking";
 import { syncerFileExists, syncerFilesystem } from "./filesystem-dependencies";
 
+/** sync가 다시 만드는 생성물의 옵션입니다. 쓴 경로를 반환하면 syncer가 모아 actionLintFiles로 한 번에 린트합니다. */
+const REGENERATE = { overwrite: true, deferLint: true };
+
+/**
+ * 린트하지 않고 쓴 파일들에 oxlint를 한 번에 돌리고, 고쳐진 파일만 다시 씁니다.
+ * oxlint는 뜨는 데만 수백 ms가 들어 파일마다 돌리면 sync 시간의 절반이 됩니다.
+ * 체크섬을 갱신하기 전에 불러야 합니다.
+ */
+export async function actionLintFiles(filePaths: AbsolutePath[]): Promise<void> {
+  await mapAsync(unique(filePaths), async (filePath) => {
+    const code = await syncerFilesystem.readFile(filePath, "utf-8");
+    const linted = await runOxlint(code);
+    if (linted === code) {
+      return;
+    }
+    await syncerFilesystem.writeFile(filePath, await runOxfmt(linted, filePath));
+    await trackWritten(filePath);
+  });
+}
+
 // web/.sonamu.env 에 현재 설정값 저장
-export async function actionSyncConfig() {
+export async function actionSyncConfig(): Promise<AbsolutePath[]> {
   const { host, port } = Sonamu.config.server.listen ?? {};
   const content = `API_HOST=${host ?? "localhost"}\nAPI_PORT=${port ?? 3000}`;
 
   Naite.t("actionSyncConfig", { content });
-  await Promise.all([
+  const [ssoPaths] = await Promise.all([
+    generateTemplate("generated_sso", {}, REGENERATE),
     ...Sonamu.config.sync.targets.map((target) => {
       return syncerFilesystem.writeFile(
         path.join(Sonamu.appRootPath, target, ".sonamu.env"),
         content,
       );
     }),
-    generateTemplate("generated_sso", {}, { overwrite: true }),
   ]);
+  return ssoPaths;
 }
 
 /**
@@ -47,13 +69,7 @@ export async function actionGenerateServices(
   Naite.t("actionGenerateServices", paramsArray);
 
   // services.generated.ts 통합 파일 생성
-  const servicesFile = await generateTemplate(
-    "services",
-    {},
-    {
-      overwrite: true,
-    },
-  );
+  const servicesFile = await generateTemplate("services", {}, REGENERATE);
 
   return [...servicesFile];
 }
@@ -73,8 +89,8 @@ export async function actionGenerateInitialTypes(entityId: string): Promise<Abso
 export async function actionGenerateSchemas(): Promise<AbsolutePath[]> {
   return (
     await Promise.all([
-      generateTemplate("generated_sso", {}, { overwrite: true }),
-      generateTemplate("generated", {}, { overwrite: true }),
+      generateTemplate("generated_sso", {}, REGENERATE),
+      generateTemplate("generated", {}, REGENERATE),
     ])
   ).flat();
 }
@@ -84,19 +100,16 @@ export async function actionGenerateSchemas(): Promise<AbsolutePath[]> {
  * @returns 생성된 파일 경로.
  */
 export async function actionGenerateHttps(): Promise<AbsolutePath> {
-  const [res] = await generateTemplate(
-    "generated_http",
-    { entityId: "dummy" },
-    { overwrite: true },
-  );
+  const [res] = await generateTemplate("generated_http", { entityId: "dummy" }, REGENERATE);
   assert(res);
   return res;
 }
 
 /**
  * 최종 REST caster를 담는 API 전용 validator registry를 재생성합니다.
+ * @returns 생성된 파일 경로. AOT가 아니어서 registry를 두지 않으면 빈 배열.
  */
-export async function actionGenerateHttpValidators(): Promise<AbsolutePath> {
+export async function actionGenerateHttpValidators(): Promise<AbsolutePath[]> {
   const registryPath =
     /* SAFETY: TypeScript AST 파싱과 동기화 입력 계약이 이 값의 타입을 보장한다. */ path.join(
       Sonamu.apiRootPath,
@@ -109,12 +122,10 @@ export async function actionGenerateHttpValidators(): Promise<AbsolutePath> {
     if (await syncerFileExists(registryPath)) {
       await syncerFilesystem.unlink(registryPath);
     }
-    return registryPath;
+    return [];
   }
 
-  const [generatedPath] = await generateTemplate("http_validators", {}, { overwrite: true });
-  assert(generatedPath);
-  return generatedPath;
+  return generateTemplate("http_validators", {}, REGENERATE);
 }
 
 /**
@@ -122,7 +133,7 @@ export async function actionGenerateHttpValidators(): Promise<AbsolutePath> {
  * @returns 생성된 파일 경로 배열.
  */
 export async function actionGenerateSsrQueries(): Promise<AbsolutePath[]> {
-  return generateTemplate("queries", {}, { overwrite: true });
+  return generateTemplate("queries", {}, REGENERATE);
 }
 
 /**
@@ -134,7 +145,14 @@ export async function actionGenerateSsrQueries(): Promise<AbsolutePath[]> {
  */
 export async function actionGenerateSsrEntryServerIfNotExists(): Promise<AbsolutePath[]> {
   try {
-    return await generateTemplate("entry_server", {}, { overwrite: false });
+    // 이미 있어서 버릴 코드에 린트를 돌리지 않게, 실제로 쓴 뒤에만 린트합니다.
+    const written = await generateTemplate(
+      "entry_server",
+      {},
+      { overwrite: false, deferLint: true },
+    );
+    await actionLintFiles(written);
+    return written;
   } catch (e) {
     // generateTemplate은 overwrite: false에서 파일이 이미 있으면 예외를 던집니다.
     // IfNotExists 의미상 "그냥 놔둔다"가 정상이므로 빈 배열로 변환합니다.
@@ -153,7 +171,7 @@ export async function actionGenerateSsrEntryServerIfNotExists(): Promise<Absolut
  * @param tsPaths 복사할 파일들의 절대 경로
  * @returns 각 타겟에 복사된 파일들의 절대 경로 배열 (flat).
  */
-export async function actionSyncFilesToTargets(tsPaths: AbsolutePath[]): Promise<string[]> {
+export async function actionSyncFilesToTargets(tsPaths: AbsolutePath[]): Promise<AbsolutePath[]> {
   const { targets } = Sonamu.config.sync;
   const { dir: apiDir } = Sonamu.config.api;
 
@@ -162,23 +180,15 @@ export async function actionSyncFilesToTargets(tsPaths: AbsolutePath[]): Promise
       targets.map(async (target) =>
         Promise.all(
           tsPaths.map(async (realSrc) => {
-            const dst = realSrc
-              .replace(`/${apiDir}/`, `/${target}/`)
-              .replace("/application/", "/services/");
+            const dst =
+              /* SAFETY: TypeScript AST 파싱과 동기화 입력 계약이 이 값의 타입을 보장한다. */ realSrc
+                .replace(`/${apiDir}/`, `/${target}/`)
+                .replace("/application/", "/services/") as AbsolutePath;
             const dir = dirname(dst);
             if (!(await syncerFileExists(dir))) {
               await syncerFilesystem.mkdir(dir, { recursive: true });
             }
-            const syncHeader = [
-              "/**",
-              " * @generated",
-              " * API에서 동기화된 파일입니다. 직접 수정하지 마세요.",
-              " */",
-            ].join("\n");
-            await copyFileWithReplaceCoreToShared(realSrc, dst, syncHeader);
-            await trackWritten(
-              /* SAFETY: TypeScript AST 파싱과 동기화 입력 계약이 이 값의 타입을 보장한다. */ dst as AbsolutePath,
-            );
+            await copyToTarget(realSrc, dst);
             !isTest() &&
               console.log(
                 chalk.bold("Copied: ") + chalk.blue(dst.replace(`${Sonamu.appRootPath}/`, "")),
@@ -272,8 +282,10 @@ export async function actionCopySharedToTargetsIfNotExists(): Promise<void> {
  * - sd 템플릿을 렌더링해서 sd.generated.ts 생성 (overwrite)
  *
  * 한 타겟에서 실패해도 다른 타겟은 계속 진행합니다.
+ *
+ * @returns 쓴 파일들의 절대 경로. 실패한 타겟의 것은 빠집니다.
  */
-export async function actionSyncSonamuDictionary(): Promise<void> {
+export async function actionSyncSonamuDictionary(): Promise<AbsolutePath[]> {
   const { targets } = Sonamu.config.sync;
   const i18nConfig = Sonamu.config.i18n;
 
@@ -285,19 +297,21 @@ export async function actionSyncSonamuDictionary(): Promise<void> {
 
   const apiI18nDir = path.join(Sonamu.appRootPath, Sonamu.config.api.dir, "src/i18n");
 
-  // 함께 돌려야 포맷할 파일이 oxlint 한 번에 묶입니다(runOxlint의 배칭).
-  await mapAsync(targetList, async (target) => {
+  const written = await mapAsync(targetList, async (target) => {
     try {
       // web/app의 경우 locale 파일들을 api에서 복사
-      if (target !== "api") {
-        await syncLocaleFiles(target, apiI18nDir, i18nConfig.supportedLocales);
-      }
+      const localePaths =
+        target === "api"
+          ? []
+          : await syncLocaleFiles(target, apiI18nDir, i18nConfig.supportedLocales);
 
-      await generateTemplate("sd", { target }, { overwrite: true });
+      return [...localePaths, ...(await generateTemplate("sd", { target }, REGENERATE))];
     } catch (e) {
       console.error(`Failed to generate SD template for ${target}:`, e);
+      return [];
     }
   });
+  return written.flat();
 }
 
 /**
@@ -307,27 +321,37 @@ async function syncLocaleFiles(
   target: string,
   apiI18nDir: string,
   locales: string[],
-): Promise<void> {
+): Promise<AbsolutePath[]> {
   const targetI18nDir = path.join(Sonamu.appRootPath, target, "src/i18n");
 
   // 디렉토리가 없으면 생성
   await syncerFilesystem.mkdir(targetI18nDir, { recursive: true });
 
-  await mapAsync(locales, async (locale) => {
+  return mapAsync(locales, async (locale) => {
     const sourceFile = path.join(apiI18nDir, `${locale}.ts`);
-    const targetFile = path.join(targetI18nDir, `${locale}.ts`);
+    const targetFile =
+      /* SAFETY: TypeScript AST 파싱과 동기화 입력 계약이 이 값의 타입을 보장한다. */ path.join(
+        targetI18nDir,
+        `${locale}.ts`,
+      ) as AbsolutePath;
 
-    const syncHeader = [
-      "/**",
-      " * @generated",
-      " * API에서 동기화된 파일입니다. 직접 수정하지 마세요.",
-      " */",
-    ].join("\n");
-    await copyFileWithReplaceCoreToShared(sourceFile, targetFile, syncHeader);
-    await trackWritten(
-      /* SAFETY: TypeScript AST 파싱과 동기화 입력 계약이 이 값의 타입을 보장한다. */ targetFile as AbsolutePath,
-    );
+    await copyToTarget(sourceFile, targetFile);
     !isTest() &&
       console.log(chalk.bold("Copied: ") + chalk.cyan(`${target}/src/i18n/${locale}.ts`));
+    return targetFile;
   });
+}
+
+/**
+ * api의 .ts 파일 하나를 타겟에 복사하고, 우리가 쓴 파일로 등록합니다.
+ */
+async function copyToTarget(source: string, destination: AbsolutePath): Promise<void> {
+  const syncHeader = [
+    "/**",
+    " * @generated",
+    " * API에서 동기화된 파일입니다. 직접 수정하지 마세요.",
+    " */",
+  ].join("\n");
+  await copyFileWithReplaceCoreToShared(source, destination, syncHeader);
+  await trackWritten(destination);
 }

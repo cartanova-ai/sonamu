@@ -1809,6 +1809,8 @@ export type TemplateKey = z.infer<typeof TemplateKey>;
 
 export const GenerateOptions = z.object({
   overwrite: z.boolean().optional(),
+  /** true이면 oxlint를 돌리지 않고 씁니다. 부르는 쪽이 반환된 경로를 모아 나중에 한 번에 린트합니다. */
+  deferLint: z.boolean().optional(),
 });
 export type GenerateOptions = z.infer<typeof GenerateOptions>;
 

@@ -4,7 +4,7 @@ import chalk from "chalk";
 import { unique } from "radashi";
 
 import { Sonamu } from "../api/sonamu";
-import { formatCode } from "../code-formatting";
+import { formatCode, runOxfmt } from "../code-formatting";
 import { SD } from "../dict/sd";
 import { EntityManager } from "../entity/entity-manager";
 import { AlreadyProcessedException } from "../exceptions/so-exceptions";
@@ -32,7 +32,7 @@ import { syncerFileExists, syncerFilesystem } from "./filesystem-dependencies";
  * 심볼릭 링크의 실제 경로는 확인하지 않습니다.
  * @param key - 템플릿 키 (예: "entity", "model", "service" 등)
  * @param templateOptions - 템플릿 렌더링에 필요한 옵션
- * @param _generateOptions - 생성 옵션 (overwrite 여부)
+ * @param _generateOptions - 생성 옵션 (overwrite 여부, 린트를 나중으로 미룰지)
  * @returns 생성된 파일 경로 배열
  */
 export async function generateTemplate<T extends TemplateKey>(
@@ -42,6 +42,7 @@ export async function generateTemplate<T extends TemplateKey>(
 ): Promise<AbsolutePath[]> {
   const generateOptions = {
     overwrite: false,
+    deferLint: false,
     ..._generateOptions,
   };
   Naite.t("generateTemplate", { key, templateOptions, generateOptions });
@@ -53,7 +54,7 @@ export async function generateTemplate<T extends TemplateKey>(
   const pathAndCodes = (
     await Promise.all(
       keys.map(async (templateKey) => {
-        return await renderTemplate(templateKey, templateOptions);
+        return await renderTemplate(templateKey, templateOptions, generateOptions);
       }),
     )
   ).flat();
@@ -95,6 +96,7 @@ export async function generateTemplate<T extends TemplateKey>(
 export async function renderTemplate<T extends keyof TemplateOptions>(
   key: T,
   options: TemplateOptions[T],
+  { deferLint = false }: Pick<GenerateOptions, "deferLint"> = {},
 ): Promise<PathAndCode[]> {
   Naite.t("renderTemplate", { key, options });
 
@@ -104,14 +106,14 @@ export async function renderTemplate<T extends keyof TemplateOptions>(
   const template = TemplateManager.get(key);
 
   const rendered = await template.render(options);
-  const resolved = await resolveRenderedTemplate(key, rendered);
+  const resolved = await resolveRenderedTemplate(key, rendered, { deferLint });
 
   let preTemplateResolved: PathAndCode[] = [];
   if (rendered.preTemplates) {
     preTemplateResolved = (
       await Promise.all(
         rendered.preTemplates.map(({ key: preTemplateKey, options: preTemplateOptions }) => {
-          return renderTemplate(preTemplateKey, preTemplateOptions);
+          return renderTemplate(preTemplateKey, preTemplateOptions, { deferLint });
         }),
       )
     ).flat();
@@ -126,6 +128,7 @@ export async function renderTemplate<T extends keyof TemplateOptions>(
 export async function resolveRenderedTemplate(
   key: TemplateKey,
   result: RenderedTemplate,
+  { deferLint = false }: Pick<GenerateOptions, "deferLint"> = {},
 ): Promise<PathAndCode> {
   Naite.t(`resolveRenderedTemplate${key}`, { key, result });
 
@@ -191,7 +194,7 @@ export async function resolveRenderedTemplate(
       return [header, body].join("\n\n");
     } else {
       Naite.t("resolveRenderedTemplate:beforeFormat", { key, header, body });
-      const formattedCode = await formatCode(
+      const formattedCode = await (deferLint ? runOxfmt : formatCode)(
         [header, body].join("\n\n"),
         `${Sonamu.appRootPath}/${filePath}`,
       );

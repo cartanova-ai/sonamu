@@ -4,6 +4,8 @@ import { cached } from "../utils/async-utils";
 import { runOxfmt } from "./oxfmt";
 import { runOxlint } from "./oxlint";
 
+export { runOxfmt, runOxlint };
+
 /**
  * 코드를 프로젝트의 oxfmt + oxlint 설정에 맞춰 포매팅한 문자열을 반환합니다.
  *

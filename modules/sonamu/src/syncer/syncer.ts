@@ -106,7 +106,7 @@ export class Syncer {
     }
 
     // 변경 목록이 registry 삭제를 놓쳐도 checksum 갱신 전에 정책과 산출물을 다시 맞춥니다.
-    await SyncerActions.actionGenerateHttpValidators();
+    await SyncerActions.actionLintFiles(await SyncerActions.actionGenerateHttpValidators());
     return true;
   }
 
@@ -354,20 +354,23 @@ export class Syncer {
       diffGroups,
     );
 
+    // 각 단계가 린트하지 않고 쓴 파일들입니다. 뒤 단계는 앞 단계 생성물의 내용만 필요하므로 맨 끝에 한 번만 린트합니다.
+    const writtenPaths: AbsolutePath[] = [];
+
     if (changeMatches("entity", "types")) {
-      await this.handleTruthSourceChanges(diffGroups);
+      writtenPaths.push(...(await this.handleTruthSourceChanges(diffGroups)));
     }
 
     if (changeMatches("model", "frame")) {
-      await this.handleImplementationChanges(diffGroups);
+      writtenPaths.push(...(await this.handleImplementationChanges(diffGroups)));
     }
 
     if (changeMatches("types", "functions")) {
-      await this.handleAuxiliarySymbolChanges(diffGroups);
+      writtenPaths.push(...(await this.handleAuxiliarySymbolChanges(diffGroups)));
     }
 
     if (changeMatches("config")) {
-      await this.handleConfigChanges();
+      writtenPaths.push(...(await this.handleConfigChanges()));
     }
 
     if (changeMatches("workflow")) {
@@ -375,14 +378,16 @@ export class Syncer {
     }
 
     if (changeMatches("i18n", "entity" /*레이블*/, "config" /*defaultLocale등*/)) {
-      await this.handleSonamuDictionaryRelatedChanges();
+      writtenPaths.push(...(await this.handleSonamuDictionaryRelatedChanges()));
     }
 
     if (changeMatches("entity", "types", "model", "frame", "config", "httpValidatorsGenerated")) {
       // 생성물(httpValidatorsGenerated)에 드리프트가 생긴 경우도 처리합니다.
       // 다른 것 안 바뀌고 딱 httpValidatorsGenerated만 바뀐 경우에도 동등한 처리(=무지성 오토로드)를 합니다. 그냥 이뻐서요 ㅋ
-      await this.handleHttpValidatorRelatedChanges();
+      writtenPaths.push(...(await this.handleHttpValidatorRelatedChanges()));
     }
+
+    await SyncerActions.actionLintFiles(writtenPaths);
 
     // 위에서 처리 안 된 변경들이 있다?
     // 체크섬 관리 대상이긴 한데 위에서 핸들링이 안 된 것이라면 결국 생성물입니다.
@@ -448,9 +453,12 @@ export class Syncer {
     return { changeMatches, unhandledPaths, unhandledChangesLeft };
   }
 
-  async handleTruthSourceChanges(diffGroups: DiffGroups): Promise<void> {
+  // 아래 handle*Changes들은 린트하지 않고 쓴 TypeScript 파일들의 경로를 반환합니다.
+
+  async handleTruthSourceChanges(diffGroups: DiffGroups): Promise<AbsolutePath[]> {
     Naite.t("handleTruthSourceChanges", { diffGroups });
 
+    const writtenPaths: AbsolutePath[] = [];
     await EntityManager.reload();
 
     // types 생성(entity 새로 추가된 경우)
@@ -472,7 +480,7 @@ export class Syncer {
         const types = await SyncerActions.actionGenerateInitialTypes(entityId);
 
         // 그걸 타겟에 갖다둬요.
-        await SyncerActions.actionSyncFilesToTargets(types);
+        writtenPaths.push(...(await SyncerActions.actionSyncFilesToTargets(types)));
       }
     }
 
@@ -485,10 +493,11 @@ export class Syncer {
     const distributable = generated.filter((p) => !p.endsWith(".sso.ts"));
 
     // 이제 보낼 것들만 target에 보내요.
-    await SyncerActions.actionSyncFilesToTargets(distributable);
+    const copied = await SyncerActions.actionSyncFilesToTargets(distributable);
+    return [...writtenPaths, ...generated, ...copied];
   }
 
-  async handleImplementationChanges(diffGroups: DiffGroups): Promise<void> {
+  async handleImplementationChanges(diffGroups: DiffGroups): Promise<AbsolutePath[]> {
     Naite.t("handleImplementationChanges", { diffGroups });
     const mergedGroup = [...(diffGroups.model ?? []), ...(diffGroups.frame ?? [])];
 
@@ -511,37 +520,39 @@ export class Syncer {
       throw new Error("not reachable");
     });
 
-    // 서로의 결과를 읽지 않으므로 함께 돌립니다. 하나씩 기다리면 파일마다 oxlint가 따로 뜹니다.
-    await Promise.all([
+    // 서로의 결과를 읽지 않으므로 함께 돌립니다.
+    const [services, , queries] = await Promise.all([
       SyncerActions.actionGenerateServices(params),
       SyncerActions.actionGenerateHttps(),
       SyncerActions.actionGenerateSsrQueries(),
     ]);
+    // sonamu.generated.http는 TypeScript가 아니라서 린트할 목록에 넣지 않습니다.
+    return [...services, ...queries];
   }
 
-  async handleAuxiliarySymbolChanges(diffGroups: DiffGroups): Promise<void> {
+  async handleAuxiliarySymbolChanges(diffGroups: DiffGroups): Promise<AbsolutePath[]> {
     Naite.t("handleAuxiliarySymbolChanges", { diffGroups });
     const tsPaths = unique([...(diffGroups.types ?? []), ...(diffGroups.functions ?? [])]);
-    await SyncerActions.actionSyncFilesToTargets(tsPaths);
+    return SyncerActions.actionSyncFilesToTargets(tsPaths);
   }
 
-  async handleConfigChanges(): Promise<void> {
+  async handleConfigChanges(): Promise<AbsolutePath[]> {
     if (isHotReloadServer()) {
       const { loadConfig } = await import("../api/config");
       Sonamu.config = await loadConfig(Sonamu.apiRootPath);
     }
-    await SyncerActions.actionSyncConfig();
+    return SyncerActions.actionSyncConfig();
   }
 
-  async handleSonamuDictionaryRelatedChanges(): Promise<void> {
-    await SyncerActions.actionSyncSonamuDictionary();
+  async handleSonamuDictionaryRelatedChanges(): Promise<AbsolutePath[]> {
+    return SyncerActions.actionSyncSonamuDictionary();
   }
 
-  async handleHttpValidatorRelatedChanges(): Promise<void> {
+  async handleHttpValidatorRelatedChanges(): Promise<AbsolutePath[]> {
     await this.autoloadTypes();
     await this.autoloadModels();
     await this.autoloadApis();
-    await SyncerActions.actionGenerateHttpValidators();
+    return SyncerActions.actionGenerateHttpValidators();
   }
 
   async handleDrifts(drifts: AbsolutePath[]): Promise<void> {
