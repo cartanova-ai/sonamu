@@ -3,6 +3,16 @@ title: "Upgrading"
 description: "Changes required when upgrading Sonamu"
 ---
 
+## 0.17.1
+
+Upgrade `sonamu` to `^0.17.1`. Other packages stay as they are, and you don't need to run `sonamu sync` again.
+
+### Faster `sonamu sync`
+
+Sonamu used to run oxlint separately for generated files. It now runs oxlint once, after all files are written. In a project with many generated files, `sonamu sync --force` went from 11 seconds to 5.
+
+Depending on your lint rules, blank lines in generated files such as `sd.generated.ts` can change on the next sync. The behavior is the same, so commit the change as is.
+
 ## 0.17.0
 
 Upgrade `sonamu` to `^0.17.0` and `@sonamu-kit/cli` to `0.7.0` together. If you upgrade only the CLI, `sonamu sync` fails. Other packages stay as they are, and you don't need to run `sonamu sync` again. Use `create-sonamu@0.8.0` for new projects.
