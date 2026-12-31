@@ -511,9 +511,12 @@ export class Syncer {
       throw new Error("not reachable");
     });
 
-    await SyncerActions.actionGenerateServices(params);
-    await SyncerActions.actionGenerateHttps();
-    await SyncerActions.actionGenerateSsrQueries();
+    // 서로의 결과를 읽지 않으므로 함께 돌립니다. 하나씩 기다리면 파일마다 oxlint가 따로 뜹니다.
+    await Promise.all([
+      SyncerActions.actionGenerateServices(params),
+      SyncerActions.actionGenerateHttps(),
+      SyncerActions.actionGenerateSsrQueries(),
+    ]);
   }
 
   async handleAuxiliarySymbolChanges(diffGroups: DiffGroups): Promise<void> {

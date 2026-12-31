@@ -8,6 +8,7 @@ import { formatCode } from "../code-formatting";
 import { type EntityNamesRecord } from "../entity/entity-manager";
 import { AlreadyProcessedException } from "../exceptions/so-exceptions";
 import { Naite } from "../naite/naite";
+import { mapAsync } from "../utils/async-utils";
 import { isTest } from "../utils/controller";
 import { type AbsolutePath } from "../utils/path-utils";
 import { isObjectValue } from "../utils/runtime-value";
@@ -284,7 +285,8 @@ export async function actionSyncSonamuDictionary(): Promise<void> {
 
   const apiI18nDir = path.join(Sonamu.appRootPath, Sonamu.config.api.dir, "src/i18n");
 
-  for (const target of targetList) {
+  // 함께 돌려야 포맷할 파일이 oxlint 한 번에 묶입니다(runOxlint의 배칭).
+  await mapAsync(targetList, async (target) => {
     try {
       // web/app의 경우 locale 파일들을 api에서 복사
       if (target !== "api") {
@@ -295,7 +297,7 @@ export async function actionSyncSonamuDictionary(): Promise<void> {
     } catch (e) {
       console.error(`Failed to generate SD template for ${target}:`, e);
     }
-  }
+  });
 }
 
 /**
@@ -311,7 +313,7 @@ async function syncLocaleFiles(
   // 디렉토리가 없으면 생성
   await syncerFilesystem.mkdir(targetI18nDir, { recursive: true });
 
-  for (const locale of locales) {
+  await mapAsync(locales, async (locale) => {
     const sourceFile = path.join(apiI18nDir, `${locale}.ts`);
     const targetFile = path.join(targetI18nDir, `${locale}.ts`);
 
@@ -327,5 +329,5 @@ async function syncLocaleFiles(
     );
     !isTest() &&
       console.log(chalk.bold("Copied: ") + chalk.cyan(`${target}/src/i18n/${locale}.ts`));
-  }
+  });
 }

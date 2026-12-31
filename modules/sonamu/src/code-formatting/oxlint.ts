@@ -4,6 +4,7 @@ import { constants } from "node:fs";
 import { access, readFile, unlink, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path, { dirname, join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 import { z } from "zod";
 
@@ -35,6 +36,13 @@ type OxlintError = Error & { code?: string | number | null };
 const oxlintQueue: OxlintRequest[] = [];
 let isOxlintRunning = false;
 
+/** 첫 요청이 들어온 뒤 함께 들어오는 요청을 모으는 시간입니다. oxlint는 한 번 뜨는 데만 200ms가 넘게 듭니다. */
+const BATCH_WINDOW_MS = 10;
+
+/** 파일 첫머리의 주석들 가운데 전체를 끄는 oxlint-disable이 있는지 봅니다. */
+const FULLY_DISABLED =
+  /^(?:\s+|\/\/[^\n]*|(?!\/\* oxlint-disable \*\/)\/\*[\s\S]*?\*\/)*\/\* oxlint-disable \*\//;
+
 /**
  * 프로젝트 설정에 맞춰 코드를 lint합니다.
  *
@@ -49,18 +57,21 @@ let isOxlintRunning = false;
  * 한 번에 오직 하나의 oxlint cli 실행만 돌아가게 하는 겁니다.
  *
  * 자세한 배칭 전략:
- * - 아무 것도 없을 때에 호출되면 바로 oxlint 실행합니다.
+ * - 아무 것도 없을 때에 호출되면 아주 잠깐(BATCH_WINDOW_MS) 모았다가 oxlint 실행합니다.
  * - oxlint 실행 중에 들어오면 큐에 쟁여둡니다.
  * - oxlint 실행 완료 시점에서 큐에 뭐가 있으면 그걸로 다음 배치 바로 실행합니다.
  *
  * 그래서 띄엄띄엄 하나씩 들어오면 그냥 순차 실행과 다름이 없고, 여러개 우루루 들어오면 그때 효용이 생깁니다.
- * 다만 동시에 30개가 한번에 들어온다고 30개가 모두 한 배치를 타지는 않고,
- * idle에서의 첫 요청에 즉시 배치를 시작하므로 최소 2배치가 소요된다는 점 주의염.
+ *
+ * 파일 전체에 린트를 꺼 둔 코드는 돌려도 바뀔 것이 없으니 바로 돌려줍니다.
  */
 export async function runOxlint(code: string): Promise<string> {
   if (isTest()) {
     // 테스트 환경에서는 느려지기만 하고 검증할 가치도 없어서 안 합니다.
     // GitHub Actions 환경에서 lint가 오래 걸려서 뻗기도 했어요. (https://github.com/cartanova-ai/sonamu/actions/runs/25267214027/job/74083630169)
+    return code;
+  }
+  if (FULLY_DISABLED.test(code)) {
     return code;
   }
 
@@ -98,6 +109,7 @@ async function flushOxlintQueue(): Promise<void> {
   }
 
   isOxlintRunning = true;
+  await setTimeout(BATCH_WINDOW_MS);
   // 실행을 시작할 때까지 준비된 파일만 묶어 다음 요청은 후속 배치로 넘깁니다.
   const batch = oxlintQueue.splice(0);
 

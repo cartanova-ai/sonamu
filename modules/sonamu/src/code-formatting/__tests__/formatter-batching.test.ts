@@ -77,7 +77,7 @@ afterEach(async () => {
 });
 
 describe("formatter oxlint 내부 배칭", () => {
-  it("동시 호출을 소수 배치로 합치고 한 번에 한 프로세스만 실행하며 호출별 결과를 반환한다", async () => {
+  it("동시 호출을 한 배치로 합치고 한 번에 한 프로세스만 실행하며 호출별 결과를 반환한다", async () => {
     const releaseExecutions = createGate();
     const firstExecutionStarted = createGate();
     const batches: string[][] = [];
@@ -116,7 +116,7 @@ describe("formatter oxlint 내부 배칭", () => {
       inputs.map((code) => `${code}${FIXED_SUFFIX}`),
     );
 
-    expect(batches).toHaveLength(2);
+    expect(batches).toHaveLength(1);
     expect(batches.flat()).toHaveLength(inputs.length);
     expect(maxActiveExecutions).toBe(1);
     await expectTemporaryFilesRemoved(batches.flat());
@@ -195,6 +195,24 @@ describe("formatter oxlint 내부 배칭", () => {
     await expect(formatCode(code, "numeric-exit.ts")).resolves.toBe(`${code}${FIXED_SUFFIX}`);
     expect(execute).toHaveBeenCalledTimes(1);
     await expectTemporaryFilesRemoved([temporaryFile]);
+  });
+
+  it("파일 전체에 린트를 끈 코드만 oxlint를 띄우지 않는다", async () => {
+    const execute = vi
+      .spyOn(processUtils, "execute")
+      .mockImplementation(async (_bin, args) => (await applyFixes(args), ""));
+
+    const disabled = `/**\n * @generated\n */\n\n/* oxlint-disable */\n\nconst disabledValue = 1;\n`;
+    await expect(formatCode(disabled, "disabled.ts")).resolves.toBe(disabled);
+    expect(execute).not.toHaveBeenCalled();
+
+    const linted = [
+      "/* oxlint-disable no-console */\nconst partlyDisabled = 1;\n",
+      "const beforeDirective = 1;\n/* oxlint-disable */\nconst afterDirective = 1;\n",
+    ];
+    await expect(
+      Promise.all(linted.map((code, index) => formatCode(code, `linted-${index}.ts`))),
+    ).resolves.toEqual(linted.map((code) => `${code}${FIXED_SUFFIX}`));
   });
 
   it("테스트 환경에서는 파일이나 프로세스를 사용하지 않고 원본을 반환한다", async () => {
