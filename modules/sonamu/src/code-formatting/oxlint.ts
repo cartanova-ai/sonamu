@@ -39,9 +39,12 @@ let isOxlintRunning = false;
 /** 첫 요청이 들어온 뒤 함께 들어오는 요청을 모으는 시간입니다. oxlint는 한 번 뜨는 데만 200ms가 넘게 듭니다. */
 const BATCH_WINDOW_MS = 10;
 
-/** 파일 첫머리의 주석들 가운데 전체를 끄는 oxlint-disable이 있는지 봅니다. */
+/**
+ * 파일 첫머리의 주석들 가운데 전체를 끄는 oxlint-disable이 있는지 봅니다.
+ * 공백 한 글자, 줄 주석 하나, 블록 주석 하나를 저마다 한 가지로만 읽게 해, 주석이 많아도 되짚느라 멈추지 않습니다.
+ */
 const FULLY_DISABLED =
-  /^(?:\s+|\/\/[^\n]*|(?!\/\* oxlint-disable \*\/)\/\*[\s\S]*?\*\/)*\/\* oxlint-disable \*\//;
+  /^(?:\s|\/\/[^\n]*(?:\n|$)|(?!\/\* oxlint-disable \*\/)\/\*(?:[^*]|\*(?!\/))*\*\/)*\/\* oxlint-disable \*\//;
 
 /**
  * 프로젝트 설정에 맞춰 코드를 lint합니다.

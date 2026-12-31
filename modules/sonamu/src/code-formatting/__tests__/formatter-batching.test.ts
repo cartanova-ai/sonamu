@@ -209,10 +209,23 @@ describe("formatter oxlint 내부 배칭", () => {
     const linted = [
       "/* oxlint-disable no-console */\nconst partlyDisabled = 1;\n",
       "const beforeDirective = 1;\n/* oxlint-disable */\nconst afterDirective = 1;\n",
+      "/** 설명 */\nconst betweenComments = 1; /* 끝 */\n/* oxlint-disable */\n",
     ];
     await expect(
       Promise.all(linted.map((code, index) => formatCode(code, `linted-${index}.ts`))),
     ).resolves.toEqual(linted.map((code) => `${code}${FIXED_SUFFIX}`));
+  });
+
+  it.each([
+    ["블록 주석", "/** 설명 */\n\n"],
+    ["코드 사이의 블록 주석", "/* 구분 */\n/** 설명 */\nconst repeated = 1;\n"],
+    ["줄 주석", "// const old = 1; // 옛 값\n"],
+    ["빗금 줄", "////////////////////////////////////////////////////////////\n"],
+  ])("%s이 많은 코드에서도 멈추지 않는다", async (_name, comment) => {
+    vi.spyOn(processUtils, "execute").mockResolvedValue("");
+    const code = `${comment.repeat(200)}const manyComments = 1;\n`;
+
+    await expect(formatCode(code, "many-comments.ts")).resolves.toBe(code);
   });
 
   it("테스트 환경에서는 파일이나 프로세스를 사용하지 않고 원본을 반환한다", async () => {

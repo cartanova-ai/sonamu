@@ -357,37 +357,40 @@ export class Syncer {
     // 각 단계가 린트하지 않고 쓴 파일들입니다. 뒤 단계는 앞 단계 생성물의 내용만 필요하므로 맨 끝에 한 번만 린트합니다.
     const writtenPaths: AbsolutePath[] = [];
 
-    if (changeMatches("entity", "types")) {
-      writtenPaths.push(...(await this.handleTruthSourceChanges(diffGroups)));
-    }
+    try {
+      if (changeMatches("entity", "types")) {
+        writtenPaths.push(...(await this.handleTruthSourceChanges(diffGroups)));
+      }
 
-    if (changeMatches("model", "frame")) {
-      writtenPaths.push(...(await this.handleImplementationChanges(diffGroups)));
-    }
+      if (changeMatches("model", "frame")) {
+        writtenPaths.push(...(await this.handleImplementationChanges(diffGroups)));
+      }
 
-    if (changeMatches("types", "functions")) {
-      writtenPaths.push(...(await this.handleAuxiliarySymbolChanges(diffGroups)));
-    }
+      if (changeMatches("types", "functions")) {
+        writtenPaths.push(...(await this.handleAuxiliarySymbolChanges(diffGroups)));
+      }
 
-    if (changeMatches("config")) {
-      writtenPaths.push(...(await this.handleConfigChanges()));
-    }
+      if (changeMatches("config")) {
+        writtenPaths.push(...(await this.handleConfigChanges()));
+      }
 
-    if (changeMatches("workflow")) {
-      // 뭐 딱히 안 해요. 그래도 이 if 조건은 eval되어야 하기 때문에 남겨둡니다 ㅎㅎ
-    }
+      if (changeMatches("workflow")) {
+        // 뭐 딱히 안 해요. 그래도 이 if 조건은 eval되어야 하기 때문에 남겨둡니다 ㅎㅎ
+      }
 
-    if (changeMatches("i18n", "entity" /*레이블*/, "config" /*defaultLocale등*/)) {
-      writtenPaths.push(...(await this.handleSonamuDictionaryRelatedChanges()));
-    }
+      if (changeMatches("i18n", "entity" /*레이블*/, "config" /*defaultLocale등*/)) {
+        writtenPaths.push(...(await this.handleSonamuDictionaryRelatedChanges()));
+      }
 
-    if (changeMatches("entity", "types", "model", "frame", "config", "httpValidatorsGenerated")) {
-      // 생성물(httpValidatorsGenerated)에 드리프트가 생긴 경우도 처리합니다.
-      // 다른 것 안 바뀌고 딱 httpValidatorsGenerated만 바뀐 경우에도 동등한 처리(=무지성 오토로드)를 합니다. 그냥 이뻐서요 ㅋ
-      writtenPaths.push(...(await this.handleHttpValidatorRelatedChanges()));
+      if (changeMatches("entity", "types", "model", "frame", "config", "httpValidatorsGenerated")) {
+        // 생성물(httpValidatorsGenerated)에 드리프트가 생긴 경우도 처리합니다.
+        // 다른 것 안 바뀌고 딱 httpValidatorsGenerated만 바뀐 경우에도 동등한 처리(=무지성 오토로드)를 합니다. 그냥 이뻐서요 ㅋ
+        writtenPaths.push(...(await this.handleHttpValidatorRelatedChanges()));
+      }
+    } finally {
+      // 개발 서버는 한 단계가 실패해도 계속 돌고 앞 단계 파일을 다시 만들지 않으므로, 쓴 것까지는 린트합니다.
+      await SyncerActions.actionLintFiles(writtenPaths);
     }
-
-    await SyncerActions.actionLintFiles(writtenPaths);
 
     // 위에서 처리 안 된 변경들이 있다?
     // 체크섬 관리 대상이긴 한데 위에서 핸들링이 안 된 것이라면 결국 생성물입니다.

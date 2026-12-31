@@ -87,3 +87,25 @@ it("파일을 모두 쓴 뒤에 oxlint를 한 번만 띄우고, 고친 파일도
   expect(await readFile(webLocalePath, "utf-8")).toContain('const greeting = "안녕"');
   await expect(isLastChangedByMe(webLocalePath)).resolves.toBe(true);
 });
+
+it("뒤 단계가 실패해도 앞 단계가 쓴 파일은 린트한다", async () => {
+  // SAFETY: appRootPath가 절대 경로이므로 그 아래 경로도 절대 경로다.
+  const apiLocalePath = path.join(appRootPath, "api/src/i18n/ko.ts") as AbsolutePath;
+  // SAFETY: appRootPath가 절대 경로이므로 그 아래 경로도 절대 경로다.
+  const modelPath = path.join(
+    appRootPath,
+    "api/src/application/post/post.model.ts",
+  ) as AbsolutePath;
+  await writeFile(apiLocalePath, "export default {};\n");
+  vi.spyOn(Sonamu.syncer, "handleImplementationChanges").mockResolvedValue([]);
+  vi.spyOn(Sonamu.syncer, "handleHttpValidatorRelatedChanges").mockRejectedValue(
+    new Error("모델을 불러오지 못함"),
+  );
+  const execute = vi.spyOn(processUtils, "execute").mockResolvedValue("");
+
+  await expect(Sonamu.syncer.doSyncActions([apiLocalePath, modelPath])).rejects.toThrow(
+    "모델을 불러오지 못함",
+  );
+
+  expect(execute).toHaveBeenCalledTimes(1);
+});
